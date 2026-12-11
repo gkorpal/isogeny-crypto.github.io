@@ -20,9 +20,7 @@ Runs before rendering in CI; exits non-zero if any error is found.
 Ends by printing, per list, how many schemes are listed and how many have
 pages (published and draft).
 
-Pages with `draft: true` are only checked for their filename. Pages in
-LEGACY predate the template: their problems are reported as warnings
-until they are rewritten (then remove them from the set).
+Pages with `draft: true` are only checked for their filename.
 """
 import re
 import subprocess
@@ -32,7 +30,6 @@ from format_bib import format_bib, parse
 from wiki import LISTS, ROOT, disc_problem, lua_slug, normalize, parse_schemes
 
 SECTIONS = ["Overview", "Scheme Design", "Security Assumptions", "Progress"]
-LEGACY = set()
 CRS_EPRINTS = {"Couveignes": "eprint.iacr.org/2006/291", "Rostovtsev": "eprint.iacr.org/2006/145"}
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")
 
@@ -153,7 +150,6 @@ pages = {lst: {"published": 0, "draft": 0} for lst in LISTS}
 for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     rel = path.relative_to(ROOT).as_posix()
     lst = path.parent.name
-    legacy = rel in LEGACY
     text = path.read_text(encoding="utf-8")
 
     if not re.fullmatch(r"[a-z0-9]+\.qmd", path.name):
@@ -168,43 +164,43 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
         continue
     for field in ("title", "subtitle", "date"):
         if not meta.get(field):
-            report(rel, f"frontmatter is missing '{field}'", legacy)
+            report(rel, f"frontmatter is missing '{field}'")
     if meta.get("date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta["date"]):
-        report(rel, "date must be YYYY-MM-DD", legacy)
+        report(rel, "date must be YYYY-MM-DD")
     if meta.get("title") and normalize(meta["title"]) != path.stem:
-        report(rel, f"filename should be '{normalize(meta['title'])}.qmd' to match the title", legacy)
+        report(rel, f"filename should be '{normalize(meta['title'])}.qmd' to match the title")
 
     if re.search(r"^>\s*Broken", text, re.M | re.I):
         report(rel, "remove the hand-written 'Broken' banner: it is added from schemes.yml ('broken: YEAR')")
     if meta.get("subtitle") == "Expanded Name":
-        report(rel, "subtitle is still the template's 'Expanded Name'", legacy)
+        report(rel, "subtitle is still the template's 'Expanded Name'")
     raw_body = text[fm.end():] if fm else text
     if re.search(r"SHORTNAME|YYYY-MM-DD|<!--", raw_body):
-        report(rel, "template placeholders or <!-- comments --> left in the page", legacy)
+        report(rel, "template placeholders or <!-- comments --> left in the page")
     body = strip_code_and_comments(raw_body)
 
     if re.search(r"^# ", body, re.M):
-        report(rel, "don't use '#' headings; the title comes from the frontmatter", legacy)
+        report(rel, "don't use '#' headings; the title comes from the frontmatter")
     h2 = [re.sub(r"\s*\{.*\}\s*$", "", h).strip() for h in re.findall(r"^## (.*)$", body, re.M)]
     if "References" in h2:
-        report(rel, "remove the 'References' section; it is added automatically", legacy)
+        report(rel, "remove the 'References' section; it is added automatically")
     if h2 != SECTIONS:
-        report(rel, f"sections must be {' / '.join(SECTIONS)}, found {' / '.join(h2) or 'none'}", legacy)
+        report(rel, f"sections must be {' / '.join(SECTIONS)}, found {' / '.join(h2) or 'none'}")
 
     for key in sorted(citation_keys(body) - set(bib)):
         report(rel, f"cites [@{key}], which is not in references.bib")
     overview = re.search(r"^## Overview.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
     if overview and not citation_keys(overview.group(1)):
-        report(rel, "Overview must cite the paper that introduces the scheme", legacy)
+        report(rel, "Overview must cite the paper that introduces the scheme")
 
     progress = re.search(r"^## Progress.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
     lines = progress.group(1).strip().splitlines() if progress else []
     if lines and lines[0].startswith("TODO"):
         if not re.fullmatch(r"TODO(: ePrint \d{4}/\d+(, \d{4}/\d+)*\.)?", lines[0].strip()):
-            report(rel, "Progress placeholder must be 'TODO' or 'TODO: ePrint 2019/890, 2023/779.'", legacy)
+            report(rel, "Progress placeholder must be 'TODO' or 'TODO: ePrint 2019/890, 2023/779.'")
         for line in lines[1:]:
             if line.strip() and not line.startswith("TODO: "):
-                report(rel, f"Progress placeholder: unexpected line '{line.strip()[:40]}' (CONTRIBUTING.md §6.6)", legacy)
+                report(rel, f"Progress placeholder: unexpected line '{line.strip()[:40]}' (CONTRIBUTING.md §6.6)")
                 break
 
     for block in re.findall(r"^```\{(\.tikz[^}]*)\}", raw_body, re.M):
@@ -214,7 +210,7 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     if lst not in LISTS:
         report(rel, f"folder must be one of: {', '.join('schemes/' + l for l in LISTS)}")
     elif path.stem not in listed[lst]:
-        report(rel, f"not listed in schemes.yml under '{lst}'", legacy)
+        report(rel, f"not listed in schemes.yml under '{lst}'")
 
     for name, eprint in CRS_EPRINTS.items():
         if name in body and eprint not in body:

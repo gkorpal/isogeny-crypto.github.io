@@ -85,8 +85,8 @@ for file_path in scheme_files:
     except Exception:
         pass
 
-    # 2. Fetch contributors, under every path the file has had: the API's
-    #    ?path= filter does not follow renames (e.g. schemes/key-exchange/).
+    # 2. Fetch contributors under every path the file has had: the API's
+    #    ?path= filter does not follow renames.
     if not FETCH:
         continue
     snippet_path = snippet_path_for(file_path)

@@ -81,8 +81,6 @@ Page subtitles must be the name's expansion as the paper writes it ([CONTRIBUTIN
 - CSI-FiSh, CSIDH, CSIDH UPKE, BIN-UE, HealSIDH, $k$-SIDH, M-SIDH, MD-SIDH, OSIDH, PIKE, POKÉ, pSIDH, SIDH, SiGamal, TOGA-UE
 - SQIsignHD: currently copies SQISign's expansion; its paper doesn't expand the name
 
-Hand-written "Broken" banners were replaced by generated ones; their wording is kept as `TODO:` lines in the *Progress* sections of SIDH, $k$-SIDH, B-SIDH, Séta, HealSIDH and pSIDH.
-
 ## Citation metadata
 
 `CITATION.cff` lists only the founder. Decide on a policy before launch (e.g. maintainers only, or maintainers plus anyone who wrote a complete page). Every contributor is already credited on each page. Update `date-released` for each citable snapshot.

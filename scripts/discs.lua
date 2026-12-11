@@ -1,15 +1,8 @@
 -- discs.lua
--- Expands shorthand []{r=.. g=.. b=..} spans into colored "disc" bullets,
--- so scheme lists in .qmd files can write e.g.:
---
---   - []{r=50 b=50} pSIDH (2022--2023)
---
--- instead of writing out the raw HTML/CSS by hand. r/g/b are percentages
--- (0-100) for red / green / blue, matching the wiki's legend:
---   r = torsion points, b = quaternion algebra, g = group action.
--- Any subset of r/g/b may be given; a single color (e.g. []{r=100}) gives
--- a solid disc, two or three give a split conic-gradient disc in that
--- ratio, read clockwise starting at 12 o'clock in the order r, b, g.
+-- Draws []{r=50 b=50} spans (the legend in index.qmd, the lists from
+-- schemes.lua) as a coloured disc: one colour is solid, several split it
+-- clockwise from 12 o'clock in r, b, g order. r torsion points, b quaternion
+-- algebra, g group action (CONTRIBUTING.md §6.7).
 
 local order = { "r", "b", "g" }
 local color_var = {

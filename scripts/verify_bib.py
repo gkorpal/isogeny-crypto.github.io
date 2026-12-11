@@ -3,10 +3,8 @@
   npm run verify-bib                        # check every entry
   npm run verify-bib -- ksidh csidh         # check only these keys
   npm run verify-bib -- --fix [keys]        # also apply the safe fixes (see below)
-  npm run verify-bib -- --changed [BASE]    # only entries added or changed since
-                                            # git BASE (default origin/main); used by
-                                            # CI and npm test, where a network error
-                                            # is only a warning
+  npm run verify-bib -- --changed [BASE]    # only entries changed since git BASE
+                                            # (default origin/main), as in CI
   npm run verify-bib -- --no-cache          # ignore the one-week cache in .cache/
 
 Crossref holds the published version, which is the reference. An entry is

@@ -42,9 +42,7 @@ jobs:
       - name: Lint sources
         run: python3 scripts/lint.py
 
-      # Advisory: compares the references.bib entries a PR adds or changes with
-      # Crossref (scripts/verify_bib.py). It never blocks the build; reviewers
-      # read its log, and contributors fix what it finds with `npm run verify-bib`.
+      # Advisory: reviewers read its log; it never blocks the build.
       - name: Check changed bibliography entries (advisory)
         if: github.event_name == 'pull_request'
         continue-on-error: true
