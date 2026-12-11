@@ -78,4 +78,4 @@ The security of the $k$-SIDH scheme relies on the following foundational assumpt
 
 TODO: ePrint 2019/890.
 
-TODO note (from the old banner): Broken by a polynomial time classical algorithm.
+TODO: Broken by a polynomial time classical algorithm.

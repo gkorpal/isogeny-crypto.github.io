@@ -96,4 +96,4 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
 
 TODO: ePrint 2016/413, 2017/571.
 
-TODO note (from the old banner): It was a [NIST PQC competition](https://sike.org/) candidate but is now broken by a polynomial time classical algorithm.
+TODO: It was a [NIST PQC competition](https://sike.org/) candidate but is now broken by a polynomial time classical algorithm.

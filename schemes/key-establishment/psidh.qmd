@@ -82,4 +82,4 @@ The core security of pSIDH is tied to the SubOrder to Ideal Problem (SOIP), whic
 
 TODO: ePrint 2021/282, 2023/779.
 
-TODO note (from the old banner): Broken by a polynomial time quantum algorithm.
+TODO: Broken by a polynomial time quantum algorithm.

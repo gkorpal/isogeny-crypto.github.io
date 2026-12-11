@@ -12,7 +12,8 @@
     "check": "python3 scripts/check_links.py",
     "verify-bib": "python3 scripts/verify_bib.py",
     "add-scheme": "python3 scripts/add_scheme.py",
-    "new-page": "python3 scripts/new_page.py"
+    "new-page": "python3 scripts/new_page.py",
+    "reading-list": "python3 scripts/reading_list.py"
   },
   "repository": {
     "type": "git",

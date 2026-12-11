@@ -203,7 +203,7 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
         if not re.fullmatch(r"TODO(: ePrint \d{4}/\d+(, \d{4}/\d+)*\.)?", lines[0].strip()):
             report(rel, "Progress placeholder must be 'TODO' or 'TODO: ePrint 2019/890, 2023/779.'", legacy)
         for line in lines[1:]:
-            if line.strip() and not line.startswith("TODO note"):
+            if line.strip() and not line.startswith("TODO: "):
                 report(rel, f"Progress placeholder: unexpected line '{line.strip()[:40]}' (CONTRIBUTING.md §6.6)", legacy)
                 break
 

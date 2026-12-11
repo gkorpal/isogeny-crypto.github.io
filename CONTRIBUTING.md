@@ -157,7 +157,7 @@ What happened after publication: attacks, security analyses, fixes, parameter ch
 - One neutral sentence per bullet.
 - **Link the paper directly**, not with a citation: `([ePrint YYYY/NNNN](https://eprint.iacr.org/YYYY/NNNN))`, or the DOI if there is no ePrint. Follow-up papers don't go in `references.bib`. If the result is itself a listed scheme, link its wiki page and cite its entry: `[M-SIDH](/schemes/key-establishment/msidh.qmd) [@msidh-mdsidh]`.
 - A breaking attack **must** be listed.
-- Until the section is written: `TODO`, or `TODO: ePrint 2019/890, 2023/779.` listing papers to cover. Lines starting `TODO note` below it may carry reminders for whoever writes the section.
+- Until the section is written: `TODO`, or `TODO: ePrint 2019/890, 2023/779.` listing papers to cover. Further lines starting `TODO: ` may carry reminders for whoever writes the section.
 
 ### 6.7 Home-page lists
 

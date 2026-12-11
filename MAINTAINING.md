@@ -81,7 +81,7 @@ Page subtitles must be the name's expansion as the paper writes it ([CONTRIBUTIN
 - CSI-FiSh, CSIDH, CSIDH UPKE, BIN-UE, HealSIDH, $k$-SIDH, M-SIDH, MD-SIDH, OSIDH, PIKE, POKÉ, pSIDH, SIDH, SiGamal, TOGA-UE
 - SQIsignHD: currently copies SQISign's expansion; its paper doesn't expand the name
 
-Hand-written "Broken" banners were replaced by generated ones; their wording is kept as `TODO note` lines in the *Progress* sections of SIDH, $k$-SIDH, B-SIDH, Séta, HealSIDH and pSIDH.
+Hand-written "Broken" banners were replaced by generated ones; their wording is kept as `TODO:` lines in the *Progress* sections of SIDH, $k$-SIDH, B-SIDH, Séta, HealSIDH and pSIDH.
 
 ## Citation metadata
 
@@ -98,4 +98,4 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Windows builds untested | `tikz.lua` uses `mkdir -p`; use WSL |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 
-Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory.
+Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory. `npm run reading-list` writes a LaTeX reading list of every scheme paper there.

@@ -38,6 +38,7 @@ Windows: use WSL (`scripts/tikz.lua` calls `mkdir -p`).
 | `npm run check` | Check internal links and anchors in `docs/` (run after `build`) |
 | `npm run add-scheme -- PAPER NAME --list LIST --disc DISC` | Add a scheme: its `references.bib` entry (from Crossref or the ePrint) and `schemes.yml` line. `--help` for details. |
 | `npm run new-page -- NAME` | Create a scheme's page from its template, as a draft |
+| `npm run reading-list` | Write `papers/reading-list.tex` (gitignored): every scheme paper, as on the home page, with ePrint and DOI links. Compiles the PDF too if `latexmk` and `biber` are installed. |
 | `npm run verify-bib` | Compare `references.bib` with Crossref; `-- --fix` applies the safe fixes. Needs network; answers are cached for a week in `.cache/`. CI runs it, as advice, on entries a PR changes. |
 
 ## Layout
@@ -62,6 +63,7 @@ scripts/
   discs.lua               []{r=50 b=50} → coloured disc
   check_links.py          post-build link and anchor check
   verify_bib.py           npm run verify-bib: references.bib vs Crossref
+  reading_list.py         npm run reading-list: LaTeX reading list in papers/
 .github/                  CI workflow, issue forms, PR template
 ```
 

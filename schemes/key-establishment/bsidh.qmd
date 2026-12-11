@@ -49,4 +49,4 @@ B-SIDH relies on different security assumptions compared to standard SIDH, prima
 
 TODO
 
-TODO note (from the old banner): Broken by a polynomial time classical algorithm.
+TODO: Broken by a polynomial time classical algorithm.

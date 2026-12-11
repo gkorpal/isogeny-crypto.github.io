@@ -85,4 +85,4 @@ The security of Séta is predicated on assumptions that blend traditional isogen
 
 TODO
 
-TODO note (from the old banner): Broken by a polynomial time classical algorithm.
+TODO: Broken by a polynomial time classical algorithm.

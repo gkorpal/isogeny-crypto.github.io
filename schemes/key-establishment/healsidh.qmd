@@ -168,4 +168,4 @@ The security of HealSIDH relies on a combination of new computational assumption
 
 TODO: ePrint 2022/443.
 
-TODO note (from the old banner): Broken by a polynomial time classical algorithm.
+TODO: Broken by a polynomial time classical algorithm.
