@@ -4,7 +4,7 @@ subtitle: "Commutative Supersingular Isogeny Diffie-Hellman"
 date: 2026-06-01
 ---
 
-##  Overview
+## Overview
 
 CSIDH is a post-quantum commutative group action based scheme that enables non-interactive key exchange [@csidh]. The construction adapts the layout of earlier cryptosystems proposed by [Couveignes](https://eprint.iacr.org/2006/291) and [Rostovtsev-Stolbunov](https://eprint.iacr.org/2006/145), but replaces the use of ordinary elliptic curves with supersingular elliptic curves defined over a large prime field $\mathbb{F}_p$. A key advantage of using supersingular curves over $\mathbb{F}_p$ (for $p \ge 5$) is that they always have exactly $p + 1$ rational points, which trivially yields the highly composite order needed for efficiency.
 
@@ -39,6 +39,4 @@ The security of the CSIDH scheme relies on the hardness of an isogeny-finding pr
 
 ## Progress
 
-TODO
-
-2023/793 and 2020/1188 and 2018/537 and 2019/1202 and 2019/725 and 2025/847 and 2025/1098 and 2023/186 and 2019/1288 and 2022/1230 amd 2019/837
+TODO: ePrint 2023/793, 2020/1188, 2018/537, 2019/1202, 2019/725, 2025/847, 2025/1098, 2023/186, 2019/1288, 2022/1230, 2019/837.

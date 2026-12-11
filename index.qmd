@@ -16,97 +16,24 @@ To engage with the community, consider joining activities such as the [Isogeny C
 
 ## Cryptographic Schemes
 
+<!-- The scheme lists below are generated from schemes.yml when the site renders: add or change schemes there (CONTRIBUTING.md §6.7, or `npm run add-scheme`). -->
+
 This wiki aims to cover all peer-reviewed isogeny-based key establishment schemes (key exchange, PKE, KEM, etc.) and digital signature schemes.
 
-**Legend:** []{r=100} torsion points; []{b=100} quaternion algebra; []{g=100} group action;
+**Legend:** []{r=100} torsion points; []{b=100} quaternion algebra; []{g=100} group action.
 
 :::: {.columns}
 ::: {.column width="50%"}
 ### Key Establishment
 
-::: {.unlisted-schemes}
-- []{r=100} [SIDH](/schemes/key-establishment/sidh.qmd) (2011--2022) 
-- []{r=100} [$k$-SIDH](/schemes/key-establishment/ksidh.qmd) (2017--2022) 
-- []{g=100} [CSIDH](/schemes/key-establishment/csidh.qmd) (2018) 
-- []{r=100} SIDH UM (2018--2022)
-- []{r=100} SIAKE (2019--2022)
-- []{g=100} AGKE (2019)
-- []{g=100} [OSIDH](/schemes/key-establishment/osidh.qmd) (2019)
-- []{g=100} [CSURF](/schemes/key-establishment/csurf.qmd) (2020) 
-- []{r=100} [B-SIDH](/schemes/key-establishment/bsidh.qmd) (2020--2022) 
-- []{r=50 g=50} [SiGamal](/schemes/key-establishment/sigamal.qmd) (2020) 
-- []{r=50 g=50} [C-SiGamal](/schemes/key-establishment/csigamal.qmd) (2020)
-- []{g=100} $\Pi$-SIDE (2020) 
-- []{g=100} $\Pi$-CSIDH (2020) 
-- []{r=50 g=50} [SimS](/schemes/key-establishment/sims.qmd) (2021)
-- []{g=100} [CSIDH UPKE](/schemes/key-establishment/csidhupke.qmd) (2021)
-- []{r=50 b=50} [Séta](/schemes/key-establishment/seta.qmd) (2021--2022) 
-- []{r=100} [HealSIDH](/schemes/key-establishment/healsidh.qmd) (2021--2022)
-- []{b=100} GA-PAKE (2022)
-- []{b=100} [pSIDH](/schemes/key-establishment/psidh.qmd) (2022--2023)
-- []{r=100} [M-SIDH](/schemes/key-establishment/msidh.qmd) (2023)
-- []{r=100} [MD-SIDH](/schemes/key-establishment/mdsidh.qmd) (2023)
-- []{r=100} [FESTA](/schemes/key-establishment/festa.qmd) (2023)
-- []{r=100} [binSIDH](/schemes/key-establishment/binsidh.qmd) (2023)
-- []{r=100} [terSIDH](/schemes/key-establishment/tersidh.qmd) (2023)
-- []{b=100} saPAKE (2023)
-- []{b=100} LPKEga (2024)
-- []{r=50 b=50} [QFESTA](/schemes/key-establishment/qfesta.qmd) (2024)
-- []{r=50 g=50} [TOGA-UE](/schemes/key-establishment/togaue.qmd) (2024)
-- []{g=100} [BIN-UE](/schemes/key-establishment/binue.qmd) (2024)
-- []{r=50 b=50} [SILBE](/schemes/key-establishment/silbe.qmd) (2024)
-- []{r=50 b=50} [POKÉ](/schemes/key-establishment/poke.qmd) (2025)
-- []{r=50 b=50} [LIT-SiGamal](/schemes/key-establishment/litsigamal.qmd) (2025)
-- []{r=50 b=50} [PIKE](/schemes/key-establishment/pike.qmd) (2026)
+::: {.scheme-list list="key-establishment"}
 :::
 :::
 
 ::: {.column width="50%"}
 ### Digital Signature
 
-::: {.unlisted-schemes}
-- []{r=100} JS (2014)
-- []{r=100} YAJJS (2017)
-- []{b=100} GPS (2017) 
-- []{g=100} [SeaSign](/schemes/digital-signature/seasign.qmd) (2019)
-- []{g=100} [CSI-FiSh](/schemes/digital-signature/csifish.qmd) (2019) 
-- []{g=100} Sashimi (2020)
-- []{g=100} Lossy CSI-FiSh (2020)
-- []{b=100} [SQISign](/schemes/digital-signature/sqisign.qmd) (2020) 
-- []{g=100} Calamari (2020)
-- []{g=100} FSIBS (2021)
-- []{g=100} IAS (2021)
-- []{g=100} CSI-RAShi (2021)
-- []{g=100} BDKLP (2022)
-- []{r=100} SIDH PoK (2022)
-- []{g=100} CSI-SharK (2023)
-- []{g=100} SCALLOP (2023)
-- []{g=100} CJSS (2023)
-- []{g=100} CSI-Otter (2023)
-- []{g=100} JSD (2024)
-- []{g=100} SCALLOP-HD (2024)
-- []{r=50 b=50} [SQIsignHD](/schemes/digital-signature/sqisignhd.qmd) (2024)
-- []{b=100} AprèsSQI (2024)
-- []{r=50 b=50} SQIsign2D-East (2024)
-- []{r=50 b=50} SQIsign2D-West (2024)
-- []{r=50 b=50} SQIPrime (2024)
-- []{r=50 b=50} PIsignHD (2025)
-- []{b=100} Erebor (2025)
-- []{b=100} Durian (2025)
-- []{r=50 b=50} PRISM (2025)
-- []{g=100} SDVS (2025)
-- []{g=100} PEARL-SCALLOP (2025)
-- []{g=100} Tanuki (2025)
-- []{r=50 b=50} SQIsign2D$^2$ (2025)
-- []{r=50 b=50} SPIDER (2026)
-- []{g=100} ORCAS (2026)
-- []{g=100} Wombat (2026)
-- []{r=50 b=50} SQIsign2DPush (2026)
-- []{r=50 b=50} WaterSQI (2026)
-- []{r=50 b=50} PRISMO (2026)
-- []{r=50 b=50} SQInstructor (2026)
-- []{r=50 b=50} SQIAsignHD (2026)
-- []{r=100} SPRINT (2026)
+::: {.scheme-list list="digital-signature"}
 :::
 :::
 

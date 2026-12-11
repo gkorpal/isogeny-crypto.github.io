@@ -6,13 +6,11 @@ draft: true
 ---
 
 <!--
-  Copy to schemes/digital-signature/<name>.qmd (lowercase letters and digits).
-  Rules: CONTRIBUTING.md §6. Delete all comments; delete `draft: true`
-  once Overview, Scheme Design and Security Assumptions are complete.
+  Created by `npm run new-page`. Rules: CONTRIBUTING.md §6.
+  Set the subtitle to the name's expansion as the paper writes it, delete
+  all comments, and delete `draft: true` once Overview, Scheme Design and
+  Security Assumptions are complete.
 -->
-
-<!-- Broken schemes only: -->
-> Broken: no parameter choice resists [the attack](#progress).
 
 ## Overview
 

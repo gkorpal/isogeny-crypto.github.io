@@ -1,6 +1,6 @@
 ---
 title: "terSIDH"
-subtitle: "ternary Supersingular Isogeny Diffie-Hellman"
+subtitle: "ternary SIDH"
 date: 2026-07-09
 ---
 
@@ -71,6 +71,4 @@ terSIDH shares its mathematical [security assumptions](/schemes/key-establishmen
 
 ## Progress
 
-TODO
-
-2026/032
+TODO: ePrint 2026/032.

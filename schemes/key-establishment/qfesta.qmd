@@ -1,6 +1,6 @@
 ---
 title: "QFESTA"
-subtitle: "Quaternion Fast Encryption from Supersingular Torsion Attacks"
+subtitle: "Quaternion Fast Encapsulation from Supersingular Torsion Attacks"
 date: 2026-06-22
 ---
 

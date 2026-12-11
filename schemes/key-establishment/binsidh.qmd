@@ -1,6 +1,6 @@
 ---
 title: "binSIDH"
-subtitle: "binary Supersingular Isogeny Diffie-Hellman"
+subtitle: "binary SIDH"
 date: 2026-07-09
 ---
 
@@ -77,6 +77,4 @@ The security of binSIDH relies on a set of computational problems related to art
 
 ## Progress
 
-TODO
-
-2026/032
+TODO: ePrint 2026/032.

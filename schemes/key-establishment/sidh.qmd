@@ -6,8 +6,6 @@ date: 2026-06-12
 
 ## Overview
 
->  It was a [NIST PQC competition](https://sike.org/) candidate but is now broken by a polynomial time classical algorithm.
-
 The Supersingular Isogeny Diffie-Hellman (SIDH) scheme is a public-key exchange scheme designed to be secure against quantum computer attacks. Diffie-Hellman-type schemes inherently require commutativity to establish a shared secret. SIDH overcomes the noncommutativity of the supersingular endomorphism ring by having parties transmit the images of specific torsion bases under their secret isogenies as auxiliary input [@sidh]. 
 
 ## Scheme Design
@@ -96,7 +94,6 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
 
 ## Progress
 
-TODO: In chronological order, discuss follow-up work about performance and security. For example, papers like 2016/413 and 2017/571.
+TODO: ePrint 2016/413, 2017/571.
 
-https://sike.org/ 
-
+TODO note (from the old banner): It was a [NIST PQC competition](https://sike.org/) candidate but is now broken by a polynomial time classical algorithm.

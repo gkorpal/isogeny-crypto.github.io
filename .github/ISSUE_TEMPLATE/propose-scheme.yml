@@ -45,4 +45,4 @@ body:
     attributes:
       label: Contribution
       options:
-        - label: I'll open a pull request adding the list entry and BibTeX entry.
+        - label: I'll open a pull request adding it (`npm run add-scheme` writes the schemes.yml line and BibTeX entry).

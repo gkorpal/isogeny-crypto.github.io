@@ -77,6 +77,4 @@ For the security assumptions to hold, the scheme explicitly requires:
 
 ## Progress
 
-TODO
-
-2023/1433 and 2024/459 and 2025/2075
+TODO: ePrint 2023/1433, 2024/459, 2025/2075.

@@ -1,6 +1,6 @@
 ---
 title: "LIT-SiGamal"
-subtitle: "Long Isogeny with Torsion based "
+subtitle: "Long Isogeny with Torsion based SiGamal"
 date: 2026-07-12
 ---
 

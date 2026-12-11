@@ -6,8 +6,6 @@ date: 2026-07-03
 
 ## Overview
 
-> Broken by a polynomial time classical algorithm.
-
 HealSIDH is a statically secure, interactive key exchange scheme designed to mitigate the adaptive attack without resorting to key disclosure (as seen in [SIKE](/schemes/key-establishment/sidh.qmd#progress)) or computationally expensive parallel executions (as seen in [$k$-SIDH](/schemes/key-establishment/ksidh.qmd)). At its core, HealSIDH introduces a direct key validation mechanism that allows each party to prove the honest generation of their transmitted torsion points [@healsidh]. By operating over a larger prime characteristic of the form $p = 2^{2a}3^{2b}f - 1$ (where $2^a \approx 3^b$) and utilizing a random supersingular starting curve $E_0$ with an unknown endomorphism ring, the scheme successfully neutralizes both the adaptive attack and improved passive torsion point attacks. 
 
 ## Scheme Design
@@ -167,6 +165,7 @@ The security of HealSIDH relies on a combination of new computational assumption
 - **Resistance to Passive Torsion Point Attacks:** Because HealSIDH exposes the actions of the secret isogeny on larger torsion groups, it would typically be susceptible to the passive torsion point attacks. To counter this, HealSIDH *borrows* the established mitigation of utilizing a starting curve $E_0$ with an *unknown* endomorphism ring, preventing the exploitation of known endomorphisms to recover the secret isogeny.
 
 ## Progress
-TODO
 
-2022/443
+TODO: ePrint 2022/443.
+
+TODO note (from the old banner): Broken by a polynomial time classical algorithm.

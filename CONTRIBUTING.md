@@ -29,7 +29,7 @@ Check [open issues](https://github.com/isogeny-crypto/isogeny-crypto.github.io/i
 The wiki covers isogeny-based **key establishment** (key exchange, PKE, KEM, updatable encryption, PAKE, …) and **signature** schemes (including identification protocols and ring, threshold, blind, adaptor, and designated-verifier signatures). A scheme qualifies if it is:
 
 1. **Peer-reviewed:** published at a conference or in a journal. An ePrint alone doesn't qualify.
-2. **Named** by its paper.
+2. **Named** by its paper. A scheme its paper doesn't name is listed by its authors' initials, as the literature cites it (JS, GPS, BDKLP).
 3. **New or modified:** named variants count (e.g. AprèsSQI). Attacks, implementations and fixes don't; they go in the scheme's [*Progress*](#66-progress-sections) section.
 
 Each scheme gets one page. When one paper introduces several schemes, each gets its own page, and they share one BibTeX entry. For other primitives (hash functions, VDFs, …), open an issue first.
@@ -54,7 +54,8 @@ One branch per contribution. Never commit to `main`.
 git switch main && git pull upstream main        # start up to date
 git switch -c add-sidh-um                        # branch: add-…, fix-…, progress-…
 npm run preview                                  # live preview (shows drafts)
-npm run lint                                     # rule check; must show 0 errors
+npm run lint                                     # quick rule check while writing
+npm test                                         # everything CI checks; run before pushing
 git add <files>                                  # by name, not `git add .`
 git commit -m "Add SIDH UM key-establishment page"
 git push -u origin add-sidh-um                   # then open the PR from the printed link
@@ -67,18 +68,22 @@ git push -u origin add-sidh-um                   # then open the PR from the pri
 
 ## 5. Adding a scheme page
 
-Running example: **Foo-SIDH**.
+Running example: **Updatable FESTA** ([ePrint 2026/1014](https://eprint.iacr.org/2026/1014)). The scripts do the bookkeeping, so you can spend your time on the content.
 
 1. **Paper:** work from the paper that introduces the scheme (the proceedings version, or the latest ePrint revision).
-2. **BibTeX:** check that `references.bib` has its entry. Add one if needed, following [§6.5](#65-bibliography).
-3. **Page:**
+2. **List it**, if the home page doesn't already: one command writes its `references.bib` entry (from Crossref, or the ePrint if the proceedings aren't out) and its `schemes.yml` line.
    ```bash
-   cp templates/key-establishment.qmd schemes/key-establishment/foosidh.qmd
-   # signatures: templates/digital-signature.qmd → schemes/digital-signature/
+   npm run add-scheme -- 2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"
    ```
-   The filename is the scheme name in lowercase letters and digits (`POKÉ` → `poke.qmd`, `$k$-SIDH` → `ksidh.qmd`). Write it following [§6](#6-rules), and delete the template comments.
-4. **Home page:** link the name in `index.qmd`: `[Foo-SIDH](/schemes/key-establishment/foosidh.qmd)`. A new line must follow [§6.7](#67-home-page-lists).
-5. **Publish:** delete `draft: true` once Overview, Scheme Design and Security Assumptions are complete. Until then the page is hidden from the site, and links to it show as plain text.
+   Use the name exactly as the paper writes it, and choose the disc as in [§6.7](#67-home-page-lists). Add `--dry-run` to see the result first. Then check the entry against the paper.
+3. **Page:** create it from the template, with the title, date and citation key filled in:
+   ```bash
+   npm run new-page -- "Updatable FESTA"     # → schemes/key-establishment/updatablefesta.qmd
+   ```
+   Write it following [§6](#6-rules), and delete the template comments. `npm run preview` shows it as you write; the home page links to it by itself.
+4. **Publish:** delete `draft: true` once Overview, Scheme Design and Security Assumptions are complete. Until then the page is hidden from the site, and links to it show as plain text.
+
+Run `npm test` before you push: it does everything CI does. Its messages say what to change.
 
 ## 6. Rules
 
@@ -93,8 +98,8 @@ These `##` sections, in this order:
 | **Security Assumptions** | Theory only: the security notion proved (e.g. IND-CPA, sEUF-CMA in the QROM), then one bullet per hardness assumption with its **name**, a precise statement, and whether it is **new** or **borrowed**. A borrowed assumption links to the wiki page of the scheme that introduced it (`…/<scheme>.qmd#security-assumptions`). If that scheme has no page yet, create a draft for it ([§5](#5-adding-a-scheme-page), step 3) and link that. No attack costs, parameter conditions, or implementation remarks: attacks belong in *Progress*, and parameter conditions in *Scheme Design*. |
 | **Progress** | As in [§6.6](#66-progress-sections). `TODO` is acceptable. |
 
-- **Frontmatter:** `title` is the name exactly as the paper writes it. `subtitle` is the expanded name. `date` is the date the page was created (`YYYY-MM-DD`).
-- **Broken schemes:** a one-line blockquote above the Overview linking `#progress`.
+- **Frontmatter:** `title` is the name exactly as the paper writes it. `subtitle` is the name's expansion as the paper writes it (e.g. `binary SIDH`). `date` is the date the page was created (`YYYY-MM-DD`).
+- **Broken schemes:** don't add a banner. A page whose `schemes.yml` line has `broken: YEAR` gets *Broken in YEAR: see Progress.* above its Overview automatically.
 - **Don't add** `#` headings, hand-numbered headings, or a *References* section; all three are generated.
 
 ### 6.2 Writing
@@ -122,55 +127,62 @@ These `##` sections, in this order:
 
 ### 6.5 Bibliography
 
-`references.bib` has two parts. Run `npm run format` to apply the layout; `npm run lint` checks everything else.
+`references.bib` holds **only papers that introduce a scheme in `schemes.yml`**; follow-up work is linked directly ([§6.6](#66-progress-sections)). `npm run add-scheme` writes new entries in this form, so you rarely edit the file by hand. Three commands keep it consistent:
 
-| | Scheme papers (top) | Follow-up work (below `% Follow-up work`) |
-|---|---|---|
-| **Holds** | Papers that introduce a listed scheme | Papers cited in *Progress* |
-| **Key** | Scheme name in lowercase letters and digits (`poke`, `ksidh`); joint papers: `msidh-mdsidh` | Google Scholar style: `<surname><year><first title word>` (`castryck2023efficient`); add `b`, `c` for clashes |
-| **Order** | By year | By key |
+| Command | Does |
+|---|---|
+| `npm run format` | Applies the layout, including the braces around titles |
+| `npm run verify-bib -- --fix` | Compares entries with Crossref (the published version) and applies the safe fixes: DOI, missing pages/volume/number, capitalisation. It lists anything else for you to decide. CI runs it, as advice, on the entries a PR changes. |
+| `npm run lint` | Checks everything else, including that every entry is used in `schemes.yml` |
 
+- **Key:** the scheme name in lowercase letters and digits (`poke`, `ksidh`). A paper introducing several schemes has one entry with a joint key (`msidh-mdsidh`).
+- **Order:** by year. A new entry goes after the existing entries with the same year.
 - **Types:** `@inproceedings` needs `booktitle`; `@article` needs `journal`. Both need `author`, `title`, `year`, and `url`.
 - **Venues:** short names (`CRYPTO`, `EUROCRYPT`, `PKC`, …). Put volume and number in their own fields.
 - **Year:** the conference year, even if the proceedings appeared later. For journals, the publication year.
-- **Authors:** in "First Last" order, with accented letters as Unicode (`Péter`, not `P{\'e}ter`). Protect capitals with braces: `{SIDH}`.
-- **URL:** the IACR ePrint page if there is one, otherwise the DOI or publisher's page. Search the file for it before adding an entry; the lint flags duplicate URLs.
+- **Authors:** as Crossref lists them, in "First Last" order, with accented letters as Unicode (`Péter`, not `P{\'e}ter`).
+- **Title:** as Crossref writes it, capitalisation included. Don't add braces: `npm run format` wraps each title in one pair (`title = {{...}}`), so it renders exactly as written instead of being lowercased by Pandoc.
+- **URL:** the IACR ePrint page if there is one, otherwise the DOI link. The lint flags duplicate URLs and DOIs.
+- **DOI:** the bare DOI of the published version (`doi = {10.1007/978-3-030-03332-3_15}`). For a paper accepted but not yet in proceedings, leave it out; once the proceedings appear, `npm run verify-bib -- --fix <key>` adds it with the pages.
 
 ### 6.6 Progress sections
 
 What happened after publication: attacks, security analyses, fixes, parameter changes, and performance improvements. Leave out papers that merely cite the scheme, and surveys.
 
 ```markdown
-- **2022**: Polynomial-time key recovery for all SIDH parameter sets [@castryck2023efficient].
+- **2022**: Polynomial-time key recovery for all SIDH parameter sets ([ePrint 2022/975](https://eprint.iacr.org/2022/975)).
 ```
 
 - One bullet per paper, oldest first. The year is when the result was first made public (usually its ePrint year); within a year, order by ePrint number.
-- One neutral sentence per bullet. Link the result's wiki page if it has one.
+- One neutral sentence per bullet.
+- **Link the paper directly**, not with a citation: `([ePrint YYYY/NNNN](https://eprint.iacr.org/YYYY/NNNN))`, or the DOI if there is no ePrint. Follow-up papers don't go in `references.bib`. If the result is itself a listed scheme, link its wiki page and cite its entry: `[M-SIDH](/schemes/key-establishment/msidh.qmd) [@msidh-mdsidh]`.
 - A breaking attack **must** be listed.
-- Until the section is written: `TODO`, optionally followed by ePrint IDs to cover.
+- Until the section is written: `TODO`, or `TODO: ePrint 2019/890, 2023/779.` listing papers to cover. Lines starting `TODO note` below it may carry reminders for whoever writes the section.
 
 ### 6.7 Home-page lists
 
-`index.qmd` lists **every** in-scope scheme, with or without a page:
+`schemes.yml` lists **every** in-scope scheme, with or without a page, one line each. The home-page lists are built from it when the site renders, so `index.qmd` holds no scheme lines:
 
-```markdown
-- []{r=100} [Name](/schemes/<section>/<name>.qmd) (YEAR)    ← has a page
-- []{g=100} Name (YEAR)                                      ← no page yet
-- []{r=100} Name (YEAR--YEAR)                                ← broken
+```yaml
+key-establishment:
+  - {name: SIDH, bib: sidh, disc: r=100, broken: 2022}
+  - {name: $k$-SIDH, bib: ksidh, disc: r=100, broken: 2022}
+  - {name: CSIDH, bib: csidh, disc: g=100}
 ```
 
-- **List:** *Key Establishment* for key exchange, PKE, KEM, etc.; *Digital Signature* for signatures and identification protocols.
-- **Name:** exactly as the paper writes it (`POKÉ`, `$\Pi$-CSIDH`).
-- **Year:** the conference year, or the publication year for a journal. It must match the BibTeX `year`.
-- **Broken (`YEAR--YEAR`):** an attack that no parameter change can fix. The range ends in the year the attack became public. Attacks that are fixable go in *Progress*, not here.
-- **Order:** by year. A new line goes after the existing lines with the same year.
-- **Disc:** each technique's share of the scheme, as percentages summing to 100 (so far always 100, 50/50, or 34/33/33):
+The home page shows these as `● SIDH (2011–2022)`. The year comes from the `references.bib` entry, and the name links to `schemes/<list>/<name>.qmd` once that page exists.
+
+- **List:** `key-establishment` for key exchange, PKE, KEM, etc.; `digital-signature` for signatures and identification protocols.
+- **`name`:** exactly as the paper writes it (`POKÉ`, `$\Pi$-CSIDH`). Markdown and `$maths$` work; values aren't quoted, and can't contain commas, braces or brackets.
+- **`bib`:** the `references.bib` key ([§6.5](#65-bibliography)). Add the entry in the same PR.
+- **`broken`** (optional): the year of an attack that no parameter change can fix, i.e. the year it became public. It shows as a year range on the home page and as a banner on the scheme's page. Attacks that are fixable go in *Progress*, not here.
+- **Order:** the home page sorts by year and keeps the file order within a year, so append a new line at the end of its list (`npm run add-scheme` does this).
+- **`disc`:** each technique's share of the scheme, as percentages summing to 100 (e.g. `r=100`, `r=50 b=50`):
   - `r` **torsion points:** publishes or relies on images of torsion points under secret isogenies (SIDH-style, higher-dimensional/Kani).
   - `b` **quaternion algebra:** computes with quaternion orders and ideals via the Deuring correspondence (KLPT, ideal-to-isogeny).
   - `g` **group action:** built on a commutative class-group action (CSIDH, CSURF, SCALLOP).
 
-  If you're unsure which techniques apply, ask in the PR; maintainers decide.
-- Add the BibTeX entry in the same PR.
+  Write it as `r=50 b=50` (any subset of `r`, `b`, `g`). If you're unsure which techniques apply, ask in the PR; maintainers decide.
 
 ### 6.8 Other home-page links
 
@@ -178,7 +190,7 @@ What happened after publication: attacks, security analyses, fixes, parameter ch
 
 ### 6.9 Don't edit
 
-- Generated: `docs/`, `.contributors/`, `.tikz-cache/`.
+- Generated (gitignored): `docs/`, `.contributors/`, `.tikz-cache/`, `.quarto/`, `.cache/`.
 - Infrastructure (`_quarto.yml`, `scripts/`, `.github/`): open an issue first.
 
 ### 6.10 AI tools
@@ -193,15 +205,15 @@ Allowed, but **you are the author**: verify every statement against the paper. D
 
 ## 8. Checklist
 
-`npm run lint` checks the mechanical rules. You check the rest:
+`npm test` checks the mechanical rules. You check the rest:
 
-- [ ] `npm run lint`: 0 errors, and no warnings for your files.
+- [ ] `npm test` passes: lint shows 0 errors and no warnings for your files, and no `diff` for your `references.bib` entries (`npm run verify-bib -- --fix <key>` fixes the rest).
 - [ ] Every claim is traceable to a cited paper, and every symbol is defined before use.
 - [ ] Assumptions are theory only, marked new or borrowed, and borrowed ones link to their wiki page.
 - [ ] Every diagram has meaningful `fig-alt` text and matches the paper.
-- [ ] Any new home-page line has the right list, year and disc.
+- [ ] Any new `schemes.yml` line has the right list, name and disc.
 - [ ] The preview looks right in light and dark mode.
-- [ ] Only this scheme's files are changed: the page, `references.bib`, and `index.qmd`.
+- [ ] Only this scheme's files are changed: the page, `references.bib`, and `schemes.yml`.
 
 ---
 

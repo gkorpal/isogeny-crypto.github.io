@@ -6,8 +6,6 @@ date: 2026-06-23
 
 ## Overview
 
-> Broken by a polynomial time classical algorithm.
- 
 B-SIDH (pronounced "B-side") is a novel instantiation that significantly improves upon the original [SIDH](/schemes/key-establishment/sidh.qmd) scheme. It bypasses previous restrictions on the shape of the underlying prime field by permitting parties to operate simultaneously within the $(p+1)$-torsion of a supersingular elliptic curve and the $(p-1)$-torsion of its quadratic twist [@bsidh]. 
 
 ## Scheme Design
@@ -50,3 +48,5 @@ B-SIDH relies on different security assumptions compared to standard SIDH, prima
 ## Progress
 
 TODO
+
+TODO note (from the old banner): Broken by a polynomial time classical algorithm.

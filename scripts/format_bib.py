@@ -6,6 +6,9 @@
 Canonical layout: lowercase entry types and field names, two-space indent,
 `name = {value}`, fields in FIELD_ORDER, no trailing comma, page ranges with
 `--`, whitespace inside values collapsed, one blank line between entries.
+Titles are wrapped in one extra pair of braces, `title = {{...}}`, and any
+other braces outside $maths$ are removed. Pandoc otherwise rewrites BibTeX
+titles in sentence case; this way each title shows exactly as published.
 Entry order and `%` comment lines are preserved.
 """
 import re
@@ -14,7 +17,7 @@ from pathlib import Path
 
 BIB = Path(__file__).resolve().parent.parent / "references.bib"
 FIELD_ORDER = ["author", "title", "booktitle", "journal", "volume", "number",
-               "pages", "year", "publisher", "url"]
+               "pages", "year", "publisher", "doi", "url"]
 
 def parse(text):
     """Yield ("text", str) chunks and ("entry", type, key, [(name, value)]) entries."""
@@ -57,25 +60,40 @@ def parse(text):
         yield ("entry", m.group(1).lower(), m.group(2), fields)
     yield ("text", text[pos:])
 
-def format_bib(text):
+def protect_title(title):
+    """'{CSIDH}: An Efficient ...' -> '{CSIDH: An Efficient ...}': one pair of braces
+    around the whole title, none inside it except in $maths$."""
+    parts = re.split(r"(\$[^$]*\$)", title)
+    plain = "".join(p if i % 2 else p.replace("{", "").replace("}", "") for i, p in enumerate(parts))
+    return "{" + plain.strip() + "}"
+
+def format_entry(etype, key, fields):
+    """One entry as text; fields is a list of (name, value)."""
+    rank = {n: i for i, n in enumerate(FIELD_ORDER)}
+    lines = []
+    for name, value in sorted(fields, key=lambda f: (rank.get(f[0], len(rank)), f[0])):
+        value = re.sub(r"\s+", " ", value).strip()
+        if name == "pages":
+            value = re.sub(r"^(\d+)\s*-+\s*(\d+)$", r"\1--\2", value)
+        if name == "title":
+            value = protect_title(value)
+        lines.append(f"  {name} = {{{value}}}")
+    return f"@{etype}{{{key},\n" + ",\n".join(lines) + "\n}"
+
+def format_items(items):
+    """Text of a whole file from parse() items (entries may be edited in between)."""
     blocks = []
-    for item in parse(text):
+    for item in items:
         if item[0] == "text":
             chunk = "\n".join(l.rstrip() for l in item[1].strip().splitlines())
             if chunk:
                 blocks.append(chunk)
-            continue
-        _, etype, key, fields = item
-        rank = {n: i for i, n in enumerate(FIELD_ORDER)}
-        fields = sorted(fields, key=lambda f: (rank.get(f[0], len(rank)), f[0]))
-        lines = []
-        for name, value in fields:
-            value = re.sub(r"\s+", " ", value).strip()
-            if name == "pages":
-                value = re.sub(r"^(\d+)\s*-+\s*(\d+)$", r"\1--\2", value)
-            lines.append(f"  {name} = {{{value}}}")
-        blocks.append(f"@{etype}{{{key},\n" + ",\n".join(lines) + "\n}")
+        else:
+            blocks.append(format_entry(*item[1:]))
     return "\n\n".join(blocks) + "\n"
+
+def format_bib(text):
+    return format_items(parse(text))
 
 if __name__ == "__main__":
     original = BIB.read_text(encoding="utf-8")

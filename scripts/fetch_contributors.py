@@ -1,3 +1,17 @@
+"""Pre-render step: page dates from git, and contributor credits from GitHub.
+
+Runs on full renders (`npm run build`, `npm test`, CI), not in `npm run preview`.
+
+  1. Each scheme page's mtime := its last commit, which Quarto shows as the
+     "Modified" date. Local git only; always runs.
+  2. Contributor credits: the GitHub API maps each page's commits to GitHub
+     handles (local git only has names and emails), written to
+     .contributors/<page path>.md for contributors.lua to append to the page.
+     This runs only in CI, where GitHub Actions supplies a token, so nobody
+     needs one locally. Local builds keep any snippet already fetched and show
+     a placeholder otherwise. To fetch locally anyway (60 requests/hour
+     without a token): FETCH_CONTRIBUTORS=1 npm run build
+"""
 import os
 import json
 import urllib.request
@@ -18,6 +32,9 @@ if not (QUARTO_FULL_RENDER or CALLED_DIRECTLY):
 if CALLED_DIRECTLY:
     print("fetch_contributors.py: running standalone.")
 
+# Contributor credits come from CI; locally only on request (see the docstring).
+FETCH = os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("FETCH_CONTRIBUTORS") == "1"
+
 def snippet_path_for(file_path):
     """Map schemes/key-establishment/sidh.qmd -> .contributors/schemes/key-establishment/sidh.md.
 
@@ -31,16 +48,24 @@ def write_snippet(path, markdown):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(markdown, encoding="utf-8")
 
-PENDING = "\n\n**Contributors:** Pending GitHub sync...\n"
+PENDING = "\n\n**Contributors:** Pending GitHub sync...\n"           # CI: fetch failed
+LOCAL = "\n\n**Contributors:** listed on the published site.\n"     # local builds
 
 scheme_files = sorted(Path("schemes").rglob("*.qmd"))
 
-# Create placeholder snippets for any .qmd files that don't have one yet,
-# so every page renders even if the API fetch below fails.
+# Give every page a snippet, so it renders even if the fetch below is skipped
+# or fails. Locally, replace CI's "Pending" text with the local placeholder.
+placeholder = PENDING if FETCH else LOCAL
 for file_path in scheme_files:
     snippet_path = snippet_path_for(file_path)
-    if not snippet_path.exists():
-        write_snippet(snippet_path, PENDING)
+    if not snippet_path.exists() or (not FETCH and snippet_path.read_text(encoding="utf-8") == PENDING):
+        write_snippet(snippet_path, placeholder)
+
+# Remove snippets whose page no longer exists (renamed or deleted pages).
+wanted = {snippet_path_for(f) for f in scheme_files}
+for snippet in CONTRIBUTORS_DIR.rglob("*.md"):
+    if snippet not in wanted:
+        snippet.unlink()
 
 github_token = os.environ.get("GITHUB_TOKEN")
 headers = {"User-Agent": "isogeny-crypto-wiki-build"}
@@ -62,6 +87,8 @@ for file_path in scheme_files:
 
     # 2. Fetch contributors, under every path the file has had: the API's
     #    ?path= filter does not follow renames (e.g. schemes/key-exchange/).
+    if not FETCH:
+        continue
     snippet_path = snippet_path_for(file_path)
     result = subprocess.run(
         ["git", "log", "--follow", "--name-only", "--format=", "--", str(file_path)],

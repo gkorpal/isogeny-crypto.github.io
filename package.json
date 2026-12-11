@@ -4,11 +4,15 @@
   "private": true,
   "description": "Source for the Isogeny-based Cryptography Wiki (https://isogeny-crypto.github.io), built with Quarto.",
   "scripts": {
-    "build": "quarto render",
+    "test": "npm run lint && npm run verify-bib -- --changed && npm run build && npm run check",
+    "build": "rm -rf docs && quarto render",
     "preview": "quarto preview",
     "lint": "python3 scripts/lint.py",
     "format": "python3 scripts/format_bib.py",
-    "check": "python3 scripts/check_links.py"
+    "check": "python3 scripts/check_links.py",
+    "verify-bib": "python3 scripts/verify_bib.py",
+    "add-scheme": "python3 scripts/add_scheme.py",
+    "new-page": "python3 scripts/new_page.py"
   },
   "repository": {
     "type": "git",

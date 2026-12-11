@@ -42,6 +42,7 @@ format:
     filters:
       - scripts/tikz.lua
       - scripts/contributors.lua
+      - scripts/schemes.lua
       - scripts/discs.lua
     include-in-header:
       - templates/tikzjax-header.html

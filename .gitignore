@@ -4,6 +4,7 @@
 /.quarto/
 /.contributors/
 /.tikz-cache/
+/.cache/
 **/*.quarto_ipynb
 node_modules/
 __pycache__/

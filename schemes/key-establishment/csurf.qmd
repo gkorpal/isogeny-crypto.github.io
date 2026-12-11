@@ -34,7 +34,7 @@ The steps for a non-interactive key exchange between two parties, Alice and Bob,
 
 ## Security Assumptions
 
-* **Hard Homogeneous Spaces:** The security of CSURF is rooted in the framework of Hard Homogeneous Spaces originally proposed by Couveignes and Rostovtsev-Stolbunov. The fundamental security assumption is the hardness of the parallelization problem: given a starting element $s_0$ and elements $s_1, s_2 \in S$, it must be computationally infeasible to find $g_1 g_2 * s_0$ where $s_1 = g_1 * s_0$ and $s_2 = g_2 * s_0$.
+* **Hard Homogeneous Spaces:** The security of CSURF is rooted in the framework of Hard Homogeneous Spaces originally proposed by [Couveignes](https://eprint.iacr.org/2006/291) and [Rostovtsev–Stolbunov](https://eprint.iacr.org/2006/145). The fundamental security assumption is the hardness of the parallelization problem: given a starting element $s_0$ and elements $s_1, s_2 \in S$, it must be computationally infeasible to find $g_1 g_2 * s_0$ where $s_1 = g_1 * s_0$ and $s_2 = g_2 * s_0$.
 
 * **Quantum Resistance:** Because the action relies on isogenies of elliptic curves rather than standard cyclic group exponentiation, it does not succumb to Shor's polynomial-time quantum algorithm. The most efficient known quantum attack against the hard homogeneous space constructed by CSURF is Kuperberg's algorithm for finding hidden shifts, which operates in subexponential time.
 

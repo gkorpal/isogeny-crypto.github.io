@@ -66,4 +66,4 @@ CSI-FiSh is strongly existentially unforgeable under chosen-message attacks (sEU
 
 ## Progress
 
-TODO 2019/1288
+TODO: ePrint 2019/1288.

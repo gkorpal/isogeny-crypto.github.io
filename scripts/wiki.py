@@ -1,0 +1,359 @@
+"""Shared helpers for the wiki's Python scripts (standard library only).
+
+  Names       normalize(), lua_slug(): scheme name -> bib key / page filename
+  schemes.yml parse_schemes(), scheme_line(), disc_problem()
+  Text        clean(), fold(), apply_case(): comparing and fixing titles
+  Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
+              crossref_fields(): Crossref and IACR ePrint metadata, cached in
+              .cache/http.json for a week (set wiki.USE_CACHE = False to skip)
+
+Used by lint.py, format_bib.py, verify_bib.py, add_scheme.py and new_page.py.
+"""
+import atexit
+import difflib
+import html
+import http.client
+import json
+import os
+import re
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BIB = ROOT / "references.bib"
+SCHEMES_YML = ROOT / "schemes.yml"
+LISTS = ["key-establishment", "digital-signature"]  # schemes.yml lists = schemes/ folders
+
+# --- names -------------------------------------------------------------------
+
+def normalize(name):
+    """Scheme name -> bib key and page filename: 'POKÉ' -> 'poke', '$\\Pi$-SIDE' -> 'piside'."""
+    name = name.replace("\\Pi", "pi")
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+# scripts/schemes.lua can't do Unicode normalization, so it folds accented letters
+# with this table (keep the two in sync); lint.py checks that it agrees with normalize().
+FOLD = {"a": "àáâãäåÀÁÂÃÄÅ", "c": "çÇ", "e": "èéêëÈÉÊË", "i": "ìíîïÌÍÎÏ",
+        "n": "ñÑ", "o": "òóôõöÒÓÔÕÖ", "u": "ùúûüÙÚÛÜ", "y": "ýÿÝ"}
+FOLD_MAP = {c: base for base, chars in FOLD.items() for c in chars}
+
+def lua_slug(name):
+    """normalize() as scripts/schemes.lua computes it."""
+    name = "".join(FOLD_MAP.get(c, c) for c in name.replace("\\Pi", "pi"))
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+# --- schemes.yml -------------------------------------------------------------
+# A strict subset of YAML, so the standard library reads it exactly as Pandoc
+# (scripts/schemes.lua) does: "<list>:" headings, then one
+# "  - {field: value, ...}" line per scheme, with plain (unquoted) values.
+
+SCHEME_FIELDS = ["name", "bib", "disc", "broken"]
+REQUIRED_FIELDS = ["name", "bib", "disc"]
+
+def value_problem(value):
+    """Why value can't be a plain YAML flow value, or None."""
+    if not value:
+        return "empty value"
+    if re.search(r"[{}\[\],]|: | #", value) or value[0] in "-?:!&*|>'\"%@`":
+        return f"'{value}': values can't be quoted or contain {{ }} [ ] , ': ' or ' #'"
+    return None
+
+def disc_problem(disc):
+    """Why disc is invalid ('r=50 b=50': r/b/g percentages summing to 100), or None."""
+    pct = re.findall(r"([rgb])=(\d+)", disc)
+    if (not re.fullmatch(r"[rgb]=\d+( [rgb]=\d+)*", disc) or len({c for c, _ in pct}) != len(pct)
+            or sum(int(p) for _, p in pct) != 100):
+        return f"disc '{disc}' must be r/b/g percentages summing to 100, e.g. 'r=50 b=50'"
+    return None
+
+def parse_schemes(text):
+    """Return (entries, problems). Each entry: {"list", "line", and its fields};
+    each problem: (line number, message)."""
+    entries, problems, current = [], [], None
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        heading = re.fullmatch(r"([a-z-]+):\s*", line)
+        if heading:
+            current = heading.group(1)
+            if current not in LISTS:
+                problems.append((lineno, f"unknown list '{current}' (expected one of: {', '.join(LISTS)})"))
+                current = None
+            continue
+        entry = re.fullmatch(r"  - \{(.*)\}\s*", line)
+        if not entry or current is None:
+            problems.append((lineno, "expected '  - {name: ..., bib: ..., disc: ...}' under a list heading"))
+            continue
+        fields = {"list": current, "line": lineno}
+        for part in entry.group(1).split(", "):
+            kv = re.fullmatch(r"(\w+): (\S.*)", part.strip())
+            if not kv:
+                problems.append((lineno, f"can't read '{part.strip()}': write 'field: value', separated by ', '"))
+                continue
+            name, value = kv.group(1), kv.group(2).strip()
+            if name not in SCHEME_FIELDS:
+                problems.append((lineno, f"unknown field '{name}' (expected: {', '.join(SCHEME_FIELDS)})"))
+            elif name in fields:
+                problems.append((lineno, f"field '{name}' given twice"))
+            if value_problem(value):
+                problems.append((lineno, value_problem(value)))
+            fields[name] = value
+        for name in REQUIRED_FIELDS:
+            if name not in fields:
+                problems.append((lineno, f"missing field '{name}'"))
+        if "name" in fields and "bib" in fields:
+            entries.append(fields)
+    return entries, problems
+
+def scheme_line(fields):
+    """One schemes.yml line, fields in the canonical order."""
+    return "  - {" + ", ".join(f"{k}: {fields[k]}" for k in SCHEME_FIELDS if fields.get(k)) + "}"
+
+# --- text --------------------------------------------------------------------
+
+def clean(s):
+    """Readable form: no BibTeX braces, maths dollars or HTML tags."""
+    s = html.unescape(re.sub(r"<[^>]+>", "", s or ""))
+    s = re.sub(r"[{}$^]|\\[a-zA-Z]+\s*", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+def fold(s):
+    """Comparison key: no case, accents, spaces or punctuation."""
+    s = unicodedata.normalize("NFKD", clean(s)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+def strip_braces(s):
+    """Remove BibTeX braces outside $maths$."""
+    parts = re.split(r"(\$[^$]*\$)", s)
+    return "".join(p if i % 2 else p.replace("{", "").replace("}", "") for i, p in enumerate(parts))
+
+def _base(c):
+    return unicodedata.normalize("NFKD", c)[0].lower()
+
+def apply_case(ours, theirs):
+    """ours with the letter case of theirs, keeping our punctuation and maths.
+    None if the two don't have the same letters (the wording differs)."""
+    src = [c for c in html.unescape(re.sub(r"<[^>]+>", "", theirs)) if c.isalpha()]
+    out, k = [], 0
+    for i, part in enumerate(re.split(r"(\$[^$]*\$)", strip_braces(ours))):
+        if i % 2:  # maths: keep as is; give up if it has letters to align
+            if re.search(r"[A-Za-z]", re.sub(r"\\[a-zA-Z]+", "", part)):
+                return None
+            out.append(part)
+            continue
+        for c in part:
+            if c.isalpha():
+                if k >= len(src):
+                    return None
+                if _base(c) != _base(src[k]):
+                    return None
+                c = c.upper() if src[k].isupper() else c.lower()
+                k += 1
+            out.append(c)
+    return "".join(out) if k == len(src) else None
+
+# --- network -----------------------------------------------------------------
+
+MAILTO = os.environ.get("BIBCHECK_MAILTO", "").strip()
+USER_AGENT = ("isogeny-crypto-wiki scripts "
+              "(https://github.com/isogeny-crypto/isogeny-crypto.github.io"
+              + (f"; mailto:{MAILTO}" if MAILTO else "") + ")")
+CACHE_FILE = ROOT / ".cache" / "http.json"
+CACHE_DAYS = 7
+USE_CACHE = True
+DOI_RE = re.compile(r"10\.\d{4,9}/[^\s?#\"<>{}]+")
+EPRINT_RE = re.compile(r"eprint\.iacr\.org/(?:archive/)?(\d{4})/(\d+)")
+
+def eprint_id(s):
+    """(year, number) from an ePrint URL or a bare ID like 2026/1014, or None."""
+    m = EPRINT_RE.search(s) or re.fullmatch(r"\s*((?:19|20)\d\d)/(\d{3,5})\s*", s)
+    return m.groups() if m else None
+# Crossref record types for each BibTeX type (Springer proceedings papers are "book-chapter").
+TYPES = {"inproceedings": {"proceedings-article", "book-chapter"}, "article": {"journal-article"}}
+
+_cache, _cache_dirty, _last_request = None, False, 0.0
+
+def _load_cache():
+    global _cache
+    if _cache is None:
+        try:
+            _cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _cache = {}
+        atexit.register(_save_cache)
+    return _cache
+
+def _save_cache():
+    if _cache_dirty:
+        CACHE_FILE.parent.mkdir(exist_ok=True)
+        CACHE_FILE.write_text(json.dumps(_cache), encoding="utf-8")
+
+def fetch(url):
+    """GET url as text (None if 404), cached and rate-limited to ~4 requests a second."""
+    global _cache_dirty, _last_request
+    cache = _load_cache()
+    hit = cache.get(url)
+    if USE_CACHE and hit and time.time() - hit[0] < CACHE_DAYS * 86400:
+        return hit[1]
+    for attempt in range(4):
+        wait = 0.25 - (time.time() - _last_request)
+        if wait > 0:
+            time.sleep(wait)
+        _last_request = time.time()
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                body = r.read().decode("utf-8")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                body = None
+                break
+            if e.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
+            # Dropped connections and timeouts: retry, then report as a network error.
+            if attempt == 3:
+                raise urllib.error.URLError(e)
+        time.sleep(2 ** attempt)
+    cache[url] = [time.time(), body]
+    _cache_dirty = True
+    return body
+
+def _crossref(path, **params):
+    if MAILTO:
+        params["mailto"] = MAILTO
+    query = ("?" + urllib.parse.urlencode(sorted(params.items()))) if params else ""
+    body = fetch("https://api.crossref.org/" + path + query)
+    return json.loads(body)["message"] if body else None
+
+def crossref_work(doi):
+    return _crossref("works/" + urllib.parse.quote(doi, safe="/"))
+
+def crossref_search(query, rows=15):
+    found = _crossref("works", **{"query.bibliographic": query, "rows": str(rows),
+                                  "select": "DOI,title,subtitle,author,container-title,page,published,"
+                                            "issued,published-print,type,volume,issue,publisher"})
+    return (found or {}).get("items", [])
+
+def eprint_record(year, number):
+    """{"title", "authors", "url"} of an IACR ePrint, or None."""
+    body = fetch("https://eprint.iacr.org/oai?verb=GetRecord&metadataPrefix=oai_dc"
+                 f"&identifier=oai:eprint.iacr.org:{year}/{number}")
+    if not body:
+        return None
+    ns = {"dc": "http://purl.org/dc/elements/1.1/"}
+    title = ET.fromstring(body).find(".//dc:title", ns)
+    if title is None:
+        return None
+    return {"title": re.sub(r"\s+", " ", title.text or "").strip(),
+            "authors": [re.sub(r"\s+", " ", c.text or "").strip()
+                        for c in ET.fromstring(body).findall(".//dc:creator", ns)],
+            "url": f"https://eprint.iacr.org/{year}/{number}"}
+
+def full_title(work):
+    """Crossref keeps a subtitle separately: 'SQIsign2D-West' + 'The Fast, the Small, ...'."""
+    title = (work.get("title") or [""])[0]
+    subtitle = (work.get("subtitle") or [""])[0]
+    return f"{title}: {subtitle}" if subtitle and fold(subtitle) not in fold(title) else title
+
+def crossref_authors(work):
+    """[(full name, family name)] in order."""
+    return [(" ".join(filter(None, [a.get("given"), a.get("family")])) or a.get("name", ""),
+             a.get("family", "")) for a in work.get("author", [])]
+
+def crossref_year(work, etype):
+    """Conference year from the proceedings title if it has one, else the issue year."""
+    if etype == "inproceedings":
+        for title in work.get("container-title", []):
+            years = re.findall(r"\b(?:19|20)\d\d\b", title)
+            if years:
+                return int(years[-1])
+    for field in ("published-print", "issued", "published-online", "published"):
+        try:
+            return int(work[field]["date-parts"][0][0])
+        except (KeyError, IndexError, TypeError, ValueError):
+            pass
+    return None
+
+def find_doi(title, authors, etype=None, year=None):
+    """Search Crossref for a paper. Returns (work, status): status is 'match'
+    (same title and first author), 'check' (similar title) or 'none'."""
+    query = clean(title) + " " + " ".join(a.split()[-1] for a in authors)
+    first = fold(authors[0]) if authors else ""
+    best, best_ratio = None, 0.0
+    for it in crossref_search(query):
+        # Same kind of publication (not a later journal version), same year give
+        # or take one, and the first author among its authors.
+        if it.get("type") not in TYPES.get(etype, TYPES["inproceedings"] | TYPES["article"]):
+            continue
+        cyear = crossref_year(it, etype or "inproceedings")
+        if year and cyear and abs(cyear - year) > 1:
+            continue
+        if first and not any(f and first.endswith(fold(f)) for _, f in crossref_authors(it)):
+            continue
+        ratio = difflib.SequenceMatcher(None, fold(title), fold(full_title(it))).ratio()
+        if ratio > best_ratio:
+            best, best_ratio = it, ratio
+    if best_ratio >= 0.95:
+        return best, "match"
+    if best_ratio >= 0.8:
+        return best, "check"
+    return None, "none"
+
+# Crossref container titles -> the short venue names used in references.bib.
+VENUES = [
+    (r"\bASIACRYPT\b", "ASIACRYPT"), (r"\bEUROCRYPT\b", "EUROCRYPT"), (r"\bCRYPTO\b", "CRYPTO"),
+    (r"\bPKC\b|Public-Key Cryptography", "PKC"), (r"Post-Quantum Cryptography|PQCrypto", "PQCrypto"),
+    (r"\bSAC\b|Selected Areas in Cryptography", "SAC"), (r"Financial Cryptography", "FC"),
+    (r"\bICISC\b|Information Security and Cryptology", "ICISC"),
+    (r"\bProvSec\b|Provable (and Practical )?Security", "ProvSec"),
+    (r"\bACISP\b|Information Security and Privacy", "ACISP"), (r"\bCANS\b|Cryptology and Network Security", "CANS"),
+    (r"\bTCC\b|Theory of Cryptography", "TCC"), (r"\bCHES\b|Cryptographic Hardware", "CHES"),
+    (r"\bANTS\b|Algorithmic Number Theory", "ANTS"), (r"\bACNS\b|Applied Cryptography and Network", "ACNS"),
+    (r"\bAFRICACRYPT\b", "AFRICACRYPT"), (r"\bINDOCRYPT\b", "INDOCRYPT"), (r"\bLATINCRYPT\b", "LATINCRYPT"),
+    (r"\bCT-RSA\b", "CT-RSA"), (r"\bESORICS\b", "ESORICS"), (r"\bWAIFI\b|Arithmetic of Finite Fields", "WAIFI"),
+]
+
+def short_venue(containers):
+    text = " / ".join(containers)
+    for pattern, short in VENUES:
+        if re.search(pattern, text):
+            return short
+    return None
+
+def short_publisher(publisher):
+    if re.search(r"springer", publisher or "", re.I):
+        return "Springer"
+    if re.search(r"gruyter", publisher or "", re.I):
+        return "De Gruyter"
+    return publisher or ""
+
+def crossref_fields(work):
+    """(BibTeX type, {field: value}) for a Crossref record, in references.bib's conventions.
+    Unknown venues keep Crossref's name; the caller should shorten it."""
+    etype = "article" if work.get("type") == "journal-article" else "inproceedings"
+    containers = [c for c in work.get("container-title", []) if c != "Lecture Notes in Computer Science"]
+    fields = {"author": " and ".join(full for full, _ in crossref_authors(work)),
+              "title": re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", full_title(work)))).strip()}
+    if etype == "article":
+        fields["journal"] = (work.get("container-title") or [""])[0]
+        for name, key in (("volume", "volume"), ("number", "issue")):
+            if work.get(key):
+                fields[name] = str(work[key])
+    else:
+        fields["booktitle"] = short_venue(containers) or (containers[-1] if containers else "")
+    page = re.sub(r"^(\d+)\s*[-–]+\s*(\d+)$", r"\1--\2", (work.get("page") or "").strip())
+    if page:
+        fields["pages"] = page
+    fields["year"] = str(crossref_year(work, etype) or "")
+    if work.get("publisher"):
+        fields["publisher"] = short_publisher(work["publisher"])
+    fields["doi"] = work["DOI"]
+    return etype, fields

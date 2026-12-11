@@ -6,8 +6,6 @@ date: 2026-07-07
 
 ## Overview
 
-> Broken by a polynomial time quantum algorithm.
-
 The pSIDH (prime-SIDH) scheme is a novel Non-Interactive Key Exchange (NIKE) scheme introduced to circumvent the catastrophic torsion-point attacks that broke smooth-degree isogeny schemes like [SIDH](/schemes/key-establishment/sidh.qmd) and [Séta](/schemes/key-establishment/seta.qmd). While SIDH utilizes secret isogenies of smooth degrees to allow for efficient evaluation via Vélu's formulas, this smooth-degree structure fundamentally enables the polynomial-time attacks. pSIDH transitions the SIDH-style commutative isogeny diagram to the setting of large prime degrees. 
 
 Because standard evaluation of large prime-degree isogenies is computationally infeasible, pSIDH relies on a novel cryptographic tool: the suborder representation [@psidh]. In this scheme, secret keys are represented as quaternion ideals (the ideal representation), while public keys are broadcast as suborder representations. 
@@ -82,6 +80,6 @@ The core security of pSIDH is tied to the SubOrder to Ideal Problem (SOIP), whic
 
 ## Progress
 
-TODO
+TODO: ePrint 2021/282, 2023/779.
 
-2021/282 and 2023/779
+TODO note (from the old banner): Broken by a polynomial time quantum algorithm.

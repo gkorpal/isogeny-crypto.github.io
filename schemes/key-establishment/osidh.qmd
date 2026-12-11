@@ -63,6 +63,4 @@ The security of the OSIDH scheme is predicated on the hardness of computing unkn
 
 ## Progress
 
-TODO
-
-2021/1681
+TODO: ePrint 2021/1681.
