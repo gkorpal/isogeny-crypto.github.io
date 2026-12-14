@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$if(is-home)$$site-title$$else$$pagetitle$ – $site-title$$endif$</title>
+$if(description)$<meta name="description" content="$description$">$endif$
+<link rel="stylesheet" href="$root$style.css">
+$if(math)$$math$$endif$
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <button class="nav-toggle" aria-controls="sidebar" aria-expanded="false">Menu</button>
+  <a class="site-title" href="$root$index.html">$site-title$</a>
+</header>
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Site">
+    <form class="search" role="search" onsubmit="return false">
+      <input id="search" type="search" placeholder="Search" aria-label="Search the wiki" autocomplete="off" data-root="$root$">
+      <ul id="search-results" class="search-results" hidden></ul>
+    </form>
+$sidebar$
+  </nav>
+  <main id="content">
+    <header class="title-block">
+      <h1>$title$</h1>
+$if(subtitle)$      <p class="subtitle">$subtitle$</p>
+$endif$
+$if(is-home)$$else$      <p class="dates">$if(date)$Created $date$$endif$$if(modified)$ · Modified $modified$$endif$</p>
+$endif$
+    </header>
+$body$
+$if(contributors)$    <footer class="contributors"><hr><p>Contributors: $contributors$</p></footer>
+$endif$
+  </main>
+  <aside class="page-aside" aria-label="On this page">
+$if(toc)$    <h2>On this page</h2>
+$table-of-contents$
+$endif$
+    <ul class="page-actions">
+      <li><a href="$repo$/edit/main/$source$">Edit this page</a></li>
+      <li><a href="$repo$/issues/new/choose">Report an issue</a></li>
+    </ul>
+  </aside>
+</div>
+<footer class="site-footer">Content licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. If you reuse it, credit the <a href="https://isogeny-crypto.github.io">Isogeny-based Cryptography Wiki</a>.</footer>
+<script src="$root$site.js" defer></script>
+</body>
+</html>
