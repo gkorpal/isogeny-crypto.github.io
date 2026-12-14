@@ -1,11 +1,11 @@
 """Check references.bib against Crossref, and fix what is safe to fix.
 
-  npm run verify-bib                        # check every entry
-  npm run verify-bib -- ksidh csidh         # check only these keys
-  npm run verify-bib -- --fix [keys]        # also apply the safe fixes (see below)
-  npm run verify-bib -- --changed [BASE]    # only entries changed since git BASE
+  make verify-bib                           # check every entry
+  make verify-bib ARGS='ksidh csidh'        # check only these keys
+  make verify-bib ARGS='--fix [keys]'       # also apply the safe fixes (see below)
+  make verify-bib ARGS='--changed [BASE]'   # only entries changed since git BASE
                                             # (default origin/main), as in CI
-  npm run verify-bib -- --no-cache          # ignore the one-week cache in .cache/
+  make verify-bib ARGS='--no-cache'         # ignore the one-week cache in .cache/
 
 Crossref holds the published version, which is the reference. An entry is
 matched by its doi field (or a DOI in its url); an entry without one is
@@ -147,7 +147,7 @@ def changed_keys(base):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                 epilog="Details: see the top of scripts/verify_bib.py.")
+                                 epilog="Details: see the top of site/tools/verify_bib.py.")
     ap.add_argument("keys", nargs="*", help="only check these references.bib keys")
     ap.add_argument("--fix", action="store_true", help="write the safe fixes to references.bib")
     ap.add_argument("--changed", nargs="?", const="origin/main", metavar="BASE",
@@ -200,6 +200,6 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except urllib.error.URLError as e:
-        # With --changed (CI, npm test) the check is advisory: don't fail on an outage.
+        # With --changed (CI, make test) the check is advisory: don't fail on an outage.
         print(f"verify_bib: network error ({e}); try again later.", file=sys.stderr)
         sys.exit(0 if "--changed" in sys.argv else 1)

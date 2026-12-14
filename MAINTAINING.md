@@ -14,12 +14,14 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 
 `npm run lint` ends with the current status: schemes listed, pages published, and drafts, for each list. All *Progress* sections are `TODO`.
 
-- **Until May 2027:** the lead maintainer writes every scheme page (Progress may stay `TODO`) and commits directly to `main`.
-- **May 2027 launch:** open to the public for *Progress* sections and corrections. From then on, every change goes through a PR.
+- **Until launch:** no new content. Work goes into the new build on `pandoc-build`; `main` and the live site stay as they are.
+- **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
+
+  *Why:* the lead maintainer has no time to write the remaining pages, so the wiki grows only if others can add content.
 
 ### Launch checklist
 
-- [ ] Every listed scheme has a published page.
+- [ ] Every published page passes lint and the checks.
 - [x] Every diagram has `fig-alt`.
 - [x] Lint shows 0 warnings.
 - [ ] Branch protection on `main` enabled ([settings](#repository-settings)).
@@ -38,8 +40,8 @@ Temporary: the route from today's site to opening the wiki to public contributio
 
 ### Progress
 
-- [ ] 0. Maintainer machine on Debian 13
-- [ ] 1. Build system in `site/`
+- [x] 0. Maintainer machine on Debian 13
+- [x] 1. Build system in `site/`
 - [ ] 2. Diagrams with TeX
 - [ ] 3. Maths as MathML
 - [ ] 4. Page layout features
@@ -57,19 +59,29 @@ Temporary: the route from today's site to opening the wiki to public contributio
 
 - **One step per work session, in order.**
   - Work happens on the branch `pandoc-build`, created in step 1 from `prototype-pandoc`.
-  - Rebase it on `main` at the start of each step. Step 9 merges it.
+  - `main` stays as it is until the switch-over in step 9, so `pandoc-build` needs no rebasing.
   - CI does not run on pushes to this branch until step 7 changes the workflow's triggers, so check locally with `make test`.
+- **Agents ask before acting.**
+  - The plan lives in this file, in Git. Agents keep it up to date here, not in an assistant's plan mode or memory.
+  - Before any work, the session proposes its plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
+  - The session keeps asking questions until all of that is clear, and acts only once the maintainer approves. Anything outside the approved plan needs approval again.
+  - It makes no choice of its own and assumes nothing. Approved decisions are recorded in this file.
+- **Agents have read-only access to Git and GitHub.**
+  - They may only read, with commands such as `git status`, `diff`, `log`, `show`, `ls-files` and `blame`, and `gh` commands that view or list.
+  - Everything that changes the repository's history, index, branches or remotes, or anything on GitHub, is for humans only. That covers `git add`, `rm`, `mv`, `restore --staged`, `reset`, `commit`, `switch`, `checkout`, `rebase`, `merge`, `stash`, `fetch`, `pull` and `push`, and `gh` commands that create, edit, comment on, merge or close anything.
+  - Agents move or delete files with ordinary file operations and leave staging to the maintainer.
+- **The repository is self-contained.** Agents keep no work outside the repository. Tests worth running belong in the repository's checks.
 - **A step ends when its "Done when" checks pass.** The session reports what changed and stops. The maintainer reviews, commits, pushes and ticks the step.
 - **When something turns out differently from this plan:**
   - Use the step's fallback if it keeps the decisions below intact, and say so in the report.
   - If a decision would have to change, stop and ask.
   - The *Why* given with each decision and step is the test of whether a change keeps its intent.
-- **Content work on `main` carries on meanwhile.** Pages are renamed `.qmd` → `.md` only in step 9, to avoid conflicts.
+- **No new content until launch.** Existing pages change only where a step requires it. Pages are renamed `.qmd` → `.md` in step 9.
 - **Human authorship only.** Commits and PRs carry no AI co-author or "generated with" lines.
 - **Everything a later session needs is in this repository.** Nothing is kept anywhere else, so record any new decision here.
 - **New dependencies:**
   - Justify each one against the goal, preferring Debian packages, Python's standard library, or a little code of our own.
-  - Back proposals with a test, a prototype or screenshots.
+  - Back proposals with a test or a prototype. The website rendered by `make preview` can serve as the test.
   - Credit any code taken from elsewhere, and say plainly when code is written from scratch.
 - **Scheme content belongs to the maintainers.** Scheme names, discs, `broken` years and bibliography policy are theirs to decide: flag suspected errors, don't fix them. Changes to policy or tooling beyond this plan need agreement first.
 
@@ -142,7 +154,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* researchers already have TeX, Overleaf previews a TikZ snippet exactly as it will build, and every package and font is available. The two safety settings matter because CI compiles code that contributors wrote.
 - **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. Fallback: a pinned copy of MathJax shipped with the site.
   - *Why:* no JavaScript or CDN for readers, and screen readers read MathML natively. The font gives TeX-like output, which Windows otherwise lacks.
-- **Look:** the prototype's design, refined:
+- **Look:** simple and clean, and readable on any screen. On a phone the page never scrolls sideways, and wide maths, tables and diagrams scroll within their own box. Links are easy to tap. Refined from the prototype's design:
   - larger diagrams,
   - collapsible sidebar sections,
   - a breadcrumb,
@@ -256,15 +268,34 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 
 **Done when:** `make build` produces the prototype's output in `docs/`, `make lint` passes, and `make preview` serves a working site with search.
 
+**Decided in step 1** (approved 2026-12-14):
+- `site/Dockerfile` is deleted: CI installs the Debian packages directly, and Docker is not part of the toolchain.
+- `site/build.py` runs only through `make`, which passes it the tool paths and minimum versions.
+- Plain `make` builds the site. `make test` runs lint, the Crossref check of changed bibliography entries, the build and the link check, as `npm test` did. `make clean` deletes `docs/` and `.tikz-cache/`.
+- Helpers take their arguments in `ARGS='…'`, e.g. `make new-page ARGS='"SeaSign"'`.
+- The tools' messages and the page templates name `make` commands, not `npm`.
+- `site/README.md` maps the folder; `site/fonts/README.md` says what belongs there.
+- Left for later steps:
+  - the old paths in `_quarto.yml`, `package.json` and `.github/workflows` (steps 7 and 9);
+  - the Quarto wording in `fetch_contributors.py` (step 5);
+  - the `scripts/` comment on line 1 of `schemes.yml` (step 9).
+- The MathJax fallback is pinned at 4.1.3, the latest release on 2026-12-14. The live site loads version 3.
+- The three empty drafts (SeaSign, SQISign, SQIsignHD) are deleted. Links to them in CSI-FiSh, POKÉ and Séta became plain text followed by a visible "(TODO: link)", to be linked again once the pages exist. `grep -rn "TODO: link" schemes` finds them.
+
 **2. Diagrams with TeX**
 
 *Why:* replaces the weakest dependency, node-tikzjax, with the tool contributors already use.
 
 1. Finish `filters/tikz.lua`: the security flags, error messages that name the page and quote the TeX error, and sizing. Diagram text should match body-text size, capped at the column width.
 2. Render every diagram from an empty cache.
-3. Screenshot each diagram next to its version on the live site, https://isogeny-crypto.github.io. One way to take the screenshots, which worked from WSL: headless Edge on the Windows side, `"/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --hide-scrollbars --window-size=1400,1000 --screenshot=<windows path>.png <file URL>`.
+3. The maintainer compares each diagram on `make preview` with its version on the live site, https://isogeny-crypto.github.io. No screenshots.
 
-**Done when:** all diagrams build from an empty cache, and the maintainer has approved the screenshots.
+**Decided before step 2** (approved 2026-12-14):
+- Diagram text is the size of the body text (TeX's 10 pt = 1 em), and no diagram is wider than the column. The cache keeps dvisvgm's output unchanged; the filter sets the size.
+- Error messages name the page from the repository root, the diagram's number and its `fig-alt`, and quote the TeX error with the line it points at. dvisvgm failures are reported the same way.
+- The safety settings are proved by test diagrams in `site/tests/`, run by `make test`: one tries to read `/etc/passwd`, one tries `\write18`. Both must fail.
+
+**Done when:** all diagrams build from an empty cache, the safety tests pass, and the maintainer has approved the diagrams.
 
 **3. Maths as MathML**
 
@@ -272,26 +303,26 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 
 1. Find `latinmodern-math.otf`, for example with `apt-file search latinmodern-math.otf` on Debian, or in GUST's release. Ship it in `site/fonts/` with its licence (the GUST Font License), and record where it came from.
 2. Make the build fail on any "Could not convert TeX math" warning.
-3. Screenshot the maths-heavy pages next to the live site.
+3. The maintainer compares the maths-heavy pages on `make preview` with the live site.
 
 Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judges the MathML output not good enough.
 
-**Done when:** every page converts, and the screenshots are approved.
+**Done when:** every page converts, and the maintainer has approved the maths.
 
 **4. Page layout features**
 
 *Why:* the features the maintainer chose. They make long pages easy to read and navigate on any screen.
 
 1. Add the features under **Look**, plus a 404 page, `sitemap.xml` and `robots.txt`.
-2. Screenshot desktop and mobile, in light and dark.
+2. The maintainer checks desktop and mobile, in light and dark, on `make preview`.
 
-**Done when:** the maintainer approves the screenshots. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
+**Done when:** the maintainer approves the layout. Every page has been checked at phone width (390 px), in light and dark. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
 
 **5. Content rules and tools**
 
 *Why:* the contribution rules decided above need the tools to enforce and support them.
 
-1. Delete the three empty drafts and all `draft` handling.
+1. Remove all `draft` handling. (The three empty drafts were deleted in step 1.)
 2. Lint enforces three rules: unwritten sections read `TODO`, the Overview is required, and a misformatted bibliography entry is printed as it should be. Its messages point to STYLE.md and CONTRIBUTING.md section names.
 3. Update `new_page` to match.
 4. Credits come from git names plus `.mailmap`. GitHub profile links become an optional script, run in CI only.
@@ -348,7 +379,7 @@ Audit `site/` for operating-system assumptions: shell calls, path separators, en
 
 *Why:* switch in one step, with every URL unchanged, so links to the wiki from elsewhere keep working.
 
-1. Rebase on `main`. Rename `index.qmd` and the scheme pages to `.md`, and update the cross-links, filters and lint.
+1. Rename `index.qmd` and the scheme pages to `.md`, and update the cross-links, filters and lint.
 2. Remove what was only for Quarto or Node:
    - `_quarto.yml`, `package.json`, `package-lock.json`;
    - what remains of `scripts/`;
@@ -356,8 +387,8 @@ Audit `site/` for operating-system assumptions: shell calls, path separators, en
    - Quarto-only metadata, such as `date-modified: ""` in the index;
    - `.gitignore` entries for `node_modules/` and `.quarto/`.
 3. Compare the list of built URLs with the live site's `sitemap.xml`. It must be identical.
-4. Right before merging, the maintainer sets *Settings → Pages → Source* to "GitHub Actions". Then they merge, and check the live site.
-5. Keep the `gh-pages` branch until step 13.
+4. Keep the Quarto site as a backup: the tag `quarto-final` on `main`'s last commit, and the `gh-pages` branch, kept until step 13. To roll back: point `main` back to `quarto-final`, and set *Settings → Pages → Source* back to the `gh-pages` branch.
+5. Right before merging, the maintainer sets *Settings → Pages → Source* to "GitHub Actions". Then they fast-forward `main` to `pandoc-build`, which is the same as swapping the branches since `main` hasn't changed, and check the live site.
 
 **Done when:** the live site is served by the new build, every old URL still works, and the maintainer has reviewed it visually.
 
@@ -535,7 +566,6 @@ Stale claims: ping after 30 days of inactivity, and unassign after 2 more weeks.
 Page subtitles must be the name's expansion as the paper writes it ([CONTRIBUTING.md §6.1](CONTRIBUTING.md#61-page-structure)). These were not verifiable from the abstracts; check each against its paper:
 
 - CSI-FiSh, CSIDH, CSIDH UPKE, BIN-UE, HealSIDH, $k$-SIDH, M-SIDH, MD-SIDH, OSIDH, PIKE, POKÉ, pSIDH, SIDH, SiGamal, TOGA-UE
-- SQIsignHD: currently copies SQISign's expansion; its paper doesn't expand the name
 
 ## Citation metadata
 

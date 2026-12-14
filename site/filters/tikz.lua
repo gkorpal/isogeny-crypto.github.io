@@ -2,6 +2,9 @@
 -- (shell escape off) and dvisvgm (fonts embedded). SVGs are cached by a hash
 -- of the source, so only new or changed diagrams are compiled.
 local cache = assert(os.getenv("TIKZ_CACHE"), "tikz.lua: TIKZ_CACHE not set")
+-- Tool paths, set by the Makefile (make LATEX=... DVISVGM=...).
+local LATEX = os.getenv("LATEX") or "latex"
+local DVISVGM = os.getenv("DVISVGM") or "dvisvgm"
 pandoc.system.make_directory(cache, true)
 
 local PREAMBLE = [[
@@ -29,7 +32,7 @@ end
 local function render(src)
   return pandoc.system.with_temporary_directory("tikz", function(dir)
     write(pandoc.path.join({ dir, "d.tex" }), PREAMBLE .. src .. "\n\\end{document}\n")
-    local ok, err = pcall(pandoc.pipe, "latex",
+    local ok, err = pcall(pandoc.pipe, LATEX,
       { "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
         "-output-directory=" .. dir, pandoc.path.join({ dir, "d.tex" }) }, "")
     if not ok then
@@ -37,7 +40,7 @@ local function render(src)
       error("TikZ diagram failed in " .. tostring(PANDOC_STATE.input_files[1]) .. ":\n"
             .. (log:match("\n(! .-)\n\n") or tostring(err)))
     end
-    pandoc.pipe("dvisvgm", { "--font-format=woff2", "--bbox=min", "--exact-bbox", "--optimize",
+    pandoc.pipe(DVISVGM, { "--font-format=woff2", "--bbox=min", "--exact-bbox", "--optimize",
       "-o", pandoc.path.join({ dir, "d.svg" }), pandoc.path.join({ dir, "d.dvi" }) }, "")
     return read(pandoc.path.join({ dir, "d.svg" }))
   end)

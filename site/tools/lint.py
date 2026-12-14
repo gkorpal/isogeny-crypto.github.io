@@ -1,9 +1,9 @@
 """Check the wiki sources against the rules in CONTRIBUTING.md.
 
-Run from the repository root:  python3 scripts/lint.py   (or: npm run lint)
+Run:  make lint   (or: python3 site/tools/lint.py)
 Runs before rendering in CI; exits non-zero if any error is found.
 
-  references.bib  canonical format (scripts/format_bib.py), duplicate keys/URLs/DOIs,
+  references.bib  canonical format (site/tools/format_bib.py), duplicate keys/URLs/DOIs,
                   misspelt or missing fields, entries in year order, and
                   only scheme papers (every entry used in schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
@@ -63,7 +63,7 @@ def citation_keys(text):
 
 bib_text = (ROOT / "references.bib").read_text(encoding="utf-8")
 if format_bib(bib_text) != bib_text:
-    report("references.bib", "not in canonical format; run `npm run format`")
+    report("references.bib", "not in canonical format; run `make format`")
 
 bib = {}   # key -> {field: value}, in file order
 urls = {}
@@ -113,7 +113,7 @@ for lst, entries in schemes.items():
     for where, f in entries:
         name, key, slug = f["name"], f["bib"], normalize(f["name"])
         if lua_slug(name) != slug:
-            report(where, f"'{name}' has a letter scripts/schemes.lua can't fold; add it to FOLD there and in scripts/wiki.py")
+            report(where, f"'{name}' has a letter site/filters/schemes.lua can't fold; add it to FOLD there and in site/tools/wiki.py")
         if any(slug in listed[l] for l in LISTS):
             report(where, f"'{name}' is listed twice")
         listed[lst].add(slug)

@@ -1,6 +1,6 @@
 """Check internal links in the rendered site (docs/) for missing pages and anchors.
 
-Run after `quarto render`:  python3 scripts/check_links.py
+Run after building:  make check   (or: python3 site/tools/check_links.py [SITE_DIR])
 Exits non-zero if any link points at a page or #anchor that doesn't exist,
 e.g. [CSIDH](/schemes/key-establishment/csidh.qmd#foundations) when csidh.qmd has
 no "Foundations" heading. External (http/https/mailto) links are not checked.
@@ -10,7 +10,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parent.parent
+from wiki import ROOT
+
 SITE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs"
 
 class Page(HTMLParser):
@@ -55,7 +56,7 @@ for path, page in sorted(pages.items()):
             errors.append(f"{rel}: missing anchor {href}")
 
 if not pages:
-    errors.append(f"no pages found in {SITE}; run `npm run build` first")
+    errors.append(f"no pages found in {SITE}; run `make build` first")
 for e in errors:
     print(e)
 print(f"check_links: {len(pages)} pages, {len(errors)} broken internal link(s).")

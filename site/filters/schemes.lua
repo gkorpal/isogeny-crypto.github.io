@@ -14,7 +14,7 @@
 -- 2. Broken banners. A scheme page whose schemes.yml line has "broken: YEAR"
 --    gets "> Broken in YEAR: see [Progress](#progress)." above its Overview.
 --
--- Runs before discs.lua, which draws the discs. scripts/lint.py checks
+-- Runs before discs.lua, which draws the discs. site/tools/lint.py checks
 -- schemes.yml; this filter only warns.
 
 local stringify = pandoc.utils.stringify
@@ -43,8 +43,8 @@ local function warn(msg)
   io.stderr:write("[schemes.lua] WARNING: " .. msg .. "\n")
 end
 
--- Page slug, as normalize() in scripts/wiki.py: 'POKÉ' -> 'poke', '$\Pi$-SIDE' -> 'piside'.
--- Accented letters are folded with this table; keep it in sync with FOLD in scripts/wiki.py.
+-- Page slug, as normalize() in site/tools/wiki.py: 'POKÉ' -> 'poke', '$\Pi$-SIDE' -> 'piside'.
+-- Accented letters are folded with this table; keep it in sync with FOLD in site/tools/wiki.py.
 local FOLD = {}
 for base, chars in pairs({ a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "èéêëÈÉÊË", i = "ìíîïÌÍÎÏ",
                            n = "ñÑ", o = "òóôõöÒÓÔÕÖ", u = "ùúûüÙÚÛÜ", y = "ýÿÝ" }) do

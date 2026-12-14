@@ -6,7 +6,7 @@ draft: true
 ---
 
 <!--
-  Created by `npm run new-page`. Rules: CONTRIBUTING.md §6.
+  Created by `make new-page`. Rules: CONTRIBUTING.md §6.
   Set the subtitle to the name's expansion as the paper writes it, delete
   all comments, and delete `draft: true` once Overview, Scheme Design and
   Security Assumptions are complete.
@@ -14,7 +14,7 @@ draft: true
 
 ## Overview
 
-<!-- One paragraph: problem, what it builds on, key idea. Cite [@key]. -->
+<!-- One paragraph: signature type, what it builds on, key idea. Cite [@key]. -->
 
 ## Scheme Design
 
@@ -22,7 +22,8 @@ draft: true
   Diagram only if the paper has a protocol figure that helps:
   ```{.tikz fig-alt="One-sentence description."}
   ```
-  Follow the paper's algorithms; define each symbol before use.
+  If built from an identification protocol, give it first, then the
+  transform (Fiat–Shamir, ...). Define each symbol before use.
 -->
 
 ### Public Parameters
@@ -33,11 +34,18 @@ draft: true
 
 1. ...
 
-### Encryption
+### Identification Protocol
+
+1. **Commitment:** the prover ...
+2. **Challenge:** the verifier ...
+3. **Response:** the prover ...
+4. **Verification:** the verifier accepts if ...
+
+### Signing
 
 1. ...
 
-### Decryption
+### Verification
 
 1. ...
 

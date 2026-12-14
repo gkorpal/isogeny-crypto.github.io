@@ -62,7 +62,7 @@ For security level $\lambda$, $t = \lambda / \log_2 S$. A signature has $t(\lcei
 CSI-FiSh is strongly existentially unforgeable under chosen-message attacks (sEUF-CMA) in the quantum random oracle model, assuming:
 
 * **Group Action Inverse Problem (GAIP):** given a curve $E$ with $\mathrm{End}(E) = \mathcal{O}$, find an ideal $\mathfrak{a} \subset \mathcal{O}$ such that $E = \mathfrak{a} \star E_0$. Borrowed from [CSIDH](/schemes/key-establishment/csidh.qmd#security-assumptions).
-* **Multi-Target GAIP (MT-GAIP):** given curves $E_1, \dots, E_k$ with $\mathrm{End}(E_i) = \mathcal{O}$, find an ideal $\mathfrak{a}$ such that $E_i = \mathfrak{a} \star E_j$ for some $i \neq j$. Borrowed from [SeaSign](/schemes/digital-signature/seasign.qmd#security-assumptions), where it reduces tightly to GAIP once the class group structure is known. The variant with quadratic twists reduces to MT-GAIP.
+* **Multi-Target GAIP (MT-GAIP):** given curves $E_1, \dots, E_k$ with $\mathrm{End}(E_i) = \mathcal{O}$, find an ideal $\mathfrak{a}$ such that $E_i = \mathfrak{a} \star E_j$ for some $i \neq j$. Borrowed from SeaSign (TODO: link), where it reduces tightly to GAIP once the class group structure is known. The variant with quadratic twists reduces to MT-GAIP.
 
 ## Progress
 

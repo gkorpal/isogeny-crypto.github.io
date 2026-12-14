@@ -1,0 +1,97 @@
+# Isogeny-based Cryptography Wiki: build and check commands.
+#
+#   make build     build the site into docs/
+#   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
+#   make lint      check the sources: pages, schemes.yml, references.bib
+#   make check     check the links inside the built site
+#   make test      everything CI checks: lint, changed bib entries, build, links
+#   make clean     delete docs/ and the diagram cache
+#
+# Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
+#   make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc r=100'
+#   make new-page ARGS='"Updatable FESTA"'
+#   make format                    rewrite references.bib in its canonical layout
+#   make verify-bib ARGS='--fix'   check references.bib against Crossref
+#   make reading-list              LaTeX list of every scheme paper, in papers/
+#
+# Every tool path and setting below can be overridden on the command line,
+# e.g. `make PYTHON=py lint` or `make PORT=8080 preview`.
+
+# --- Tools -------------------------------------------------------------------
+
+PYTHON  = python3
+PANDOC  = pandoc
+LATEX   = latex
+DVISVGM = dvisvgm
+GIT     = git
+
+# --- Pins --------------------------------------------------------------------
+
+# Minimum versions; site/build.py checks them before building.
+MIN_PANDOC  = 3.1.11
+MIN_PYTHON  = 3.12
+MIN_TEXLIVE = 2022
+
+# CI's reference platform: Debian 13, pinned by digest (read from Docker Hub
+# on 2026-12-14). Changed only in the yearly upgrade window.
+DEBIAN_IMAGE = debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+
+# Shipped with the site: Latin Modern Math (Debian 13's fonts-lmodern 2.005-1
+# has font version 1.959).
+LATINMODERN_MATH_VERSION = 1.959
+
+# Maths fallback, shipped with the site only if MathML is judged not good
+# enough: MathJax (latest release on 2026-12-14).
+MATHJAX_VERSION = 4.1.3
+
+# --- Settings ----------------------------------------------------------------
+
+OUT  = docs
+PORT = 8000
+ARGS =
+
+# site/build.py and the diagram filter read these from the environment.
+export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
+
+# --- Targets -----------------------------------------------------------------
+
+.PHONY: build preview lint check test clean add-scheme new-page format verify-bib reading-list
+# Run prerequisites one after another, in the order written (make test).
+.NOTPARALLEL:
+
+build:
+	$(PYTHON) site/build.py $(OUT)
+
+preview: build
+	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory $(OUT)
+
+lint:
+	$(PYTHON) site/tools/lint.py
+
+check:
+	$(PYTHON) site/tools/check_links.py $(OUT)
+
+test: lint verify-changed build check
+
+clean:
+	$(PYTHON) site/build.py --clean $(OUT)
+
+# The bibliography entries added or changed since origin/main, checked against Crossref.
+.PHONY: verify-changed
+verify-changed:
+	$(PYTHON) site/tools/verify_bib.py --changed
+
+add-scheme:
+	$(PYTHON) site/tools/add_scheme.py $(ARGS)
+
+new-page:
+	$(PYTHON) site/tools/new_page.py $(ARGS)
+
+format:
+	$(PYTHON) site/tools/format_bib.py $(ARGS)
+
+verify-bib:
+	$(PYTHON) site/tools/verify_bib.py $(ARGS)
+
+reading-list:
+	$(PYTHON) site/tools/reading_list.py $(ARGS)

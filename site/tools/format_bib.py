@@ -1,7 +1,7 @@
 """Rewrite references.bib in the canonical layout.
 
-  python3 scripts/format_bib.py           # rewrite in place (npm run format)
-  python3 scripts/format_bib.py --check   # exit 1 if not formatted (used by lint.py)
+  make format                                 # rewrite in place
+  python3 site/tools/format_bib.py --check    # exit 1 if not formatted (used by lint.py)
 
 Canonical layout: lowercase entry types and field names, two-space indent,
 `name = {value}`, fields in FIELD_ORDER, no trailing comma, page ranges with
@@ -13,9 +13,9 @@ Entry order and `%` comment lines are preserved.
 """
 import re
 import sys
-from pathlib import Path
 
-BIB = Path(__file__).resolve().parent.parent / "references.bib"
+from wiki import BIB
+
 FIELD_ORDER = ["author", "title", "booktitle", "journal", "volume", "number",
                "pages", "year", "publisher", "doi", "url"]
 

@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Build the wiki with Pandoc alone (prototype).
+"""Build the wiki with Pandoc.
 
-  python3 site/build.py SOURCE_DIR OUTPUT_DIR
+  make build          (runs: python3 site/build.py docs)
+  make clean          (runs: python3 site/build.py --clean docs)
 
 Renders index and every published scheme page with site/template.html and the
-Lua filters in site/filters/, then writes search.json and copies the CSS/JS.
-Maths is MathML (no JavaScript); MATH=mathjax switches to MathJax for comparison.
+Lua filters in site/filters/, then writes search.json and copies site/css/ and
+site/js/. Maths is MathML (no JavaScript); MATH=mathjax switches to MathJax for
+comparison.
+
+The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT) and the
+minimum versions (MIN_PANDOC, MIN_PYTHON, MIN_TEXLIVE) in the environment;
+the build checks them first and says what is missing.
 """
+import argparse
 import html
 import json
 import os
@@ -17,13 +24,110 @@ import sys
 import time
 from pathlib import Path
 
-SITE = Path(__file__).resolve().parent
-SRC = Path(sys.argv[1]).resolve()
-OUT = Path(sys.argv[2]).resolve()
+SITE = Path(__file__).resolve().parent   # <root>/site
+ROOT = SITE.parent
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
 REPO = "https://github.com/isogeny-crypto/isogeny-crypto.github.io"
 SECTIONS = [("key-establishment", "Key Establishment"), ("digital-signature", "Digital Signature")]
+ASSETS = ["css", "js"]   # folders of site/ copied to the output as they are
+FILTERS = ["schemes", "tikz", "discs", "links", "refs"]
 
+PANDOC = os.environ.get("PANDOC", "pandoc")
+GIT = os.environ.get("GIT", "git")
+
+# --- tools -------------------------------------------------------------------
+
+DOWNLOADS = {
+    "Pandoc": "https://pandoc.org/installing.html",
+    "Python": "https://www.python.org/downloads/",
+    "TeX Live": "https://tug.org/texlive/",
+    "Git": "https://git-scm.com/downloads",
+}
+# (make variable, default command, what it is, where it comes from)
+TOOLS = [
+    ("PANDOC", "pandoc", "Pandoc", "Pandoc"),
+    ("LATEX", "latex", "LaTeX", "TeX Live"),
+    ("DVISVGM", "dvisvgm", "dvisvgm", "TeX Live"),
+    ("GIT", "git", "Git", "Git"),
+]
+
+
+def as_version(text):
+    return tuple(int(x) for x in text.split("."))
+
+
+def reported_version(cmd, pattern):
+    """The version `cmd --version` reports, matched by pattern, or None."""
+    try:
+        out = subprocess.run([cmd, "--version"], capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    m = re.search(pattern, out)
+    return m.group(1) if m else None
+
+
+def check_tools():
+    """Exit with a plain explanation if a tool is missing or too old."""
+    need = {k: os.environ.get(k) for k in ("MIN_PANDOC", "MIN_PYTHON", "MIN_TEXLIVE")}
+    if not all(need.values()):
+        sys.exit("build.py: run the build with `make build`: the Makefile says which tool versions it needs.")
+    problems, notes = [], []
+
+    python = ".".join(map(str, sys.version_info[:3]))
+    if sys.version_info[:2] < as_version(need["MIN_PYTHON"]):
+        problems.append(f"Python {python} is too old: the wiki needs Python {need['MIN_PYTHON']} or later "
+                        f"({DOWNLOADS['Python']}).")
+
+    for var, default, name, source in TOOLS:
+        cmd = os.environ.get(var, default)
+        if not shutil.which(cmd):
+            where = f"Install {source}" if source == name else f"It comes with {source}"
+            problems.append(f"{name} was not found (looked for '{cmd}'). {where} "
+                            f"({DOWNLOADS[source]}). If it is installed somewhere else, "
+                            f"tell make where: make {var}=/path/to/{default} build")
+            continue
+        if var == "PANDOC":
+            found = reported_version(cmd, r"pandoc(?:\.exe)? (\d+(?:\.\d+)*)")
+            if found and as_version(found) < as_version(need["MIN_PANDOC"]):
+                problems.append(f"Pandoc {found} is too old: the wiki needs Pandoc {need['MIN_PANDOC']} "
+                                f"or later ({DOWNLOADS['Pandoc']}).")
+            elif not found:
+                notes.append(f"could not tell which version of Pandoc '{cmd}' is; "
+                             f"the wiki needs {need['MIN_PANDOC']} or later.")
+        if var == "LATEX":
+            found = reported_version(cmd, r"TeX Live (\d{4})")
+            if found and int(found) < int(need["MIN_TEXLIVE"]):
+                problems.append(f"TeX Live {found} is too old: the wiki needs TeX Live {need['MIN_TEXLIVE']} "
+                                f"or later ({DOWNLOADS['TeX Live']}).")
+            elif not found:
+                notes.append(f"could not tell which TeX Live '{cmd}' comes from; "
+                             f"the wiki needs TeX Live {need['MIN_TEXLIVE']} or later.")
+
+    for note in notes:
+        print(f"build: note: {note}", file=sys.stderr)
+    if problems:
+        sys.exit("The build needs tools that are missing or too old:\n"
+                 + "\n".join(f"  - {p}" for p in problems))
+
+
+# --- output folder -----------------------------------------------------------
+
+def check_output(out):
+    """Refuse an output folder whose contents emptying it would lose."""
+    if out == ROOT or out in ROOT.parents:
+        sys.exit(f"build.py: {out} holds the wiki's sources; choose another output folder.")
+    if out.is_dir() and any(out.iterdir()) and not (out / "search.json").exists():
+        sys.exit(f"build.py: {out} is not empty and is not an earlier build; "
+                 "choose an empty or new folder.")
+
+
+def empty(folder):
+    """Empty folder in place (it may be a mount point)."""
+    for old in folder.iterdir():
+        shutil.rmtree(old) if old.is_dir() else old.unlink()
+
+
+# --- pages -------------------------------------------------------------------
 
 def frontmatter(path):
     m = re.match(r"^---\n(.*?)\n---\n", path.read_text(encoding="utf-8"), re.S)
@@ -32,18 +136,18 @@ def frontmatter(path):
 
 
 def git(*args):
-    return subprocess.run(["git", "-C", str(SRC), *args], capture_output=True, text=True).stdout.strip()
+    return subprocess.run([GIT, "-C", str(ROOT), *args], capture_output=True, text=True).stdout.strip()
 
 
 def pages():
-    found = [SRC / "index.qmd"]
+    found = [ROOT / "index.qmd"]
     for section, _ in SECTIONS:
-        found += sorted((SRC / "schemes" / section).glob("*.qmd"))
+        found += sorted((ROOT / "schemes" / section).glob("*.qmd"))
     return [p for p in found if frontmatter(p).get("draft") != "true"]
 
 
 def out_path(page):
-    return page.relative_to(SRC).with_suffix(".html")
+    return page.relative_to(ROOT).with_suffix(".html")
 
 
 def sidebar(all_pages, current, root):
@@ -51,7 +155,7 @@ def sidebar(all_pages, current, root):
         here = ' aria-current="page"' if page == current else ""
         return f'<li><a href="{root}{out_path(page).as_posix()}"{here}>{html.escape(text)}</a></li>'
 
-    parts = ["<ul>", item(SRC / "index.qmd", "Home"), "</ul>"]
+    parts = ["<ul>", item(ROOT / "index.qmd", "Home"), "</ul>"]
     for section, label in SECTIONS:
         entries = [p for p in all_pages if p.parent.name == section]
         entries.sort(key=lambda p: frontmatter(p).get("title", p.stem).lower())
@@ -61,23 +165,22 @@ def sidebar(all_pages, current, root):
     return "\n".join(parts)
 
 
-def build_page(page, all_pages, env):
+def build_page(page, all_pages, out, env):
     rel = out_path(page)
     root = "../" * (len(rel.parts) - 1)
-    source = page.relative_to(SRC).as_posix()
+    source = page.relative_to(ROOT).as_posix()
     authors = sorted(set(git("log", "--format=%an", "--", source).splitlines()))
     args = [
-        "pandoc", str(page), "--from", "markdown", "--to", "html5", "--standalone",
+        PANDOC, str(page), "--from", "markdown", "--to", "html5", "--standalone",
         "--template", str(SITE / "template.html"),
         "--toc", "--toc-depth=3",
-        "--bibliography", str(SRC / "references.bib"), "--csl", str(SRC / "alpha.csl"),
-        *[a for f in ["schemes", "tikz", "discs", "links", "refs"]
-          for a in ("--lua-filter", str(SITE / "filters" / f"{f}.lua"))],
+        "--bibliography", str(ROOT / "references.bib"), "--csl", str(SITE / "alpha.csl"),
+        *[a for f in FILTERS for a in ("--lua-filter", str(SITE / "filters" / f"{f}.lua"))],
         "--citeproc",
         "--mathjax" if os.environ.get("MATH") == "mathjax" else "--mathml",
         "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"repo={REPO}",
         "-V", f"source={source}", "-V", f"sidebar={sidebar(all_pages, page, root)}",
-        "-o", str(OUT / rel),
+        "-o", str(out / rel),
     ]
     if page.name == "index.qmd":
         args += ["-V", "is-home=true", "-M", "toc=false"]
@@ -85,7 +188,7 @@ def build_page(page, all_pages, env):
         args += ["-V", f"modified={git('log', '-1', '--format=%cs', '--', source)}"]
         if authors:
             args += ["-V", "contributors=" + ", ".join(html.escape(a) for a in authors)]
-    (OUT / rel).parent.mkdir(parents=True, exist_ok=True)
+    (out / rel).parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(args, cwd=page.parent, env={**env, "PAGE_ROOT": root},
                             capture_output=True, text=True)
     if result.returncode:
@@ -94,29 +197,46 @@ def build_page(page, all_pages, env):
 
 
 def search_entry(page):
-    text = subprocess.run(["pandoc", str(page), "--from", "markdown", "--to", "plain", "--wrap=none"],
+    text = subprocess.run([PANDOC, str(page), "--from", "markdown", "--to", "plain", "--wrap=none"],
                           capture_output=True, text=True).stdout
     meta = frontmatter(page)
     return {"title": meta.get("title", "").replace("$", ""), "subtitle": meta.get("subtitle", ""),
             "url": out_path(page).as_posix(), "text": " ".join(text.lower().split())}
 
 
+# --- main --------------------------------------------------------------------
+
 def main():
+    ap = argparse.ArgumentParser(description="Build the wiki into OUTPUT_DIR.")
+    ap.add_argument("output_dir", help="where to write the site (make uses docs)")
+    ap.add_argument("--clean", action="store_true",
+                    help="delete OUTPUT_DIR and the diagram cache instead of building")
+    args = ap.parse_args()
+    out = Path(args.output_dir).resolve()
+    check_output(out)
+
+    if args.clean:
+        for folder in (out, ROOT / ".tikz-cache"):
+            if folder.is_dir():
+                shutil.rmtree(folder)
+                print(f"removed {folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder}")
+        return
+
+    check_tools()
     start = time.time()
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.iterdir():  # empty it in place: OUT may be a mount point
-        shutil.rmtree(old) if old.is_dir() else old.unlink()
-    env = {**os.environ, "WIKI_ROOT": str(SRC), "TIKZ_CACHE": str(SRC / ".tikz-cache"),
+    out.mkdir(parents=True, exist_ok=True)
+    empty(out)
+    env = {**os.environ, "WIKI_ROOT": str(ROOT), "TIKZ_CACHE": str(ROOT / ".tikz-cache"),
            "openin_any": "p", "openout_any": "p"}
     all_pages = pages()
     warnings = {}
     for page in all_pages:
-        w = build_page(page, all_pages, env)
+        w = build_page(page, all_pages, out, env)
         if w:
-            warnings[page.relative_to(SRC).as_posix()] = w
-    (OUT / "search.json").write_text(json.dumps([search_entry(p) for p in all_pages]), encoding="utf-8")
-    for f in ["style.css", "site.js"]:
-        shutil.copy(SITE / f, OUT / f)
+            warnings[page.relative_to(ROOT).as_posix()] = w
+    (out / "search.json").write_text(json.dumps([search_entry(p) for p in all_pages]), encoding="utf-8")
+    for folder in ASSETS:
+        shutil.copytree(SITE / folder, out / folder)
     print(f"built {len(all_pages)} pages in {time.time() - start:.1f}s")
     for page, lines in warnings.items():
         print(f"  {page}:")

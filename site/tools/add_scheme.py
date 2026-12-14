@@ -1,6 +1,6 @@
 """Add a scheme to the home page: its references.bib entry and schemes.yml line.
 
-  npm run add-scheme -- PAPER NAME [NAME ...] --list LIST --disc DISC
+  make add-scheme ARGS='PAPER NAME [NAME ...] --list LIST --disc DISC'
 
   PAPER  the paper that introduces the scheme: an ePrint ID or URL (2026/1014),
          a DOI (10.1007/...), or the key of an entry already in references.bib
@@ -11,12 +11,12 @@
   DISC   technique shares, e.g. "r=50 b=50" (CONTRIBUTING.md §6.7)
 
 Examples:
-  npm run add-scheme -- 2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"
-  npm run add-scheme -- 10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH --list key-establishment --disc r=100
+  make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"'
+  make add-scheme ARGS='10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH --list key-establishment --disc r=100'
 
 The entry is built from Crossref (the published version) when the paper is in
 proceedings, otherwise from the ePrint: then also give --venue and --year
-(e.g. --venue ASIACRYPT --year 2026), and run `npm run verify-bib -- --fix KEY`
+(e.g. --venue ASIACRYPT --year 2026), and run `make verify-bib ARGS='--fix KEY'`
 once the proceedings are out. Check the result against the paper; --dry-run
 prints it without writing anything.
 """
@@ -65,7 +65,7 @@ def paper_fields(paper, venue, year):
         if not (venue and year):
             fail("the paper isn't in Crossref yet: give --venue (e.g. ASIACRYPT) and --year (conference year)")
         etype, fields = "inproceedings", {"author": " and ".join(record["authors"]), "title": record["title"]}
-        notes.append(f"Once the proceedings are out, run: npm run verify-bib -- --fix KEY")
+        notes.append(f"Once the proceedings are out, run: make verify-bib ARGS='--fix KEY'")
     if venue:
         fields["journal" if etype == "article" else "booktitle"] = venue
     if year:
@@ -77,7 +77,7 @@ def paper_fields(paper, venue, year):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                 epilog="Details and examples: see the top of scripts/add_scheme.py.")
+                                 epilog="Details and examples: see the top of site/tools/add_scheme.py.")
     ap.add_argument("paper", help="ePrint ID or URL, DOI, or existing references.bib key")
     ap.add_argument("names", nargs="+", metavar="name", help="scheme name(s), exactly as the paper writes them")
     ap.add_argument("--list", required=True, choices=wiki.LISTS)
@@ -94,7 +94,7 @@ def main():
         if wiki.value_problem(name):
             fail(f"name {wiki.value_problem(name)}")
         if wiki.lua_slug(name) != wiki.normalize(name):
-            fail(f"'{name}' has a letter scripts/schemes.lua can't fold; add it to FOLD in scripts/wiki.py")
+            fail(f"'{name}' has a letter site/filters/schemes.lua can't fold; add it to FOLD there and in site/tools/wiki.py")
 
     yml_text = wiki.SCHEMES_YML.read_text(encoding="utf-8")
     listed, _ = wiki.parse_schemes(yml_text)
@@ -148,8 +148,8 @@ def main():
     if new_entry:
         wiki.BIB.write_text(format_items(items), encoding="utf-8")
     wiki.SCHEMES_YML.write_text("\n".join(yml_lines) + "\n", encoding="utf-8")
-    print("Written. Check the entry against the paper, then run: npm run lint")
-    print(f'To start a page: npm run new-page -- "{args.names[0]}"')
+    print("Written. Check the entry against the paper, then run: make lint")
+    print(f'To start a page: make new-page ARGS=\'"{args.names[0]}"\'')
 
 if __name__ == "__main__":
     try:

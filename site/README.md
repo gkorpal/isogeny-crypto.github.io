@@ -1,19 +1,19 @@
-# Pandoc build prototype
+# site/
 
-A prototype of the site built with Pandoc alone, without Quarto: our own HTML
-template, stylesheet, search script and build script, plus the existing Lua
-filters adapted to plain Pandoc. Diagrams are drawn by LaTeX and dvisvgm, maths
-is MathML. Every tool is a Debian 13 package (see `Dockerfile`).
+The machinery that turns the wiki's pages into a website. Pandoc does the
+work; everything here is our own thin layer around it. The commands are in
+the Makefile at the repository root (`make build`, `make preview`, ...).
 
-It is the starting point of the launch plan in MAINTAINING.md, not yet wired
-into CI. To try it (output goes outside the repository):
+| Path | What it is |
+|---|---|
+| `build.py` | The build: checks the tools, renders each page with Pandoc, writes `search.json`, copies the assets |
+| `template.html` | Pandoc's HTML template for every page |
+| `css/`, `js/` | The stylesheet, and the script for the menu and search; copied to the site as they are |
+| `filters/` | Pandoc Lua filters: scheme lists and broken banners (`schemes.lua`), diagrams (`tikz.lua`), discs, links, references |
+| `fonts/` | Fonts shipped with the site, each with its licence and source |
+| `alpha.csl` | Citation style: labels like [Cas18] |
+| `templates/` | Starting points for new scheme pages, one per list (`make new-page`) |
+| `tools/` | Python scripts (standard library only): lint, link check, bibliography helpers |
 
-```bash
-docker build -t wiki-proto site
-mkdir -p /tmp/wiki-out
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -v /tmp/wiki-out:/out -w /w \
-  wiki-proto python3 site/build.py . /out
-```
-
-Or, on a Debian 13 system with the Dockerfile's packages installed:
-`python3 site/build.py . /tmp/wiki-out`. Either way, open `/tmp/wiki-out/index.html`.
+The output goes to `docs/` (not committed). Diagrams are cached by hash in
+`.tikz-cache/` at the repository root.

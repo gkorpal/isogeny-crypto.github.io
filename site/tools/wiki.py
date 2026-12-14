@@ -24,9 +24,10 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # this file is <root>/site/tools/wiki.py
 BIB = ROOT / "references.bib"
 SCHEMES_YML = ROOT / "schemes.yml"
+TEMPLATES = ROOT / "site" / "templates"  # page templates, one per list
 LISTS = ["key-establishment", "digital-signature"]  # schemes.yml lists = schemes/ folders
 
 # --- names -------------------------------------------------------------------
@@ -37,20 +38,20 @@ def normalize(name):
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
-# scripts/schemes.lua can't do Unicode normalization, so it folds accented letters
+# site/filters/schemes.lua can't do Unicode normalization, so it folds accented letters
 # with this table (keep the two in sync); lint.py checks that it agrees with normalize().
 FOLD = {"a": "àáâãäåÀÁÂÃÄÅ", "c": "çÇ", "e": "èéêëÈÉÊË", "i": "ìíîïÌÍÎÏ",
         "n": "ñÑ", "o": "òóôõöÒÓÔÕÖ", "u": "ùúûüÙÚÛÜ", "y": "ýÿÝ"}
 FOLD_MAP = {c: base for base, chars in FOLD.items() for c in chars}
 
 def lua_slug(name):
-    """normalize() as scripts/schemes.lua computes it."""
+    """normalize() as site/filters/schemes.lua computes it."""
     name = "".join(FOLD_MAP.get(c, c) for c in name.replace("\\Pi", "pi"))
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 # --- schemes.yml -------------------------------------------------------------
 # A strict subset of YAML, so the standard library reads it exactly as Pandoc
-# (scripts/schemes.lua) does: "<list>:" headings, then one
+# (site/filters/schemes.lua) does: "<list>:" headings, then one
 # "  - {field: value, ...}" line per scheme, with plain (unquoted) values.
 
 SCHEME_FIELDS = ["name", "bib", "disc", "broken"]

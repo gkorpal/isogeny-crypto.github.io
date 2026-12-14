@@ -19,7 +19,9 @@ import subprocess
 from pathlib import Path
 
 REPO = "isogeny-crypto/isogeny-crypto.github.io"
-os.chdir(Path(__file__).resolve().parent.parent)  # paths below are relative to the repo root
+from wiki import ROOT
+
+os.chdir(ROOT)  # paths below are relative to the repo root
 CONTRIBUTORS_DIR = Path(".contributors")
 
 QUARTO_FULL_RENDER = os.environ.get("QUARTO_PROJECT_RENDER_ALL") == "1"
