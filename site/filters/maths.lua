@@ -1,20 +1,37 @@
--- maths.lua: brackets stretch only where the TeX says so, as in LaTeX.
+-- maths.lua: maths looks as LaTeX sets it, where Pandoc's MathML differs.
 --
+-- The filter rewrites the TeX of every formula before Pandoc converts it.
+--
+-- 1. Brackets stretch only where the TeX says so.
 -- Pandoc 3.1.11 marks every ( ) [ ] | in a formula as stretchy in MathML, so
 -- E_0[2^{2a}] gets brackets as tall as the exponent, which crowd it. In LaTeX
 -- only \left, \right and \middle stretch. Pandoc writes a bracket inside
 -- braces, {[}, as not stretchy, so this filter rewrites the TeX of every
 -- formula before Pandoc converts it: each plain ( ) [ ] | becomes {(} {)}
--- {[} {]} {|}. It leaves alone:
+-- {[} {]} {|}.
+--
+-- 2. Symbols Pandoc writes differently from LaTeX (found in step 4 of the
+-- launch plan, checked with Pandoc 3.1.11):
+--   * a plain * becomes {∗}: Pandoc writes the keyboard asterisk, which sits
+--     high; LaTeX's is the centered ∗ (U+2217);
+--   * \setminus becomes {\smallsetminus}: Pandoc writes a keyboard backslash,
+--     with no operator spacing; this gives ∖ (U+2216);
+--   * \tilde becomes \overset{˜}: Pandoc writes \tilde as a combining
+--     character (U+0303), which browsers place off-center; this gives the
+--     spacing tilde ˜ (U+02DC), still marked as an accent.
+-- \hat, \check and the wide accents could not be fixed this way: no TeX gives
+-- Pandoc's MathML a centered accent for them.
+--
+-- Everywhere, the filter leaves alone:
 --   * the delimiter after \left, \right, \middle and \big, \Bigl, ...;
 --   * escaped characters (\{ \| ...);
 --   * the optional argument of \sqrt[...] and the spacing in \\[...];
---   * \begin{...}, its optional argument, and an array's column spec;
+--   * \begin{...}, its optional argument, an array's column spec, and \end{...};
 --   * the argument of \text{...} and the other text commands;
 --   * comments (% to the end of the line).
--- The page files are not changed. build.py undoes the rewrite in the TeX it
+-- The page files are not changed. build.py undoes each rewrite in the TeX it
 -- quotes (the MathML annotation and warnings), so readers and contributors
--- see what was written.
+-- see what was written; keep its REWRITES in step with this filter.
 --
 -- Written from scratch for the wiki.
 
@@ -96,7 +113,15 @@ rewrite = function(s)
       if name then
         out[#out + 1] = "\\" .. name
         i = i + 1 + #name
-        if takes_delimiter(name) then
+        if s:sub(i, i) == "*" and TEXT[name] then   -- \operatorname*{...}: the star kept as written
+          out[#out + 1] = "*"
+          i = i + 1
+        end
+        if name == "tilde" then
+          out[#out] = "\\overset{˜}"
+        elseif name == "setminus" then
+          out[#out] = "{\\smallsetminus}"
+        elseif takes_delimiter(name) then
           -- The delimiter: one character, or a command such as \{ or \langle.
           local j = skip_spaces(s, i)
           local d = s:match("^\\%a+", j) or s:sub(j, j + (s:sub(j, j) == "\\" and 1 or 0))
@@ -107,10 +132,13 @@ rewrite = function(s)
           text, i = optional(s, i, true)
           out[#out + 1] = text
         elseif TEXT[name] then
-          local star = s:sub(i, i) == "*" and "*" or ""
           local text
-          text, i = verbatim_group(s, i + #star)
-          out[#out + 1] = star .. text
+          text, i = verbatim_group(s, i)
+          out[#out + 1] = text
+        elseif name == "end" then
+          local text
+          text, i = verbatim_group(s, i)
+          out[#out + 1] = text
         elseif name == "begin" then
           local env, text = s:match("^%s*{([^}]*)}", i), nil
           text, i = verbatim_group(s, i)
@@ -128,6 +156,10 @@ rewrite = function(s)
         out[#out + 1] = sym
         i = i + 2
         if sym == "\\\\" then
+          if s:sub(i, i) == "*" then   -- \\* : a line break, the star kept as written
+            out[#out + 1] = "*"
+            i = i + 1
+          end
           local text
           text, i = optional(s, i, false)
           out[#out + 1] = text
@@ -140,8 +172,11 @@ rewrite = function(s)
     elseif BRACKETS[c] then
       out[#out + 1] = "{" .. c .. "}"
       i = i + 1
+    elseif c == "*" then
+      out[#out + 1] = "{∗}"
+      i = i + 1
     else
-      local j = s:find("[\\%%()%[%]|]", i) or #s + 1
+      local j = s:find("[\\%%()%[%]|*]", i) or #s + 1
       out[#out + 1] = s:sub(i, j - 1)
       i = j
     end

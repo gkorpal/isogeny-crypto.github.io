@@ -44,7 +44,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 1. Build system in `site/`
 - [x] 2. Diagrams with TeX
 - [x] 3. Maths as MathML
-- [ ] 4. Page layout features
+- [x] 4. Page layout features
 - [ ] 5. Content rules and tools
 - [ ] 6. Checks
 - [ ] 7. CI and deployment
@@ -154,7 +154,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* nothing to install or break beyond Python.
 - **Diagrams:** LaTeX with shell escape off and `openin_any=p`, then dvisvgm with glyphs drawn as paths (changed in step 2), and an allowlist check of the SVG. Packages: `amsmath`, `amssymb`, `tikz`, `tikz-cd`. Uses the `article` class with the `pgfsys-dvisvgm` driver, because `standalone.cls` is missing. Diagrams are cached in `.tikz-cache/` by hash.
   - *Why:* researchers already have TeX, Overleaf previews a TikZ snippet exactly as it will build, and every package and font is available. The two safety settings matter because CI compiles code that contributors wrote.
-- **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. No MathJax, not even as a fallback (changed in step 3).
+- **Maths:** MathML (`pandoc --mathml`), with the TeX Gyre Pagella Math font shipped with the site (Latin Modern Math until step 4). Authors still write `$…$` LaTeX. No MathJax, not even as a fallback (changed in step 3).
   - *Why:* no JavaScript or CDN for readers, and screen readers read MathML natively. The font gives TeX-like output, which Windows otherwise lacks.
 - **Look:** simple and clean, and readable on any screen. On a phone the page never scrolls sideways, and wide maths, tables and diagrams scroll within their own box. Links are easy to tap. Refined from the prototype's design:
   - larger diagrams,
@@ -162,7 +162,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - a breadcrumb,
   - numbered headings,
   - a dark-mode switch (default: follow the system),
-  - citation pop-ups,
+  - ~~citation pop-ups~~ (dropped in step 4: an unnecessary complication),
   - search with snippets,
   - a mobile menu,
   - scheme names in the sidebar that keep their maths,
@@ -263,8 +263,8 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
 
 **Known gaps in the prototype,** fixed in later steps:
 - diagrams are too small (step 2);
-- sidebar names lose their maths, so `$k$-SIDH` shows as "k-SIDH" (step 4);
-- the breadcrumb, numbering, dark-mode switch and pop-ups are missing (step 4).
+- sidebar names lose their maths, so `$k$-SIDH` shows as "k-SIDH" (step 4: fixed);
+- the breadcrumb, numbering, dark-mode switch and pop-ups are missing (step 4: added).
 
 Search fails when pages are opened straight from disk. That is expected: the preview serves them over HTTP.
 
@@ -318,10 +318,10 @@ Search fails when pages are opened straight from disk. That is expected: the pre
   - `svg-check.md`: each forbidden pattern, injected through `\special`, must be rejected with its own message.
   - `good.md`: a `tikz-cd` diagram with `\mathfrak`, and a second diagram on the same page, must build with unique ids, working links and sizes in em. `\mathfrak` builds; once the maintainer has seen it render correctly, STYLE.md needs no restriction on it (step 11).
   - Each protection was removed in turn to check that a test fails without it. Two cannot be caught: without `openout_any=p` or `-no-shell-escape`, TeX Live's own defaults (`openout_any=p`, restricted shell escape) still refuse, and the `runsystem(` check still stops the build.
-- **A failed build never blocks the next one.** `build.py` writes a marker file, `.wiki-build`, into the output folder before building, and empties only a folder holding the marker (or `search.json`, from older builds). `make clean` works after a failed build too.
+- **A failed build never blocks the next one.** `build.py` writes a marker file, `.wiki-build`, into the output folder before building, and empties only a folder holding the marker. (It also accepted a folder holding `search.json`, so an old Quarto build in `docs/` could be replaced; removed in step 4, since nobody builds with Quarto any more. Delete such a folder by hand.) `make clean` works after a failed build too.
   - *Why:* a failed diagram is now the usual way a build fails, and the half-written `docs/` it left was refused by both `make build` and `make clean`.
 - **The maintainer compared all 14 diagrams with the live site and approved them** (2026-12-15): they fit the window width and work on a phone.
-- **Citations link to their bibliography entry** (`-M link-citations=true` in `build.py`), as they did on the Quarto site. Done in step 2 by agreement, although it is not about diagrams; step 4's pop-ups build on these links.
+- **Citations link to their bibliography entry** (`-M link-citations=true` in `build.py`), as they did on the Quarto site. Done in step 2 by agreement, although it is not about diagrams. (Step 4's pop-ups were to build on these links; they were dropped.)
 - **A reference's title links to its `url` field** (the ePrint, where there is one), never to its DOI. `doi` fields stay in `references.bib` for maintenance. `site/filters/biblinks.lua`, run after citeproc, does this, because Pandoc links the title to the DOI whenever an entry has one.
   - *Why:* the maintainer prefers ePrint links. The DOI links were an unintended side effect of the audit commit (640fb68, 2026-12-11), which added a `doi` to every entry; this also affects the live Quarto site until step 9. Following `url` restores the links from before that commit, keeps the HAL paper's free copy, and lets whoever writes an entry choose its link.
 - **References use English terms** (`-M lang=en` in `build.py`): "pp. 19–34", as on the live site, not the CSL's default German "S. 19–34".
@@ -366,6 +366,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 
   Fixing these meant rewriting Pandoc's MathML in `build.py`, which the maintainer declined.
   - *Why:* every such fix is more code of our own to keep in step with Pandoc. The output is good enough, and a later Pandoc may fix these itself: check them again in each yearly upgrade window.
+  - Revisited in step 4: the font changed to TeX Gyre Pagella Math, and `maths.lua` fixes `*` and `\tilde` (and `\setminus`) in the TeX before Pandoc converts it. See *Decided for step 4*.
 
 **4. Page layout features**
 
@@ -381,6 +382,54 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 3. The maintainer checks desktop and mobile, in light and dark, on `make preview`.
 
 **Done when:** the maintainer approves the layout. Every page has been checked at phone width (390 px), in light and dark. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
+
+**Decided for step 4** (approved 2026-12-15):
+- **Dark-mode switch: one light/dark button,** as Quarto has: an icon button (`aria-pressed`, labelled "Dark mode"). A page starts by following the system. A choice that differs from the system's is remembered in the browser (`localStorage`); switching back to what the system uses forgets it, so the page follows the system again. A small script in `<head>` applies the choice before the page is drawn. Without JavaScript the page follows the system and the switch is hidden.
+  - *Why:* the maintainer found the first version, a text button cycling System → Light → Dark, unclear (changed 2026-12-15). One button is the familiar control, and the default still follows the system.
+- **On narrower screens** (where the right-hand column is hidden), *Edit this page* and *Report an issue* come at the end of the page. *On this page* is not shown there.
+  - *Why:* contributors on phones and small laptops must still find the contribution links, and step 11 must be able to say where they are. A collapsed *On this page* list under the title was tried and dropped as distracting (2026-12-15).
+- **The left sidebar has a fixed width,** with no control to resize or hide it.
+  - *Why:* the text column is capped at 46rem for readability, so hiding the sidebar would not widen the text on a wide screen; a resize handle is the kind of feature a documentation generator ships, and more code to keep working.
+- **Search matches sections:** each `##` section of each page is a result, shown as "Page › Section" with a snippet in which the terms are marked, and linked to the section's anchor. `build.py` builds the index from the pages it has just written.
+  - *Why:* every scheme page has the same sections, so landing at the right one matters on long pages.
+- **No citation pop-ups** (changed 2026-12-15). A citation is a plain link to its entry in the reference list.
+  - *Why:* the maintainer judged them an unnecessary complication. Built first, they also held links the keyboard could not reach.
+- **Browsers: current versions only.** The site is written for current versions of the major browsers, on desktop and mobile, with no fallbacks for older ones. CSS such as `light-dark()` and `100dvh` is used freely.
+  - *Why:* readers' browsers update themselves, and running a current browser is the reader's own safety measure; fallbacks are code to maintain for nobody.
+- **Colours are written once,** as `light-dark(light, dark)` in `site/css/style.css`; `color-scheme` follows the system, or the switch's choice.
+  - *Why:* the first version repeated the dark palette in two blocks that had to be kept identical.
+- **Accessibility target: WCAG 2.2, level AA** (agreed 2026-12-15). Step 6's checks test against it, for example 4.5:1 contrast for text.
+  - *Why:* the usual standard; the site must work for every reader, on every device.
+- **Maths font: TeX Gyre Pagella Math** (Palatino-like), chosen 2026-12-15 after a trial against Latin Modern Math and TeX Gyre Termes Math on the maintainer's preview. An unchanged copy of Debian 13's file, from `fonts-texgyre-math` 20180621-6, under the GUST Font License as before; `site/fonts/README.md` records the path and SHA-256, and `PAGELLA_MATH_VERSION` in the Makefile pins it. 590 KB, against Latin Modern's 720 KB. Diagrams keep TeX's Computer Modern.
+  - *Why:* the maintainer found Latin Modern small and thin beside the body text (step 3); Pagella is sturdier on screen. A font cannot change what comes from Pandoc's MathML (`*` set high, accents such as `\tilde` off-center, `\setminus` as a backslash, slanted capital Greek).
+- **Maths symbol fixes in `site/filters/maths.lua`** (agreed 2026-12-15), made the same way as the brackets: the filter rewrites the TeX before Pandoc converts it, the page files are unchanged, and `build.py` undoes each rewrite in the TeX kept in the MathML (`REWRITES`), so a copied formula is as written.
+  - `*` becomes `{∗}`: the centered asterisk (U+2217), not the keyboard one, which sits high (37 formulas on 7 pages). Not inside `\text{…}` and the other text commands, `\operatorname*`, `\begin{…}`/`\end{…}`, or `\\*`.
+  - `\tilde` becomes `\overset{˜}`: the spacing tilde (U+02DC), still marked as an accent, which browsers center; Pandoc writes a combining tilde (U+0303), which they place off-center (13 uses).
+  - `\setminus` becomes `{\smallsetminus}`: the set-minus sign (U+2216), not a keyboard backslash (1 use).
+  - **Not fixed:** `\hat`, `\check` and the wide accents (`\widehat`, `\widetilde`): no TeX gives Pandoc's MathML a centered accent for them, and rewriting the MathML afterwards was ruled out in step 3. Capital Greek letters stay slanted as Pandoc sets them, and `\ldots` is unchanged: the maintainer judged both fine in Pagella.
+  - Tested in `site/tests/test_maths.py`: each fix gives the expected MathML, its TeX comes back as written, and a control fails if Pandoc alone stops needing the fix. *Why:* checked again in each yearly upgrade window.
+  - *Why:* the maintainer found the asterisk and tilde placement weird. Rewriting the TeX is the approach already trusted for the brackets; rewriting MathML afterwards is not used.
+- **Links that leave the wiki end in ↗** and open in the same tab (agreed 2026-12-15). Screen readers hear "(external)" (CSS alternative text). Links to the wiki's own address are not marked.
+  - *Why:* readers see before clicking that a link leaves the wiki. Opening a new tab was considered and not chosen: it takes the choice from the reader, breaks the Back button and disorients screen-reader users, while a Ctrl-click or middle-click opens a tab anyway.
+- **Citations are green with a dotted underline** (agreed 2026-12-15), so `[CLMP18]` is told apart from links to pages and sections (blue, solid underline) by more than colour, as WCAG requires. Contrast against the page: 5.1:1 (light) and 9.2:1 (dark).
+  - *Why:* a citation and a cross-reference looked identical. A different font was considered: monospace reads as code, and small capitals barely change labels that are already capitals.
+- **Text size follows the reader's browser setting:** the root size is `106.25%` (17 px at the default 16 px), not a fixed `17px`.
+  - *Why:* found in the step 4 audit; a fixed size overrode readers who set larger text.
+- **Numbered headings on scheme pages only,** not the home page. *References* is not numbered.
+  - *Why:* the home page reads as a landing page.
+- **The 404 page has the full layout, with links from the site root (`/`).** Limitation: in a fork's preview, which is served from a subpath, the 404 page has no styling and its links lead to the fork owner's own site. `make preview` shows Python's own 404 page, not ours.
+  - *Why:* readers of the live site who reach a dead link get search and the sidebar. Forks are only previews.
+- **Site title and switch at the top of the sidebar** on wide screens, with no header strip. On narrow screens a top bar holds the menu button, the title and the switch.
+  - *Why:* as Quarto had it; the title no longer scrolls away.
+- **Layout tests now:** `site/tests/test_layout.py` (`make test-layout`, part of `make test`) checks the built site, and each check is shown to fail on a broken case.
+  - *Why:* regressions such as the sidebar's sort order are easy to bring back and hard to spot.
+- **How it was done** (step 4):
+  - Headings are numbered by `site/filters/layout.lua`, not Pandoc's `--number-sections`, which counts from level 1 and so numbers a page of `##` sections "0.1", "0.2". The filter puts the number in the heading as Pandoc would, so the table of contents shows it. Anchors are unchanged.
+  - The same filter wraps display maths and tables in a box that scrolls sideways on its own (`.scroll`), because browsers do not reliably scroll a `<math>` element itself.
+  - The sidebar is sorted by `normalize()` from `site/tools/wiki.py`: maths markup, accents, case and punctuation are ignored, so `$k$-SIDH` sorts under K and Séta under S.
+  - Opening the menu does not move focus into it: the menu comes straight after the button, so Tab reaches it next, and focusing the search box would open a phone's keyboard. Escape closes the menu.
+  - Search matching ignores accents ("seta" finds Séta). Enter opens the first result; Escape clears the box.
+  - Sidebar width: 12.5rem (was 16rem), to be adjusted at the maintainer's review.
 
 **5. Content rules and tools**
 

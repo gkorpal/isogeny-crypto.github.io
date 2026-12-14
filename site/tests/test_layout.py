@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Test the page layout of the built site (docs/, or the folder given).
+
+  make test-layout     (runs: python3 site/tests/test_layout.py docs, after make build)
+
+Each check runs on the built site and must pass. Then each runs again on a copy
+of the site broken on purpose in the way that check guards against, and must
+fail, which shows it can catch the problem:
+
+  sitemap        sitemap.xml lists exactly the published pages, at SITE_URL
+  robots         robots.txt points to the sitemap
+  404            404.html exists; its links and assets start from the site root
+  sidebar order  each list in the sidebar is sorted as build.sort_key sorts it,
+                 and holds exactly that list's pages
+  title maths    a title with maths keeps it (MathML) in the sidebar, breadcrumb and heading
+  home           the home page has "On this page" and no numbered headings or breadcrumb
+  numbering      scheme pages number their headings 1, 2, 2.1, ...; References has no number
+  breadcrumb     each scheme page has "List › Page", the list linking to its home-page list
+  narrow screens each page also has the page links for narrow screens, at its end
+  unique ids     no id appears twice on a page
+  search         search.json covers every page; each entry links to a page and
+                 anchor that exist, and holds no TeX and no heading numbers
+  scroll boxes   every display formula sits in a scroll box
+
+Python standard library only. Written from scratch for the wiki.
+"""
+import copy
+import json
+import re
+import sys
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TESTS.parent))
+from build import ROOT, SECTIONS, SITE_URL, frontmatter, out_path, pages, sort_key  # noqa: E402
+
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
+PUBLISHED = pages()
+HOME = "index.html"
+SCHEMES = [out_path(p).as_posix() for p in PUBLISHED if p.name != "index.qmd"]
+
+
+def load():
+    if not (OUT / "sitemap.xml").exists():
+        sys.exit(f"test_layout: no built site in {OUT}; run `make build` first.")
+    return {
+        "pages": {p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8") for p in OUT.rglob("*.html")},
+        "sitemap": (OUT / "sitemap.xml").read_text(encoding="utf-8"),
+        "robots": (OUT / "robots.txt").read_text(encoding="utf-8"),
+        "search": json.loads((OUT / "search.json").read_text(encoding="utf-8")),
+    }
+
+
+class Ids(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.ids = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        self.ids += [v for k, v in attrs if k == "id"]
+
+
+def sidebar_lists(text):
+    """{list label: [href, ...]} from a page's sidebar."""
+    nav = text[text.find('<nav id="sidebar"'):]
+    nav = nav[:nav.find("</nav>")]
+    return {label: re.findall(r'<li><a href="([^"]+)"', body)
+            for label, body in re.findall(r"<details open>\s*<summary>(.*?)</summary>(.*?)</details>", nav, re.S)}
+
+
+def headings(text):
+    """(level, attributes, inner HTML) of each h2 and h3 in <main>."""
+    main = text[text.find("<main"):text.find("</main>")]
+    return re.findall(r"<h([23])([^>]*)>(.*?)</h\1>", main, re.S)
+
+
+# --- the checks: each takes the site and returns its problems ----------------
+
+def check_sitemap(site):
+    found = re.findall(r"<loc>(.*?)</loc>", site["sitemap"])
+    want = [SITE_URL + out_path(p).as_posix() for p in PUBLISHED]
+    return [] if sorted(found) == sorted(want) else [
+        f"sitemap.xml: missing {sorted(set(want) - set(found))}, extra {sorted(set(found) - set(want))}"]
+
+
+def check_robots(site):
+    return [] if f"Sitemap: {SITE_URL}sitemap.xml" in site["robots"] else ["robots.txt: no Sitemap line"]
+
+
+def check_404(site):
+    text = site["pages"].get("404.html")
+    if text is None:
+        return ["404.html is missing"]
+    problems = [f"404.html: '{u}' does not start from the site root"
+                for u in re.findall(r'(?:href|src)="([^"]+)"', text)
+                if not re.match(r"(https?:|mailto:|#|/)", u)]
+    if "Edit this page" in text:
+        problems.append("404.html: has an 'Edit this page' link")
+    return problems
+
+
+def check_sidebar_order(site):
+    problems = []
+    for section, label in SECTIONS:
+        entries = sorted((p for p in PUBLISHED if p.parent.name == section), key=sort_key)
+        want = [out_path(p).as_posix() for p in entries]
+        for name, text in site["pages"].items():
+            root = "/" if name == "404.html" else "../" * name.count("/")
+            found = [h[len(root):] for h in sidebar_lists(text).get(label, [])]
+            if found != want:
+                problems.append(f"{name}: sidebar list '{label}' is {found}, expected {want}")
+    return problems
+
+
+def check_title_maths(site):
+    problems = []
+    for page in PUBLISHED:
+        if "$" not in frontmatter(page).get("title", ""):
+            continue
+        name = out_path(page).as_posix()
+        text = site["pages"][name]
+        link = re.search(rf'<li><a href="[^"]*{re.escape(name)}"[^>]*>(.*?)</a></li>', site["pages"][HOME], re.S)
+        crumb = re.search(r'<nav class="breadcrumb".*?</nav>', text, re.S)
+        h1 = re.search(r"<h1>(.*?)</h1>", text, re.S)
+        for what, m in [("sidebar", link), ("breadcrumb", crumb), ("heading", h1)]:
+            if not m or "<math" not in m.group(0):
+                problems.append(f"{name}: the title in the {what} has lost its maths")
+    return problems
+
+
+def check_home(site):
+    text = site["pages"][HOME]
+    problems = []
+    if "<h2>On this page</h2>" not in text:
+        problems.append("index.html: no 'On this page' list")
+    if "header-section-number" in text:
+        problems.append("index.html: headings are numbered")
+    if 'class="breadcrumb"' in text:
+        problems.append("index.html: has a breadcrumb")
+    return problems
+
+
+def check_numbering(site):
+    problems = []
+    for name in SCHEMES:
+        counts = [0, 0]
+        for level, attrs, inner in headings(site["pages"][name]):
+            title = re.sub(r"<[^>]+>", "", inner).strip()
+            if 'class="unnumbered"' in attrs:
+                if title != "References":
+                    problems.append(f"{name}: '{title}' is not numbered")
+                continue
+            if title == "References":
+                problems.append(f"{name}: References is numbered")
+            if level == "2":
+                counts = [counts[0] + 1, 0]
+                want = str(counts[0])
+            else:
+                counts[1] += 1
+                want = f"{counts[0]}.{counts[1]}"
+            m = re.search(r'class="header-section-number">([\d.]+)</span>', inner)
+            if not m or m.group(1) != want:
+                problems.append(f"{name}: '{title}' should be numbered {want}")
+    return problems
+
+
+def check_breadcrumb(site):
+    problems = []
+    for page in PUBLISHED:
+        if page.name == "index.qmd":
+            continue
+        name = out_path(page).as_posix()
+        crumb = re.search(r'<nav class="breadcrumb" aria-label="Breadcrumb">(.*?)</nav>', site["pages"][name], re.S)
+        want = f'href="../../index.html#{page.parent.name}"'
+        if not crumb or want not in crumb.group(1) or 'aria-current="page"' not in crumb.group(1):
+            problems.append(f"{name}: no breadcrumb linking to its list on the home page")
+    return problems
+
+
+def check_narrow(site):
+    problems = []
+    for name, text in site["pages"].items():
+        end = re.search(r'<ul class="page-actions page-actions-end">(.*?)</ul>', text, re.S)
+        if not end or "Report an issue" not in end.group(1) or (name != "404.html" and "Edit this page" not in end.group(1)):
+            problems.append(f"{name}: no page links at the end of the page")
+    return problems
+
+
+def check_unique_ids(site):
+    problems = []
+    for name, text in site["pages"].items():
+        twice = [i for i, n in Counter(Ids(text).ids).items() if n > 1]
+        if twice:
+            problems.append(f"{name}: ids used more than once: {twice}")
+    return problems
+
+
+def check_search(site):
+    problems = []
+    ids = {name: set(Ids(text).ids) for name, text in site["pages"].items()}
+    covered = set()
+    for e in site["search"]:
+        name, _, anchor = e["url"].partition("#")
+        covered.add(name)
+        if name not in ids or (anchor and anchor not in ids[name]):
+            problems.append(f"search.json: {e['url']} does not exist")
+        if re.search(r"\\[A-Za-z]", e["text"]):
+            problems.append(f"search.json: {e['url']} holds TeX")
+        if re.match(r"\d", e["section"]):
+            problems.append(f"search.json: {e['url']}: section '{e['section']}' starts with its number")
+    missing = {out_path(p).as_posix() for p in PUBLISHED} - covered
+    if missing:
+        problems.append(f"search.json: no entries for {sorted(missing)}")
+    return problems
+
+
+def check_scroll(site):
+    problems = []
+    for name, text in site["pages"].items():
+        bare = len(re.findall(r'<math display="block"', text)) - len(
+            re.findall(r'<span\s+class="scroll display-math"><math display="block"', text))
+        if bare:
+            problems.append(f"{name}: {bare} display formula(s) outside a scroll box")
+    return problems
+
+
+# --- the broken copies: each breaks what one check guards ------------------------
+
+def edit(site, name, old, new):
+    """A copy of the site with one change to one page; the change must apply."""
+    broken = copy.deepcopy(site)
+    assert old in broken["pages"][name] if isinstance(old, str) else old.search(broken["pages"][name]), \
+        f"test_layout: the broken case for {name} no longer applies; update it"
+    broken["pages"][name] = (broken["pages"][name].replace(old, new, 1) if isinstance(old, str)
+                             else old.sub(new, broken["pages"][name], count=1))
+    return broken
+
+
+def with_key(site, key, value):
+    broken = copy.deepcopy(site)
+    broken[key] = value(broken[key])
+    return broken
+
+
+def swap_first_two_sidebar_items(site):
+    text = site["pages"][HOME]
+    items = re.findall(r"<li><a href=[^\n]*</li>", text[text.find("<details open>"):])
+    return edit(site, HOME, items[0] + "\n" + items[1], items[1] + "\n" + items[0])
+
+
+def maths_page():
+    return next(out_path(p).as_posix() for p in PUBLISHED if "$" in frontmatter(p).get("title", ""))
+
+
+def display_maths_page(site):
+    return next(n for n, t in site["pages"].items() if '<math display="block"' in t)
+
+
+CHECKS = [
+    ("sitemap", check_sitemap,
+     lambda s: with_key(s, "sitemap", lambda x: x.replace(SITE_URL + SCHEMES[0], SITE_URL + "404.html"))),
+    ("robots", check_robots, lambda s: with_key(s, "robots", lambda x: "User-agent: *\n")),
+    ("404", check_404, lambda s: edit(s, "404.html", 'href="/css/style.css"', 'href="css/style.css"')),
+    ("sidebar order", check_sidebar_order, swap_first_two_sidebar_items),
+    ("title maths", check_title_maths,
+     lambda s: edit(s, maths_page(), re.compile(r"<h1>.*?</h1>", re.S), "<h1>k-SIDH</h1>")),
+    ("home", check_home, lambda s: edit(s, HOME, "<h2>On this page</h2>", "")),
+    ("numbering", check_numbering,
+     lambda s: edit(s, SCHEMES[0], 'class="unnumbered"', "")),
+    ("breadcrumb", check_breadcrumb,
+     lambda s: edit(s, SCHEMES[0], re.compile(r'<nav class="breadcrumb".*?</nav>', re.S), "")),
+    ("narrow screens", check_narrow,
+     lambda s: edit(s, SCHEMES[0], '<ul class="page-actions page-actions-end">', '<ul class="page-actions">')),
+    ("unique ids", check_unique_ids, lambda s: edit(s, SCHEMES[0], "<h2>On this page</h2>",
+                                                    '<h2 id="overview">On this page</h2>')),
+    ("search", check_search,
+     lambda s: with_key(s, "search", lambda x: x + [{"page": "x", "subtitle": "", "section": "Overview",
+                                                     "url": SCHEMES[0] + "#no-such-section", "text": "x"}])),
+    ("scroll boxes", check_scroll,
+     lambda s: edit(s, display_maths_page(s), re.compile(r'<span\s+class="scroll display-math"><math'), "<span><math")),
+]
+
+
+def main():
+    site = load()
+    failures = 0
+    for label, check, breaker in CHECKS:
+        problems = check(site)
+        caught = check(breaker(site))
+        ok = not problems and bool(caught)
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {label}")
+        for p in problems:
+            print(f"        {p}")
+        if not caught:
+            print("        the check did not catch its broken case")
+    if failures:
+        sys.exit(f"{failures} layout test(s) failed.")
+    print("all layout tests passed")
+
+
+if __name__ == "__main__":
+    main()

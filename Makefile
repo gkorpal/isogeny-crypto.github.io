@@ -4,9 +4,10 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint, changed bib entries, diagram and maths tests, build, links
+#   make test      everything CI checks: lint, changed bib entries, diagram and maths tests, build, links, layout
 #   make test-diagrams  test the diagram filter's safety settings and SVG check
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
+#   make test-layout    check the built site's layout: sidebar, numbering, search index, sitemap, 404 page
 #   make clean     delete docs/ and the diagram cache
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
@@ -38,9 +39,9 @@ MIN_TEXLIVE = 2022
 # on 2026-12-14). Changed only in the yearly upgrade window.
 DEBIAN_IMAGE = debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
-# Shipped with the site: Latin Modern Math (Debian 13's fonts-lmodern 2.005-1
-# has font version 1.959).
-LATINMODERN_MATH_VERSION = 1.959
+# Shipped with the site: TeX Gyre Pagella Math (Debian 13's fonts-texgyre-math
+# 20180621-6 has font version 1.632).
+PAGELLA_MATH_VERSION = 1.632
 
 # --- Settings ----------------------------------------------------------------
 
@@ -53,7 +54,7 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test test-diagrams test-maths clean add-scheme new-page format verify-bib reading-list
+.PHONY: build preview lint check test test-diagrams test-maths test-layout clean add-scheme new-page format verify-bib reading-list
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -69,13 +70,17 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint verify-changed test-diagrams test-maths build check
+test: lint verify-changed test-diagrams test-maths build check test-layout
 
 test-diagrams:
 	$(PYTHON) site/tests/test_diagrams.py
 
 test-maths:
 	$(PYTHON) site/tests/test_maths.py
+
+# Checks the site in $(OUT): run make build first (make test does).
+test-layout:
+	$(PYTHON) site/tests/test_layout.py $(OUT)
 
 clean:
 	$(PYTHON) site/build.py --clean $(OUT)

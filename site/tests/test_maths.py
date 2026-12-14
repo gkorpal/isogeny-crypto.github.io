@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Test the maths: the bracket filter (site/filters/maths.lua) and how the
-build reports maths Pandoc cannot convert.
+"""Test the maths: the filter (site/filters/maths.lua), which fixes brackets
+and a few symbols, and how the build reports maths Pandoc cannot convert.
 
   make test-maths     (runs: python3 site/tests/test_maths.py)
 
 1. Each case in CASES is converted with and without the filter:
-   - the filter changes nothing but brackets: both outputs have the same
-     symbols in the same order and the same structures (fractions, scripts,
-     roots, tables). Only grouping may differ, and for brackets, whether they
-     stretch and their form. A script after a bracket attaches to the bracket,
+   - the filter changes nothing but brackets and the symbols it fixes: both
+     outputs have the same symbols in the same order and the same structures
+     (fractions, scripts, roots, tables). Only grouping may differ; for
+     brackets, whether they stretch and their form; and the fixed symbols
+     (see SAME). A script after a bracket attaches to the bracket,
      as in LaTeX, rather than to the whole bracketed group;
    - its brackets stretch as listed (True: stretches, as after \\left), or,
      where nothing is listed, the output is exactly Pandoc's own;
@@ -20,7 +21,10 @@ build reports maths Pandoc cannot convert.
 2. Every page of the wiki gets the same first and third checks, and its
    stretching brackets must be exactly those after \\left, \\right and \\middle,
    and those of matrices and binomials.
-3. A formula Pandoc cannot convert stops the build, and the message names the
+3. Each symbol fix in FIXES gives the MathML listed, and its TeX comes back
+   as written. A control checks that Pandoc alone still writes it otherwise;
+   if one fails after a Pandoc upgrade, that fix may no longer be needed.
+4. A formula Pandoc cannot convert stops the build, and the message names the
    page and gives Pandoc's own warning about the formula as written.
 
 Python standard library only. Written from scratch for the wiki.
@@ -37,7 +41,7 @@ TESTS = Path(__file__).resolve().parent
 SITE = TESTS.parent
 FILTER = SITE / "filters" / "maths.lua"
 sys.path.insert(0, str(SITE))
-from build import ROOT, check_tools, pages, stop_on_warnings, undo_brackets  # noqa: E402
+from build import ROOT, check_tools, pages, stop_on_warnings, undo_rewrites  # noqa: E402
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 
@@ -64,6 +68,19 @@ CASES = [
     (r"\binom{n}{k} \begin{pmatrix} a & (b) \\ c & d \end{pmatrix}", [T, T, T, F, F, T]),
     (r"x \pmod{2^e}", None),
 ]
+# The symbol fixes: (TeX, what the filter's MathML must contain, what Pandoc's own has instead).
+FIXES = [
+    (r"a * b", "<mo>∗</mo>", "<mo>*</mo>"),
+    (r"E^* + [\phi]_*", "<mo>∗</mo></msub>", "<mo>*</mo></msub>"),
+    (r"A \setminus B", "<mo>∖</mo>", "<mo>\\</mo>"),
+    (r"\tilde{E} + \tilde x", '<mo accent="true">˜</mo>', '<mo accent="true">\u0303</mo>'),
+    (r"\widetilde{xy}", '<mo accent="true">\u0303</mo>', None),
+    (r"\text{a*b} \operatorname*{arg\,max} \begin{gather*} x \\* y \end{gather*}", None, None),
+]
+# Symbols counted the same in the comparison with Pandoc's own MathML: what Pandoc
+# writes, and what the filter makes it write instead.
+SAME = {"*": "∗", "\\": "∖", "\u0303": "˜"}
+
 # A formula Pandoc cannot convert, with brackets before the error.
 BROKEN = r"E_0[2](x) + \frac{1}"
 
@@ -98,8 +115,10 @@ def stretch(math):
 def shape(math):
     """What the filter must not change: the symbols in order, and how many of each structure."""
     math = ANNOTATION.sub("", math)
-    leaves = [(tag, re.sub(r'\s*(stretchy|form)="[^"]*"', "", attrs), text)
-              for tag, attrs, text in LEAF.findall(math)]
+    leaves = []
+    for tag, attrs, text in LEAF.findall(math):
+        attrs = re.sub(r'\s*(stretchy|form)="[^"]*"', "", attrs)
+        leaves.append((tag, attrs, SAME.get(html.unescape(text), html.unescape(text))))
     return leaves, sorted(Counter(t for t in TAG.findall(math) if t != "mrow").items())
 
 
@@ -116,10 +135,10 @@ def compare(filtered, plain):
     for n, (f, p) in enumerate(zip(filtered, plain), 1):
         if shape(f) != shape(p):
             problems.append(f"formula {n} ({html.unescape(tex(p) or '?')}): the filter changed "
-                            "more than brackets")
-        if undo_brackets(tex(f) or "") != tex(p):
+                            "more than brackets and the symbols it fixes")
+        if undo_rewrites(tex(f) or "") != tex(p):
             problems.append(f"formula {n}: its TeX does not come back as written: "
-                            f"{html.unescape(undo_brackets(tex(f) or ''))!r}")
+                            f"{html.unescape(undo_rewrites(tex(f) or ''))!r}")
     return problems
 
 
@@ -169,7 +188,26 @@ def main():
                             f"matrices and binomials account for {expected}")
         report(not problems, f"{name}: {len(filtered)} formulas", problems)
 
-    # 3. A formula Pandoc cannot convert.
+    # 3. The symbol fixes.
+    page = "\n\n".join(f"${t}$" for t, _, _ in FIXES)
+    filtered, warned = convert(page, True)
+    plain, _ = convert(page, False)
+    report(not warned and len(filtered) == len(plain) == len(FIXES),
+           f"fixes: {len(FIXES)} formulas convert without warnings", warned)
+    if len(filtered) == len(plain) == len(FIXES):
+        for (t, want, before), f, p in zip(FIXES, filtered, plain):
+            problems = compare([f], [p])
+            text = html.unescape(ANNOTATION.sub("", f))
+            if want and want not in text:
+                problems.append(f"the MathML does not contain {want}")
+            if before and before not in html.unescape(ANNOTATION.sub("", p)):
+                problems.append(f"control: Pandoc alone no longer writes {before}; "
+                                "check whether this fix is still needed")
+            if not want and not before and f != p:
+                problems.append("the filter changed this formula, which it must leave alone")
+            report(not problems, f"fix: {t}", problems)
+
+    # 4. A formula Pandoc cannot convert.
     _, warned = convert(f"${BROKEN}$", True)
     _, plain_warned = convert(f"$${BROKEN}$$", False)
     try:

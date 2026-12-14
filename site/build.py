@@ -5,9 +5,10 @@
   make clean          (runs: python3 site/build.py --clean docs)
 
 Renders index and every published scheme page with site/template.html and the
-Lua filters in site/filters/, then writes search.json and copies site/css/ and
-site/js/ and the fonts in site/fonts/. Maths is MathML, set in the shipped Latin
-Modern Math font: readers need no JavaScript. Any warning from Pandoc stops
+Lua filters in site/filters/, and the 404 page from site/404.md; then writes
+search.json (one entry per section), sitemap.xml and robots.txt, and copies
+site/css/ and site/js/ and the fonts in site/fonts/. Maths is MathML, set in the shipped TeX Gyre
+Pagella Math font: readers need no JavaScript. Any warning from Pandoc stops
 the build.
 
 The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT) and the
@@ -16,6 +17,7 @@ the build checks them first and says what is missing.
 """
 import argparse
 import html
+import html.parser
 import json
 import os
 import re
@@ -27,11 +29,17 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent   # <root>/site
 ROOT = SITE.parent
+sys.path.insert(0, str(SITE / "tools"))
+from wiki import normalize  # noqa: E402
+
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
+SITE_URL = "https://isogeny-crypto.github.io/"   # for sitemap.xml and robots.txt
 REPO = "https://github.com/isogeny-crypto/isogeny-crypto.github.io"
+# (folder under schemes/, label); the label's list on the home page has the folder's name as its id.
 SECTIONS = [("key-establishment", "Key Establishment"), ("digital-signature", "Digital Signature")]
 ASSETS = ["css", "js", "fonts"]   # folders of site/ copied to the output (without README.md)
-FILTERS = ["maths", "schemes", "tikz", "discs", "links", "refs"]
+FILTERS = ["maths", "schemes", "tikz", "discs", "links", "refs", "layout"]
+NOT_FOUND = SITE / "404.md"   # the 404 page: served by GitHub Pages at any missing address
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 GIT = os.environ.get("GIT", "git")
@@ -125,7 +133,7 @@ def check_output(out):
     """Refuse an output folder whose contents emptying it would lose."""
     if out == ROOT or out in ROOT.parents:
         sys.exit(f"build.py: {out} holds the wiki's sources; choose another output folder.")
-    ours = (out / MARKER).exists() or (out / "search.json").exists()
+    ours = (out / MARKER).exists()
     if out.is_dir() and any(out.iterdir()) and not ours:
         sys.exit(f"build.py: {out} is not empty and is not an earlier build; "
                  "choose an empty or new folder.")
@@ -160,26 +168,67 @@ def out_path(page):
     return page.relative_to(ROOT).with_suffix(".html")
 
 
-def sidebar(all_pages, current, root):
+def plain_title(page):
+    """The page's title as text: '$k$-SIDH' -> 'k-SIDH'."""
+    return frontmatter(page).get("title", page.stem).replace("$", "")
+
+
+def titles_html(all_pages):
+    """Each page's title as HTML, its maths as MathML, as Pandoc sets it in the page.
+
+    One Pandoc call for all of them: a list with one title per item.
+    """
+    source = "".join(f"- {frontmatter(p).get('title', p.stem)}\n" for p in all_pages)
+    result = subprocess.run([PANDOC, "--from", "markdown", "--to", "html5", "--mathml", "--wrap=none",
+                             "--lua-filter", str(SITE / "filters" / "maths.lua")],
+                            input=source, capture_output=True, text=True)
+    items = re.findall(r"<li>(.*?)</li>", result.stdout, re.S)
+    if result.returncode or result.stderr.strip() or len(items) != len(all_pages):
+        sys.exit(f"build: could not convert the page titles for the sidebar\n{result.stderr}")
+    items = [ANNOTATION.sub(lambda m: m.group(1) + undo_rewrites(m.group(2)) + m.group(3), i) for i in items]
+    return dict(zip(all_pages, items))
+
+
+def sort_key(page):
+    """Sidebar order: by title, ignoring maths markup, accents, case and punctuation."""
+    return normalize(frontmatter(page).get("title", page.stem).replace("$", ""))
+
+
+def section_of(page):
+    return next(((s, label) for s, label in SECTIONS if page.parent.name == s), None)
+
+
+def sidebar(all_pages, titles, current, root):
     def item(page, text):
         here = ' aria-current="page"' if page == current else ""
-        return f'<li><a href="{root}{out_path(page).as_posix()}"{here}>{html.escape(text)}</a></li>'
+        return f'<li><a href="{root}{out_path(page).as_posix()}"{here}>{text}</a></li>'
 
-    parts = ["<ul>", item(ROOT / "index.qmd", "Home"), "</ul>"]
+    parts = ['<ul class="sidebar-home">', item(ROOT / "index.qmd", "Home"), "</ul>"]
     for section, label in SECTIONS:
-        entries = [p for p in all_pages if p.parent.name == section]
-        entries.sort(key=lambda p: frontmatter(p).get("title", p.stem).lower())
-        parts += [f"<h2>{label}</h2>", "<ul>"]
-        parts += [item(p, frontmatter(p).get("title", p.stem).replace("$", "")) for p in entries]
-        parts.append("</ul>")
+        entries = sorted((p for p in all_pages if p.parent.name == section), key=sort_key)
+        parts += ["<details open>", f"<summary>{label}</summary>", "<ul>"]
+        parts += [item(p, titles[p]) for p in entries]
+        parts += ["</ul>", "</details>"]
     return "\n".join(parts)
 
 
-def build_page(page, all_pages, out, env):
-    rel = out_path(page)
-    root = "../" * (len(rel.parts) - 1)
-    source = page.relative_to(ROOT).as_posix()
-    authors = sorted(set(git("log", "--format=%an", "--", source).splitlines()))
+def breadcrumb(page, titles, root):
+    """Section › page, the section linking to its list on the home page."""
+    section, label = section_of(page)
+    return (f'<nav class="breadcrumb" aria-label="Breadcrumb"><ol>'
+            f'<li><a href="{root}index.html#{section}">{label}</a></li>'
+            f'<li><span aria-current="page">{titles[page]}</span></li></ol></nav>')
+
+
+def build_page(page, all_pages, titles, out, env):
+    """Render one page; return Pandoc's warnings."""
+    if page == NOT_FOUND:
+        # Served at any missing address, so its links start from the site root.
+        rel, root, source = Path("404.html"), "/", None
+    else:
+        rel = out_path(page)
+        root = "../" * (len(rel.parts) - 1)
+        source = page.relative_to(ROOT).as_posix()
     args = [
         PANDOC, str(page), "--from", "markdown", "--to", "html5", "--standalone",
         "--template", str(SITE / "template.html"),
@@ -191,35 +240,50 @@ def build_page(page, all_pages, out, env):
         "-M", "lang=en",   # English terms in references ("pp.", not the CSL's default German "S.")
         "--mathml",
         "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"repo={REPO}",
-        "-V", f"source={source}", "-V", f"sidebar={sidebar(all_pages, page, root)}",
+        "-V", f"sidebar={sidebar(all_pages, titles, page, root)}",
         "-o", str(out / rel),
     ]
-    if page.name == "index.qmd":
-        args += ["-V", "is-home=true", "-M", "toc=false"]
+    if page == NOT_FOUND:
+        args += ["-M", "toc=false"]
+    elif page.name == "index.qmd":
+        args += ["-V", "is-home=true", "-V", f"source={source}"]
     else:
-        args += ["-V", f"modified={git('log', '-1', '--format=%cs', '--', source)}"]
+        args += ["-V", f"source={source}", "-M", "numbered=true",
+                 "-V", f"breadcrumb={breadcrumb(page, titles, root)}",
+                 "-V", f"modified={git('log', '-1', '--format=%cs', '--', source)}"]
+        authors = sorted(set(git("log", "--format=%an", "--", source).splitlines()))
         if authors:
             args += ["-V", "contributors=" + ", ".join(html.escape(a) for a in authors)]
     (out / rel).parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(args, cwd=page.parent, env={**env, "PAGE_ROOT": root},
                             capture_output=True, text=True)
     if result.returncode:
-        sys.exit(f"{source}: pandoc failed\n{result.stderr}")
-    # Each formula's TeX is kept in its MathML (for copying and screen readers): as written.
+        sys.exit(f"{source or page.relative_to(ROOT).as_posix()}: pandoc failed\n{result.stderr}")
     built = (out / rel).read_text(encoding="utf-8")
-    fixed = ANNOTATION.sub(lambda m: m.group(1) + undo_brackets(m.group(2)) + m.group(3), built)
+    # Each formula's TeX is kept in its MathML (for copying and screen readers): as written.
+    fixed = ANNOTATION.sub(lambda m: m.group(1) + undo_rewrites(m.group(2)) + m.group(3), built)
     if fixed != built:
         (out / rel).write_text(fixed, encoding="utf-8")
     return [line for line in result.stderr.splitlines() if line.strip()]
 
 
-REWRITTEN = re.compile(r"\{([()\[\]|])\}")   # filters/maths.lua writes [ as {[}, and so on
+
 ANNOTATION = re.compile(r'(<annotation encoding="application/x-tex">)(.*?)(</annotation>)', re.S)
 
+# What filters/maths.lua writes in place of the TeX as written; keep in step with it.
+REWRITES = [
+    (re.compile(r"\{([()\[\]|])\}"), r"\1"),                      # [ as {[}, and so on
+    (re.compile(r"\{∗\}"), "*"),                                  # * as {∗}
+    (re.compile(r"\{\\smallsetminus\}"), r"\\setminus"),          # \setminus as {\smallsetminus}
+    (re.compile(r"\\overset\{˜\}"), r"\\tilde"),                 # \tilde as \overset{˜}
+]
 
-def undo_brackets(text):
-    """The TeX as the page has it, before filters/maths.lua braced its brackets."""
-    return REWRITTEN.sub(r"\1", text)
+
+def undo_rewrites(text):
+    """The TeX as the page has it, before filters/maths.lua rewrote it."""
+    for pattern, original in REWRITES:
+        text = pattern.sub(original, text)
+    return text
 
 
 MATH_WARNING = re.compile(r"\[WARNING\] Could not convert TeX math (.*?), rendering as TeX:\n", re.S)
@@ -243,7 +307,7 @@ def as_written(lines):
     for block in blocks:
         m = MATH_WARNING.match("\n".join(block) + "\n")
         if m:
-            formula = undo_brackets(m.group(1))
+            formula = undo_rewrites(m.group(1))
             again = subprocess.run([PANDOC, "--from", "markdown", "--to", "html5", "--mathml"],
                                    input=f"$${formula}$$", capture_output=True, text=True).stderr
             block = [line for line in again.splitlines() if line.strip()] or [
@@ -265,12 +329,85 @@ def stop_on_warnings(warnings):
     sys.exit("\n".join(lines))
 
 
-def search_entry(page):
-    text = subprocess.run([PANDOC, str(page), "--from", "markdown", "--to", "plain", "--wrap=none"],
-                          capture_output=True, text=True).stdout
-    meta = frontmatter(page)
-    return {"title": meta.get("title", "").replace("$", ""), "subtitle": meta.get("subtitle", ""),
-            "url": out_path(page).as_posix(), "text": " ".join(text.lower().split())}
+class Sections(html.parser.HTMLParser):
+    """The text of a built page's <main>, split at its "##" headings.
+
+    Leaves out what is not the page's own text: the breadcrumb, the title block,
+    the contributors and page links, diagrams, the TeX kept in each formula, and
+    heading numbers.
+    """
+    SKIP = {("nav", "breadcrumb"), ("header", "title-block"), ("footer", "contributors"),
+            ("ul", "page-actions"), ("svg", None), ("annotation", None),
+            ("span", "header-section-number")}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.in_main = False
+        self.skipping = None   # (tag, depth) of the element being left out
+        self.in_heading = False
+        self.sections = [{"id": "", "heading": "", "text": []}]
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "main":
+            self.in_main = True
+        if not self.in_main:
+            return
+        if self.skipping:
+            if tag == self.skipping[0]:
+                self.skipping = (tag, self.skipping[1] + 1)
+            return
+        classes = (attrs.get("class") or "").split()
+        if any(tag == t and (c is None or c in classes) for t, c in self.SKIP):
+            self.skipping = (tag, 1)
+        elif tag == "h2":
+            self.sections.append({"id": attrs.get("id", ""), "heading": "", "text": []})
+            self.in_heading = True
+
+    def handle_endtag(self, tag):
+        if tag == "main":
+            self.in_main = False
+        elif self.skipping and tag == self.skipping[0]:
+            depth = self.skipping[1] - 1
+            self.skipping = (tag, depth) if depth else None
+        elif tag == "h2":
+            self.in_heading = False
+
+    def handle_data(self, data):
+        if not self.in_main or self.skipping:
+            return
+        section = self.sections[-1]
+        if self.in_heading:
+            section["heading"] += data
+        else:
+            section["text"].append(data)
+
+
+def search_entries(page, built):
+    """One entry per section of the page: before its first heading, then each "##"."""
+    parser = Sections()
+    parser.feed(built)
+    url = out_path(page).as_posix()
+    entries = []
+    for s in parser.sections:
+        text = " ".join("".join(s["text"]).split())
+        if not s["id"] and not text:
+            continue
+        entries.append({"page": plain_title(page), "subtitle": frontmatter(page).get("subtitle", ""),
+                        "section": " ".join(s["heading"].split()),
+                        "url": url + (f"#{s['id']}" if s["id"] else ""), "text": text})
+    return entries
+
+
+def sitemap(all_pages):
+    urls = []
+    for page in all_pages:
+        source = page.relative_to(ROOT).as_posix()
+        lastmod = git("log", "-1", "--format=%cs", "--", source)
+        urls.append(f"  <url>\n    <loc>{html.escape(SITE_URL + out_path(page).as_posix())}</loc>\n"
+                    + (f"    <lastmod>{lastmod}</lastmod>\n" if lastmod else "") + "  </url>\n")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(urls) + "</urlset>\n")
 
 
 # --- main --------------------------------------------------------------------
@@ -299,13 +436,18 @@ def main():
                               encoding="utf-8")
     env = {**os.environ, "WIKI_ROOT": str(ROOT), "TIKZ_CACHE": str(ROOT / ".tikz-cache")}
     all_pages = pages()
+    titles = titles_html(all_pages)
     warnings = {}
-    for page in all_pages:
-        w = build_page(page, all_pages, out, env)
+    for page in all_pages + [NOT_FOUND]:
+        w = build_page(page, all_pages, titles, out, env)
         if w:
             warnings[page.relative_to(ROOT).as_posix()] = w
     stop_on_warnings(warnings)
-    (out / "search.json").write_text(json.dumps([search_entry(p) for p in all_pages]), encoding="utf-8")
+    index = [e for p in all_pages for e in search_entries(p, (out / out_path(p)).read_text(encoding="utf-8"))]
+    (out / "search.json").write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(all_pages), encoding="utf-8")
+    (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n",
+                                    encoding="utf-8")
     for folder in ASSETS:
         shutil.copytree(SITE / folder, out / folder, ignore=shutil.ignore_patterns("README.md"))
     print(f"built {len(all_pages)} pages in {time.time() - start:.1f}s")

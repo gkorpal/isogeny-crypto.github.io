@@ -6,15 +6,16 @@ the Makefile at the repository root (`make build`, `make preview`, ...).
 
 | Path | What it is |
 |---|---|
-| `build.py` | The build: checks the tools, renders each page with Pandoc, writes `search.json`, copies the assets |
+| `build.py` | The build: checks the tools, renders each page with Pandoc, writes `search.json` (one entry per section), `sitemap.xml` and `robots.txt`, copies the assets |
 | `template.html` | Pandoc's HTML template for every page |
-| `css/`, `js/` | The stylesheet, and the script for the menu and search; copied to the site as they are |
-| `filters/` | Pandoc Lua filters: brackets in maths (`maths.lua`), scheme lists and broken banners (`schemes.lua`), diagrams (`tikz.lua`), discs, links, references; `biblinks.lua` runs after citeproc and links each reference's title to its `url` |
-| `fonts/` | Fonts shipped with the site, each with its licence and source: Latin Modern Math for the maths |
+| `404.md` | The page GitHub Pages serves at any missing address; its links start from the site root, `/` |
+| `css/`, `js/` | The stylesheet, and the script for the theme switch, the menu and search; copied to the site as they are |
+| `filters/` | Pandoc Lua filters: brackets in maths (`maths.lua`), scheme lists and broken banners (`schemes.lua`), diagrams (`tikz.lua`), discs, links, references, and `layout.lua` (numbered headings on scheme pages, scroll boxes for wide maths and tables); `biblinks.lua` runs after citeproc and links each reference's title to its `url` |
+| `fonts/` | Fonts shipped with the site, each with its licence and source: TeX Gyre Pagella Math for the maths |
 | `alpha.csl` | Citation style: labels like [Cas18] |
 | `templates/` | Starting points for new scheme pages, one per list (`make new-page`) |
 | `tools/` | Python scripts (standard library only): lint, link check, bibliography helpers |
-| `tests/` | Tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`) |
+| `tests/` | Tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`); tests of the built site's layout (`test_layout.py`, `make test-layout`) |
 
 The output goes to `docs/` (not committed). Diagrams are cached by hash in
 `.tikz-cache/` at the repository root.
@@ -24,6 +25,13 @@ with safety settings and checks the SVG before it goes into a page; its
 header says what is allowed. The build needs TeX Live: MiKTeX is not supported.
 
 Maths is MathML, which browsers and screen readers read natively, so readers
-load no JavaScript. Pandoc makes every bracket stretch, so `filters/maths.lua`
-braces the plain ones first: only brackets after `\left`, `\right` and
-`\middle` stretch, as in LaTeX. Any warning from Pandoc stops the build.
+load no JavaScript. `filters/maths.lua` rewrites each formula's TeX before
+Pandoc converts it, where Pandoc's MathML differs from LaTeX: only brackets
+after `\left`, `\right` and `\middle` stretch, `*` is the centered asterisk,
+`\tilde` is centered and `\setminus` is the set-minus sign. `build.py` undoes
+the rewrites in the TeX kept in each formula. Any warning from Pandoc stops the build.
+
+The pages work without JavaScript: the theme then follows the system setting.
+`site.js` adds the light/dark switch (a choice that differs from the system's
+is remembered in the browser), the menu on small screens, and search. The site
+is written for current browsers, with no fallbacks for older ones.
