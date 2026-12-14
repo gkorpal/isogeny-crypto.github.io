@@ -4,7 +4,7 @@
   make build          (runs: python3 site/build.py docs)
   make clean          (runs: python3 site/build.py --clean docs)
 
-Renders index and every published scheme page with site/template.html and the
+Renders index and every scheme page with site/template.html and the
 Lua filters in site/filters/, and the 404 page from site/404.md; then writes
 search.json (one entry per section), sitemap.xml and robots.txt, and copies
 site/css/ and site/js/ and the fonts in site/fonts/. Maths is MathML, set in the shipped TeX Gyre
@@ -40,6 +40,10 @@ SECTIONS = [("key-establishment", "Key Establishment"), ("digital-signature", "D
 ASSETS = ["css", "js", "fonts"]   # folders of site/ copied to the output (without README.md)
 FILTERS = ["maths", "schemes", "tikz", "discs", "links", "refs", "layout"]
 NOT_FOUND = SITE / "404.md"   # the 404 page: served by GitHub Pages at any missing address
+# Optional: each author's GitHub username, by commit email. Written by
+# site/tools/github_profiles.py (`make profiles`, run in CI); without it, the
+# credits show git names.
+PROFILES = ROOT / ".github-profiles.json"
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 GIT = os.environ.get("GIT", "git")
@@ -161,7 +165,7 @@ def pages():
     found = [ROOT / "index.qmd"]
     for section, _ in SECTIONS:
         found += sorted((ROOT / "schemes" / section).glob("*.qmd"))
-    return [p for p in found if frontmatter(p).get("draft") != "true"]
+    return found
 
 
 def out_path(page):
@@ -220,7 +224,29 @@ def breadcrumb(page, titles, root):
             f'<li><span aria-current="page">{titles[page]}</span></li></ol></nav>')
 
 
-def build_page(page, all_pages, titles, out, env):
+def profiles():
+    """{commit email: GitHub username}, if site/tools/github_profiles.py has written them."""
+    if not PROFILES.exists():
+        return {}
+    return {email.lower(): login for email, login in json.loads(PROFILES.read_text(encoding="utf-8")).items()}
+
+
+def credits(source, logins):
+    """The page's authors from git history, following renames: each as @username,
+    linked to their GitHub profile, where `logins` knows it, otherwise their git name."""
+    found = {}
+    for line in git("log", "--follow", "--format=%aE%x09%aN", "--", source).splitlines():
+        email, _, name = line.partition("\t")
+        login = logins.get(email.lower())
+        if login:
+            login = html.escape(login)
+            found[login.lower()] = f'<a href="https://github.com/{login}">@{login}</a>'
+        else:
+            found.setdefault(name.lower(), html.escape(name))
+    return ", ".join(found[k] for k in sorted(found))
+
+
+def build_page(page, all_pages, titles, out, env, logins):
     """Render one page; return Pandoc's warnings."""
     if page == NOT_FOUND:
         # Served at any missing address, so its links start from the site root.
@@ -251,9 +277,9 @@ def build_page(page, all_pages, titles, out, env):
         args += ["-V", f"source={source}", "-M", "numbered=true",
                  "-V", f"breadcrumb={breadcrumb(page, titles, root)}",
                  "-V", f"modified={git('log', '-1', '--format=%cs', '--', source)}"]
-        authors = sorted(set(git("log", "--format=%an", "--", source).splitlines()))
+        authors = credits(source, logins)
         if authors:
-            args += ["-V", "contributors=" + ", ".join(html.escape(a) for a in authors)]
+            args += ["-V", f"contributors={authors}"]
     (out / rel).parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(args, cwd=page.parent, env={**env, "PAGE_ROOT": root},
                             capture_output=True, text=True)
@@ -437,9 +463,10 @@ def main():
     env = {**os.environ, "WIKI_ROOT": str(ROOT), "TIKZ_CACHE": str(ROOT / ".tikz-cache")}
     all_pages = pages()
     titles = titles_html(all_pages)
+    logins = profiles()
     warnings = {}
     for page in all_pages + [NOT_FOUND]:
-        w = build_page(page, all_pages, titles, out, env)
+        w = build_page(page, all_pages, titles, out, env, logins)
         if w:
             warnings[page.relative_to(ROOT).as_posix()] = w
     stop_on_warnings(warnings)

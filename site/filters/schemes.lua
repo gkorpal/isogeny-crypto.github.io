@@ -1,5 +1,5 @@
 -- schemes.lua
--- Everything the site derives from schemes.yml (rules: CONTRIBUTING.md §6.7).
+-- Everything the site derives from schemes.yml (rules: CONTRIBUTING.md, "Home-page lists").
 --
 -- 1. Home-page lists. In index.qmd, a placeholder
 --
@@ -30,13 +30,12 @@ local function read(rel)
   return text
 end
 
--- A page exists if its file is there and is not a draft.
+-- A page exists if its file is there.
 local function exists(rel)
   local f = io.open(pandoc.path.join({ root, rel }), "r")
   if not f then return false end
-  local text = f:read("a")
   f:close()
-  return not text:match("\ndraft:%s*true")
+  return true
 end
 
 local function warn(msg)

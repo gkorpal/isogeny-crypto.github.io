@@ -8,7 +8,7 @@
   NAME   the scheme's name exactly as the paper writes it; give several names
          for a paper that introduces several schemes
   LIST   key-establishment or digital-signature
-  DISC   technique shares, e.g. "r=50 b=50" (CONTRIBUTING.md §6.7)
+  DISC   technique shares, e.g. "r=50 b=50" (CONTRIBUTING.md, "Home-page lists")
 
 Examples:
   make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"'
@@ -59,7 +59,7 @@ def paper_fields(paper, venue, year):
             notes.append(f"Crossref's year {fields['year']} is when the proceedings were published: "
                          "use the conference year (--year) if it differs.")
         if etype == "inproceedings" and fields["booktitle"] not in [v for _, v in wiki.VENUES]:
-            notes.append(f"Unknown venue '{fields['booktitle']}': shorten it (CONTRIBUTING.md §6.5) "
+            notes.append(f"Unknown venue '{fields['booktitle']}': shorten it (see {wiki.DOCS['bibliography']}) "
                          "or pass --venue.")
     else:
         if not (venue and year):

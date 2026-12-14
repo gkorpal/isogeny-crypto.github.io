@@ -13,9 +13,9 @@ the Makefile at the repository root (`make build`, `make preview`, ...).
 | `filters/` | Pandoc Lua filters: brackets in maths (`maths.lua`), scheme lists and broken banners (`schemes.lua`), diagrams (`tikz.lua`), discs, links, references, and `layout.lua` (numbered headings on scheme pages, scroll boxes for wide maths and tables); `biblinks.lua` runs after citeproc and links each reference's title to its `url` |
 | `fonts/` | Fonts shipped with the site, each with its licence and source: TeX Gyre Pagella Math for the maths |
 | `alpha.csl` | Citation style: labels like [Cas18] |
-| `templates/` | Starting points for new scheme pages, one per list (`make new-page`) |
-| `tools/` | Python scripts (standard library only): lint, link check, bibliography helpers |
-| `tests/` | Tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`); tests of the built site's layout (`test_layout.py`, `make test-layout`) |
+| `templates/` | Starting points for new scheme pages, one per list (`make new-page`): each section starts as a TODO line saying what to write |
+| `tools/` | Python scripts (standard library only): lint, link check, bibliography helpers, and `github_profiles.py` (`make profiles`, run in CI: GitHub usernames for the page credits) |
+| `tests/` | Tests of the lint rules (`test_lint.py`, `make test-lint`); tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`); tests of the built site's layout (`test_layout.py`, `make test-layout`) |
 
 The output goes to `docs/` (not committed). Diagrams are cached by hash in
 `.tikz-cache/` at the repository root.
@@ -30,6 +30,11 @@ Pandoc converts it, where Pandoc's MathML differs from LaTeX: only brackets
 after `\left`, `\right` and `\middle` stretch, `*` is the centered asterisk,
 `\tilde` is centered and `\setminus` is the set-minus sign. `build.py` undoes
 the rewrites in the TeX kept in each formula. Any warning from Pandoc stops the build.
+
+Each scheme page credits its authors from git history, following renames. If
+`.github-profiles.json` exists (written by `make profiles`, which CI runs), each
+author is shown as their GitHub username, linked to their profile; otherwise,
+as their git name. Every page is published: a section not yet written reads TODO.
 
 The pages work without JavaScript: the theme then follows the system setting.
 `site.js` adds the light/dark switch (a choice that differs from the system's

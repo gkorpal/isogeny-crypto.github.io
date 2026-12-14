@@ -2,7 +2,7 @@
 -- Draws []{r=50 b=50} spans (the legend in index.qmd, the lists from
 -- schemes.lua) as a coloured disc: one colour is solid, several split it
 -- clockwise from 12 o'clock in r, b, g order. r torsion points, b quaternion
--- algebra, g group action (CONTRIBUTING.md §6.7).
+-- algebra, g group action (CONTRIBUTING.md, "Home-page lists").
 
 local order = { "r", "b", "g" }
 local color_var = {

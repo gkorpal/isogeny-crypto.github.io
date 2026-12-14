@@ -4,7 +4,8 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint, changed bib entries, diagram and maths tests, build, links, layout
+#   make test      everything CI checks: lint and its tests, changed bib entries, diagram and maths tests, build, links, layout
+#   make test-lint      test the lint rules for pages and references.bib
 #   make test-diagrams  test the diagram filter's safety settings and SVG check
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
 #   make test-layout    check the built site's layout: sidebar, numbering, search index, sitemap, 404 page
@@ -16,6 +17,7 @@
 #   make format                    rewrite references.bib in its canonical layout
 #   make verify-bib ARGS='--fix'   check references.bib against Crossref
 #   make reading-list              LaTeX list of every scheme paper, in papers/
+#   make profiles                  GitHub usernames for the page credits (run in CI; optional elsewhere)
 #
 # Every tool path and setting below can be overridden on the command line,
 # e.g. `make PYTHON=py lint` or `make PORT=8080 preview`.
@@ -54,7 +56,7 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test test-diagrams test-maths test-layout clean add-scheme new-page format verify-bib reading-list
+.PHONY: build preview lint check test test-lint test-diagrams test-maths test-layout clean add-scheme new-page format verify-bib reading-list profiles
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -70,7 +72,10 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint verify-changed test-diagrams test-maths build check test-layout
+test: lint test-lint verify-changed test-diagrams test-maths build check test-layout
+
+test-lint:
+	$(PYTHON) site/tests/test_lint.py
 
 test-diagrams:
 	$(PYTHON) site/tests/test_diagrams.py
@@ -104,3 +109,6 @@ verify-bib:
 
 reading-list:
 	$(PYTHON) site/tools/reading_list.py $(ARGS)
+
+profiles:
+	$(PYTHON) site/tools/github_profiles.py

@@ -30,6 +30,20 @@ SCHEMES_YML = ROOT / "schemes.yml"
 TEMPLATES = ROOT / "site" / "templates"  # page templates, one per list
 LISTS = ["key-establishment", "digital-signature"]  # schemes.yml lists = schemes/ folders
 
+# The sections of the contribution guides that the tools' messages point to.
+# Sections are referred to by name, never by number, so that reordering the
+# guides breaks nothing. STYLE.md is written in step 11 of the launch plan,
+# with exactly these headings.
+DOCS = {
+    "page structure": 'STYLE.md, "Page structure"',
+    "math": 'STYLE.md, "Math and diagrams"',
+    "citations": 'STYLE.md, "Links and citations"',
+    "progress": 'STYLE.md, "Progress"',
+    "adding a scheme": 'CONTRIBUTING.md, "Adding a scheme"',
+    "bibliography": 'CONTRIBUTING.md, "Bibliography"',
+    "lists": 'CONTRIBUTING.md, "Home-page lists"',
+}
+
 # --- names -------------------------------------------------------------------
 
 def normalize(name):

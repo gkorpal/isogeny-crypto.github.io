@@ -12,7 +12,7 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 
 ## Roadmap
 
-`npm run lint` ends with the current status: schemes listed, pages published, and drafts, for each list. All *Progress* sections are `TODO`.
+`make lint` ends with the current status: schemes listed and pages, for each list. All *Progress* sections are `TODO`.
 
 - **Until launch:** no new content. Work goes into the new build on `pandoc-build`; `main` and the live site stay as they are.
 - **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
@@ -45,7 +45,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 2. Diagrams with TeX
 - [x] 3. Maths as MathML
 - [x] 4. Page layout features
-- [ ] 5. Content rules and tools
+- [x] 5. Content rules and tools
 - [ ] 6. Checks
 - [ ] 7. CI and deployment
 - [ ] 8. Portability
@@ -136,7 +136,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
 - **Build:** Pandoc plus our own thin layer in `site/`: HTML template, CSS, JavaScript, Lua filters, Python tools, fonts, CSL, page templates. Quarto, Node/npm, node-tikzjax, Bootstrap and every CDN are removed.
   - *Why:* the fewest dependencies, none of them fast-changing. Every line is ours and small.
 - **Reference platform: Debian stable.**
-  - CI runs in a `debian:13` container pinned by digest, using Debian packages only: `pandoc python3 make git texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm tidy`.
+  - CI runs in a `debian:13` container pinned by digest, using Debian packages only: `pandoc python3 make git texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm` (`tidy` dropped in step 5).
   - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm (not MiKTeX or other TeX distributions; changed in step 2), make, and Git.
   - Maintainers test only Debian. A CI job builds on Windows and macOS when the build system changes.
   - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions.
@@ -171,8 +171,8 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   *Why:* the maintainer approved the prototype's look and chose these features from what Quarto offered.
 - **Pages are `.md` files.** Published URLs do not change.
   - *Why:* `.md` is the standard extension that any tool, and GitHub's editor preview, understands; `.qmd` was Quarto's. GitHub Pages has no redirects, so URLs must stay.
-- **Credits:** each page lists its authors' names from git history; `.mailmap` merges a person's addresses. Linking them to GitHub profiles is an optional layer.
-  - *Why:* works on any host.
+- **Credits:** each page lists its authors from git history, following renames. Every contributor is shown by their GitHub username, linked to their profile; CI looks the usernames up (changed in step 5). Without the lookup, as in local builds or off GitHub, the credits show git names.
+  - *Why:* contributors are identified on GitHub by their username, and the lookup is a thin layer: without it, the credits still work on any host.
 - **Hosting:** plain static files, deployed with GitHub's own Pages actions (`upload-pages-artifact`, `deploy-pages`).
   - *Why:* no third-party code with write access, and the output can be hosted anywhere.
 - **Portable core.** Build, checks and output run anywhere. Everything GitHub-specific is a thin optional layer: Pages deployment, fork previews, PR checks, issue forms, profile links, the run Summary page, Dependabot.
@@ -279,7 +279,7 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 - `site/README.md` maps the folder; `site/fonts/README.md` says what belongs there.
 - Left for later steps:
   - the old paths in `_quarto.yml`, `package.json` and `.github/workflows` (steps 7 and 9);
-  - the Quarto wording in `fetch_contributors.py` (step 5);
+  - the Quarto wording in `fetch_contributors.py` (step 5: the script was replaced);
   - the `scripts/` comment on line 1 of `schemes.yml` (step 9).
 - The MathJax fallback is pinned at 4.1.3, the latest release on 2026-12-14. The live site loads version 3.
 - The three empty drafts (SeaSign, SQISign, SQIsignHD) are deleted. Links to them in CSI-FiSh, POKÉ and Séta became plain text followed by a visible "(TODO: link)", to be linked again once the pages exist. `grep -rn "TODO: link" schemes` finds them.
@@ -442,11 +442,29 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 
 **Done when:** `make test` passes, and each new lint rule has a failing test case.
 
+**Decided for step 5** (approved 2026-12-15):
+- **A section not yet written holds only paragraphs that start with TODO:** `TODO`, or `TODO: …` saying what to write or where to look (for example `TODO: ePrint 2019/1288.`). The same rule applies to every section. This refines *No page drafts*' "reads exactly `TODO`".
+  - *Why:* the hints on 14 *Progress* sections stay as they are, and they point new contributors to the right papers. Readers see them too, which suits a wiki.
+- **The Overview is required:** it may not be `TODO`, and it must cite the scheme's paper. An empty section is an error: write it, or write `TODO`.
+- **A written *Progress* holds bullets only** (`-`, `*` or `+`; wrapped lines and nested bullets are fine). Lint checks the structure only, not the bullet's wording, which reviewers check.
+  - *Why:* this enforces the decision *Progress holds bullets only*. No page had bullets yet, so nothing breaks.
+- **`draft:` is gone.** Every page is published as it stands. Lint rejects a `draft:` field, so a page copied from old instructions isn't published without anyone noticing.
+- **New pages start with TODO lines saying what to write** (`site/templates/`). Lint fails on a new page until its subtitle and Overview are written; the other sections may keep their TODO.
+  - *Why:* a page can be published as soon as it is useful, and nothing needs deleting first.
+- **A badly laid out bibliography entry is printed as it should be written,** with "or run `make format`".
+- **Lint's messages name the section of the guide to read,** never a number: `(see STYLE.md, "Page structure")`. The names are in `DOCS` in `site/tools/wiki.py`: STYLE.md's *Page structure*, *Math and diagrams*, *Links and citations* and *Progress*; CONTRIBUTING.md's *Adding a scheme*, *Bibliography* and *Home-page lists*. Step 11 writes the guides with these headings.
+  - *Why:* the decision *Sections are referred to by name, not number*: names survive reordering.
+- **Credits by GitHub username** (changes the *Credits* decision). `build.py` lists each page's authors with `git log --follow`, so step 9's renames keep them. `site/tools/github_profiles.py` (`make profiles`, run in CI) asks GitHub's API, once per author email, which account made that email's latest commit, and writes `.github-profiles.json` (gitignored). With it, each author shows as `@username`, linked to their profile; without it, as their git name. If GitHub can't be reached, the script warns and the build goes on with git names. No `.mailmap` is needed: GitHub maps both of the lead maintainer's git names to one account. `fetch_contributors.py`, written for Quarto, is deleted.
+  - *Why:* the maintainer wants every contributor identified by their GitHub username. Looking it up in CI needs nothing from contributors. A `.mailmap` registry would need a line for every new contributor.
+- **Lint takes another folder to check** (`python3 site/tools/lint.py ROOT`). `site/tests/test_lint.py` (`make test-lint`, part of `make test`) copies the sources into a temporary folder and breaks one thing per case. Each rule has a case that must fail with its message, and controls that must pass: TODO hints, wrapped and nested bullets, and a new page once written.
+- **`tidy` is dropped from the toolchain** (agreed 2026-12-15). Step 6 checks the built HTML with our own standard-library code instead.
+  - *Why:* tidy-html5 is unmaintained: its last release was 5.8.0 in July 2021, its last commit was in January 2022, and 244 issues and PRs are open. Its HTML5 rules predate our MathML and SVG, so it would need a file of accepted warnings. The W3C Nu checker is maintained, but it is not packaged in Debian 13 and needs Java (about 199 MB).
+
 **6. Checks**
 
 *Why:* our own code must earn trust through tests, without bringing Node back.
 
-1. **`tidy` validation of every built page.** Fallback: a file of accepted `tidy` warnings for MathML and SVG markup.
+1. **Our own HTML check of every built page,** standard library only: tags balanced and properly nested, no id twice on a page (already in `test_layout.py`), and only known elements outside `<svg>` and `<math>`. Replaces `tidy` (changed in step 5).
 2. **Python accessibility checks:** diagram alt text, heading order, landmarks, and the colour contrast of the CSS palette (at least 4.5:1 for text).
 3. **The internal link check,** adapted to the new build.
 4. **The authorship check.** Its core checks commit messages. A GitHub layer adds the PR text and detects bots: author type "Bot", or a login or email ending in `[bot]`.
@@ -462,6 +480,8 @@ Rewrite `.github/workflows/`:
 
 - **Triggers:** pushes to any branch, PRs, a monthly schedule, and manual runs.
 - **Build:** the pinned `debian:13` container, apt packages, `make test`.
+  - Check out the full history (`fetch-depth: 0`): the credits come from it, and a shallow clone credits only each page's last author.
+  - Run `make profiles` before the build, with `GITHUB_TOKEN`, so the credits show GitHub usernames.
 - **Deploy:**
   - To the org's Pages from `main` only.
   - In a fork, every push deploys to that fork's own Pages.
@@ -526,6 +546,7 @@ Problems found are fixed in the same step.
 *Why:* this was the original request, newcomer-friendly guides. They are written after the trials so they describe what actually works.
 
 1. Write everything under **Documentation** above, and README's build and requirements section: Debian commands, with official download links for other systems.
+   - The headings named in `DOCS` in `site/tools/wiki.py` must exist, as written there: lint's messages point to them (step 5). Add a test that checks each one.
 2. Rewrite MAINTAINING.md's permanent sections: *Reviewing a PR*, *Common tasks*, *Known issues*, *Citation metadata*, *Repository settings*. Add a checklist for the yearly upgrade window.
 3. Update the `.github` templates: the PR template's preview link and responsibility checkbox, deleting *Work on a page*, and the *Propose a scheme* checkbox.
 4. Update `CITATION.cff`.
@@ -693,6 +714,8 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Issue | Notes |
 |---|---|
 | Windows builds untested | `tikz.lua` uses `mkdir -p`; use WSL |
+| Pandoc's maths needs workarounds | Pandoc 3.1.11 (Debian 13) writes MathML that differs from LaTeX. `site/filters/maths.lua` rewrites each formula's TeX before Pandoc converts it, and `build.py` (`REWRITES`) undoes each rewrite in the TeX kept in the page. Fixed: (1) every plain `( ) [ ] \|` stretches, so only those after `\left`, `\right`, `\middle` now do; (2) `*` is the keyboard asterisk, set high, now the centered `∗` (U+2217); (3) `\tilde` is a combining tilde (U+0303), placed off-center, now the spacing tilde (U+02DC); (4) `\setminus` is a keyboard backslash, now `∖` (U+2216). Not fixed: `\hat`, `\check` and wide accents sit off-center; capital Greek is slanted. Upstream (texmath, Pandoc's maths library, checked 2026-12-15): (4) is fixed in texmath 0.13.4; (1)–(3) were not reported. In each yearly window, run `make test-maths` with the new Pandoc: a control that fails says Pandoc no longer needs that fix, so it can be removed. Then decide whether to keep, remove or report the others. |
+| Pandoc links reference titles to the DOI | `site/filters/biblinks.lua` links them to the `url` field (the ePrint) instead. It would not be needed if `references.bib` kept no `doi` fields: a bibliography-policy decision. |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 
 Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory. `npm run reading-list` writes a LaTeX reading list of every scheme paper there.

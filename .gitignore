@@ -3,6 +3,7 @@
 /_site/
 /.quarto/
 /.contributors/
+/.github-profiles.json
 /.tikz-cache/
 /.cache/
 **/*.quarto_ipynb

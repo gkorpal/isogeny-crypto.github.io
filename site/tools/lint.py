@@ -1,33 +1,41 @@
-"""Check the wiki sources against the rules in CONTRIBUTING.md.
+"""Check the wiki sources against the rules in CONTRIBUTING.md and STYLE.md.
 
-Run:  make lint   (or: python3 site/tools/lint.py)
-Runs before rendering in CI; exits non-zero if any error is found.
+Run:  make lint   (or: python3 site/tools/lint.py [ROOT], ROOT being another
+copy of the wiki, as site/tests/test_lint.py uses)
+Runs before rendering in CI; exits non-zero if any error is found. Messages
+name the guide's section to read (wiki.DOCS).
 
-  references.bib  canonical format (site/tools/format_bib.py), duplicate keys/URLs/DOIs,
+  references.bib  canonical format (site/tools/format_bib.py: an entry that
+                  differs is printed as it should be written), duplicate keys/URLs/DOIs,
                   misspelt or missing fields, entries in year order, and
                   only scheme papers (every entry used in schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
   index.qmd       a placeholder for each list in schemes.yml
-  schemes/**      filename, frontmatter, section order, citations that
-                  exist, Overview cites the paper, no template leftovers or
-                  hand-written "Broken" banner (generated from schemes.yml),
-                  Progress placeholder format,
-                  page listed in schemes.yml, Couveignes / Rostovtsev-Stolbunov
-                  linked to their ePrints
+  schemes/**      filename, frontmatter (no `draft:`), section order, citations
+                  that exist, no template leftovers or hand-written "Broken"
+                  banner (generated from schemes.yml), page listed in
+                  schemes.yml, Couveignes / Rostovtsev-Stolbunov linked to
+                  their ePrints, and:
+                    - a section not yet written holds only paragraphs that
+                      start with TODO ("TODO" or "TODO: what to write");
+                    - the Overview is written, and cites the scheme's paper;
+                    - a written Progress holds bullets only.
   all files       no emoji (every file Git would commit)
 
-Ends by printing, per list, how many schemes are listed and how many have
-pages (published and draft).
-
-Pages with `draft: true` are only checked for their filename.
+Ends by printing, per list, how many schemes are listed and how many have pages.
 """
 import re
 import subprocess
 import sys
 
-from format_bib import format_bib, parse
-from wiki import LISTS, ROOT, disc_problem, lua_slug, normalize, parse_schemes
+from pathlib import Path
+
+import wiki
+from format_bib import format_bib, format_entry, parse
+from wiki import DOCS, LISTS, disc_problem, lua_slug, normalize, parse_schemes
+
+ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else wiki.ROOT
 
 SECTIONS = ["Overview", "Scheme Design", "Security Assumptions", "Progress"]
 CRS_EPRINTS = {"Couveignes": "eprint.iacr.org/2006/291", "Rostovtsev": "eprint.iacr.org/2006/145"}
@@ -52,6 +60,21 @@ def strip_code_and_comments(text):
     text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
     return re.sub(r"<!--.*?-->", "", text, flags=re.S)
 
+def see(doc):
+    return f"(see {DOCS[doc]})"
+
+def section_body(body, name):
+    m = re.search(rf"^## {name}.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
+    return m.group(1).strip() if m else None
+
+def paragraphs(text):
+    return [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+def unwritten(text):
+    """A section not yet written starts with a paragraph "TODO" or "TODO: ..."."""
+    first = text.strip().splitlines()[0].strip()
+    return bool(re.fullmatch(r"TODO(:\s+\S.*)?", first))
+
 def citation_keys(text):
     keys = set()
     for group in re.findall(r"\[[^\[\]]*@[^\[\]]*\]", text):
@@ -63,7 +86,17 @@ def citation_keys(text):
 
 bib_text = (ROOT / "references.bib").read_text(encoding="utf-8")
 if format_bib(bib_text) != bib_text:
-    report("references.bib", "not in canonical format; run `make format`")
+    # Each entry whose canonical form is not in the file as it stands is shown
+    # as it should be written, so it can be fixed in the browser as well.
+    misformatted = [item for item in parse(bib_text)
+                    if item[0] == "entry" and format_entry(*item[1:]) not in bib_text]
+    for _, etype, key, fields in misformatted:
+        report(f"references.bib [{key}]", "not in the canonical layout. Write it exactly as:\n\n"
+               + format_entry(etype, key, fields)
+               + f"\n\nor run `make format` {see('bibliography')}")
+    if not misformatted:
+        report("references.bib", "blank lines or comments between entries are not in the canonical "
+               f"layout; run `make format` {see('bibliography')}")
 
 bib = {}   # key -> {field: value}, in file order
 urls = {}
@@ -81,7 +114,7 @@ for item in parse(bib_text):
             report(where, f"unknown field '{name}' (typo?)")
     missing = BIB_REQUIRED.get(etype, {"author", "title", "year"}) - set(fields)
     if missing:
-        report(where, f"missing field(s): {', '.join(sorted(missing))}")
+        report(where, f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}")
     if not re.fullmatch(r"\d{4}", fields.get("year", "")):
         report(where, "year must be four digits")
     if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
@@ -135,7 +168,7 @@ for key in bib:
     for part in key.split("-"):
         if part not in used_keys.get(key, set()):
             report(f"references.bib [{key}]", f"'{part}' is not a scheme in schemes.yml. references.bib holds only "
-                   "scheme papers; cite follow-up work with an ePrint link (CONTRIBUTING.md §6.6)")
+                   f"scheme papers; cite follow-up work with an ePrint link {see('bibliography')}")
 
 # --- index.qmd -----------------------------------------------------------
 
@@ -146,7 +179,7 @@ for lst in LISTS:
 
 # --- scheme pages --------------------------------------------------------
 
-pages = {lst: {"published": 0, "draft": 0} for lst in LISTS}
+pages = {lst: 0 for lst in LISTS}
 for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     rel = path.relative_to(ROOT).as_posix()
     lst = path.parent.name
@@ -159,9 +192,10 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     meta = dict(re.findall(r"^(\w[\w-]*):\s*(.*?)\s*$", fm.group(1), re.M)) if fm else {}
     meta = {k: v.strip("\"'") for k, v in meta.items()}
     if lst in pages:
-        pages[lst]["draft" if meta.get("draft") == "true" else "published"] += 1
-    if meta.get("draft") == "true":
-        continue
+        pages[lst] += 1
+    if "draft" in meta:
+        report(rel, "remove `draft:` from the frontmatter: every page is published as it stands, and a section "
+               f"not yet written reads TODO {see('page structure')}")
     for field in ("title", "subtitle", "date"):
         if not meta.get(field):
             report(rel, f"frontmatter is missing '{field}'")
@@ -185,32 +219,43 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     if "References" in h2:
         report(rel, "remove the 'References' section; it is added automatically")
     if h2 != SECTIONS:
-        report(rel, f"sections must be {' / '.join(SECTIONS)}, found {' / '.join(h2) or 'none'}")
+        report(rel, f"sections must be {' / '.join(SECTIONS)}, found {' / '.join(h2) or 'none'} "
+               f"{see('page structure')}")
 
     for key in sorted(citation_keys(body) - set(bib)):
-        report(rel, f"cites [@{key}], which is not in references.bib")
-    overview = re.search(r"^## Overview.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
-    if overview and not citation_keys(overview.group(1)):
-        report(rel, "Overview must cite the paper that introduces the scheme")
+        report(rel, f"cites [@{key}], which is not in references.bib {see('citations')}")
 
-    progress = re.search(r"^## Progress.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
-    lines = progress.group(1).strip().splitlines() if progress else []
-    if lines and lines[0].startswith("TODO"):
-        if not re.fullmatch(r"TODO(: ePrint \d{4}/\d+(, \d{4}/\d+)*\.)?", lines[0].strip()):
-            report(rel, "Progress placeholder must be 'TODO' or 'TODO: ePrint 2019/890, 2023/779.'")
-        for line in lines[1:]:
-            if line.strip() and not line.startswith("TODO: "):
-                report(rel, f"Progress placeholder: unexpected line '{line.strip()[:40]}' (CONTRIBUTING.md §6.6)")
-                break
+    for name in SECTIONS:
+        text = section_body(body, name)
+        if text is None:
+            continue   # reported above, with the section order
+        if not text:
+            report(rel, f"section '{name}' is empty: write it, or write TODO {see('page structure')}")
+        elif unwritten(text):
+            if name == "Overview":
+                report(rel, f"the Overview is required: replace its TODO with the Overview {see('page structure')}")
+            for para in paragraphs(text):
+                if not unwritten(para):
+                    report(rel, f"section '{name}' is not yet written, so it holds only paragraphs that start "
+                           f"with TODO; found '{para.strip()[:40]}'. Once you write the section, delete "
+                           f"its TODO lines {see('page structure')}")
+                    break
+        elif name == "Overview" and not citation_keys(text):
+            report(rel, f"the Overview must cite the paper that introduces the scheme {see('citations')}")
+        elif name == "Progress":
+            for para in paragraphs(text):
+                if not re.match(r"([-*+] |\s)", para):
+                    report(rel, f"Progress holds bullets only (- ...); found '{para.strip()[:40]}' {see('progress')}")
+                    break
 
     for block in re.findall(r"^```\{(\.tikz[^}]*)\}", raw_body, re.M):
         if "fig-alt=" not in block:
-            report(rel, "TikZ diagram has no fig-alt text", warn=True)
+            report(rel, f"TikZ diagram has no fig-alt text {see('math')}", warn=True)
 
     if lst not in LISTS:
         report(rel, f"folder must be one of: {', '.join('schemes/' + l for l in LISTS)}")
     elif path.stem not in listed[lst]:
-        report(rel, f"not listed in schemes.yml under '{lst}'")
+        report(rel, f"not listed in schemes.yml under '{lst}' {see('adding a scheme')}")
 
     for name, eprint in CRS_EPRINTS.items():
         if name in body and eprint not in body:
@@ -245,7 +290,6 @@ for w in warnings:
 for e in errors:
     print(f"error:   {e}")
 for lst in LISTS:
-    print(f"{lst}: {len(schemes[lst])} schemes listed, {pages[lst]['published']} pages published, "
-          f"{pages[lst]['draft']} drafts")
+    print(f"{lst}: {len(schemes[lst])} schemes listed, {pages[lst]} page{'' if pages[lst] == 1 else 's'}")
 print(f"lint: {len(errors)} error(s), {len(warnings)} warning(s).")
 sys.exit(1 if errors else 0)

@@ -5,16 +5,26 @@
 NAME is the scheme's name as listed in schemes.yml (add it first with
 `make add-scheme`). Creates schemes/<list>/<name>.qmd from
 site/templates/<list>.qmd, with the title, today's date and the citation key
-filled in, and `draft: true` so it stays hidden from the site until it is
-ready. Then write it following CONTRIBUTING.md §6 and preview it with
-`make preview`. (A broken scheme's banner is added when the site renders,
-from schemes.yml.)
+filled in. Each section starts as a TODO line saying what to write. The page
+is published as soon as it is merged, so write at least the subtitle and the
+Overview: `make lint` fails until both are done. A section not yet written
+keeps its TODO. Rules: STYLE.md, "Page structure". Preview with `make preview`.
+(A broken scheme's banner is added when the site renders, from schemes.yml.)
 """
 import argparse
 import datetime
 import sys
 
 import wiki
+
+def page_text(scheme, today):
+    """The new page for a schemes.yml entry, from its list's template."""
+    text = (wiki.TEMPLATES / f"{scheme['list']}.qmd").read_text(encoding="utf-8")
+    name = scheme["name"]
+    title = f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'  # YAML: no escapes in '...'
+    text = text.replace('title: "SHORTNAME"', f"title: {title}", 1)
+    text = text.replace("date: YYYY-MM-DD", f"date: {today}", 1)
+    return text.replace("[@key]", f"[@{scheme['bib']}]", 1)
 
 def fail(msg):
     sys.exit(f"new_page: {msg}")
@@ -35,17 +45,11 @@ def main():
     if path.exists():
         fail(f"{path.relative_to(wiki.ROOT)} already exists")
 
-    text = (wiki.TEMPLATES / f"{scheme['list']}.qmd").read_text(encoding="utf-8")
-    name = scheme["name"]
-    title = f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'  # YAML: no escapes in '...'
-    text = text.replace('title: "SHORTNAME"', f"title: {title}", 1)
-    text = text.replace("date: YYYY-MM-DD", f"date: {datetime.date.today().isoformat()}", 1)
-    text = text.replace("Cite [@key].", f"Cite [@{scheme['bib']}].", 1)
-
-    path.write_text(text, encoding="utf-8")
+    path.write_text(page_text(scheme, datetime.date.today().isoformat()), encoding="utf-8")
     rel = path.relative_to(wiki.ROOT).as_posix()
-    print(f"Created {rel} (a draft: hidden from the site until you delete `draft: true`).")
-    print("Fill in the subtitle and sections (CONTRIBUTING.md §6), then: make preview, make lint")
+    print(f"Created {rel}. Write the subtitle and the Overview: the page is published as soon as it is merged.")
+    print(f"Each section's TODO says what to write; keep it where a section is not yet written "
+          f"(see {wiki.DOCS['page structure']}). Then: make lint, make preview")
 
 if __name__ == "__main__":
     main()

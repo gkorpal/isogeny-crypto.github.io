@@ -34,9 +34,9 @@ def latex_text(s):
     return "".join(parts)
 
 def published_page(lst, name):
-    """URL of the scheme's wiki page, if it exists and isn't a draft."""
+    """URL of the scheme's wiki page, if it exists."""
     path = wiki.ROOT / "schemes" / lst / f"{wiki.normalize(name)}.qmd"
-    if not path.exists() or re.search(r"^draft:\s*true\s*$", path.read_text(encoding="utf-8"), re.M):
+    if not path.exists():
         return None
     return f"{SITE}/schemes/{lst}/{path.stem}.html"
 

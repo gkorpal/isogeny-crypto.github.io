@@ -2,53 +2,20 @@
 title: "SHORTNAME"
 subtitle: "Expanded Name"
 date: YYYY-MM-DD
-draft: true
 ---
-
-<!--
-  Created by `make new-page`. Rules: CONTRIBUTING.md §6.
-  Set the subtitle to the name's expansion as the paper writes it, delete
-  all comments, and delete `draft: true` once Overview, Scheme Design and
-  Security Assumptions are complete.
--->
 
 ## Overview
 
-<!-- One paragraph: problem, what it builds on, key idea. Cite [@key]. -->
+TODO: one paragraph: the problem the scheme solves, what it builds on, and its key idea. Cite the paper that introduces it, [@key].
 
 ## Scheme Design
 
-<!--
-  Diagram only if the paper has a protocol figure that helps:
-  ```{.tikz fig-alt="One-sentence description."}
-  ```
-  Follow the paper's algorithms; define each symbol before use.
--->
-
-### Public Parameters
-
-* **$p$**: ...
-
-### Key Generation
-
-1. ...
-
-### Encryption
-
-1. ...
-
-### Decryption
-
-1. ...
+TODO: the public parameters, then Key Generation, Encryption and Decryption, each as numbered steps following the paper's algorithms. Define each symbol before using it. Add a TikZ diagram only if the paper has a protocol figure that helps.
 
 ## Security Assumptions
 
-<!-- Theory only: security notion, then hardness assumptions. No attack costs. -->
-
-* **Problem name:** Given ..., compute .... New / borrowed from [Scheme](/schemes/<section>/<scheme>.qmd#security-assumptions).
+TODO: the security notion proved, then one bullet per hardness assumption: its name, a precise statement, and whether it is new or borrowed (then link the page of the scheme it comes from). No attack costs: attacks go in Progress.
 
 ## Progress
 
 TODO
-
-<!-- Format: - **YEAR**: one-sentence result ([ePrint YYYY/NNNN](https://eprint.iacr.org/YYYY/NNNN)).  (CONTRIBUTING.md §6.6) -->
