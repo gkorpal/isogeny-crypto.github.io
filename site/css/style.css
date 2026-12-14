@@ -1,6 +1,14 @@
 /* Isogeny-based Cryptography Wiki: one stylesheet, no framework.
    Light and dark follow the reader's system setting. */
 
+/* The maths font, shipped with the site (see fonts/README.md). Browsers
+   download it only for pages that use it, that is pages with maths. */
+@font-face {
+  font-family: "Latin Modern Math";
+  src: url("../fonts/latinmodern-math.otf") format("opentype");
+  font-display: swap;
+}
+
 :root {
   --bg: #ffffff;
   --fg: #1d2327;

@@ -61,17 +61,18 @@ Temporary: the route from today's site to opening the wiki to public contributio
   - Work happens on the branch `pandoc-build`, created in step 1 from `prototype-pandoc`.
   - `main` stays as it is until the switch-over in step 9, so `pandoc-build` needs no rebasing.
   - CI does not run on pushes to this branch until step 7 changes the workflow's triggers, so check locally with `make test`.
-- **Agents ask before acting.**
+- **Agents plan, get approval, then work in the repository.**
   - The plan lives in this file, in Git. Agents keep it up to date here, not in an assistant's plan mode or memory.
-  - Before any work, the session proposes its plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
+  - Before any work, the session proposes its plan, worked out from what it knows. It runs no trials or experiments to prepare the plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
   - Each decision lists its options, each with pros and cons, then a recommendation.
-  - The session keeps asking questions until all of that is clear, and acts only once the maintainer approves. Anything outside the approved plan needs approval again.
+  - Once the maintainer approves, the session carries out the plan in the repository itself, on the step's branch. Builds go to `docs/`, never to a scratch folder elsewhere.
+  - If something does not work out and a decision is needed, the session stops, asks, and continues once answered. Anything outside the approved plan needs approval again.
   - It makes no choice of its own and assumes nothing. Approved decisions are recorded in this file.
 - **Agents have read-only access to Git and GitHub.**
   - They may only read, with commands such as `git status`, `diff`, `log`, `show`, `ls-files` and `blame`, and `gh` commands that view or list.
   - Everything that changes the repository's history, index, branches or remotes, or anything on GitHub, is for humans only. That covers `git add`, `rm`, `mv`, `restore --staged`, `reset`, `commit`, `switch`, `checkout`, `rebase`, `merge`, `stash`, `fetch`, `pull` and `push`, and `gh` commands that create, edit, comment on, merge or close anything.
   - Agents move or delete files with ordinary file operations and leave staging to the maintainer.
-- **The repository is self-contained.** Agents keep no work outside the repository. Tests worth running belong in the repository's checks.
+- **The repository is self-contained.** Agents keep no work outside the repository: no scratch builds or files, and no assistant memory notes. Tests worth running belong in the repository's checks.
 - **A step ends when its "Done when" checks pass.** The session reports what changed and stops. The maintainer reviews, commits, pushes and ticks the step.
 - **When something turns out differently from this plan:**
   - Use the step's fallback if it keeps the decisions below intact, and say so in the report.
@@ -153,7 +154,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* nothing to install or break beyond Python.
 - **Diagrams:** LaTeX with shell escape off and `openin_any=p`, then dvisvgm with glyphs drawn as paths (changed in step 2), and an allowlist check of the SVG. Packages: `amsmath`, `amssymb`, `tikz`, `tikz-cd`. Uses the `article` class with the `pgfsys-dvisvgm` driver, because `standalone.cls` is missing. Diagrams are cached in `.tikz-cache/` by hash.
   - *Why:* researchers already have TeX, Overleaf previews a TikZ snippet exactly as it will build, and every package and font is available. The two safety settings matter because CI compiles code that contributors wrote.
-- **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. Fallback: a pinned copy of MathJax shipped with the site.
+- **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. No MathJax, not even as a fallback (changed in step 3).
   - *Why:* no JavaScript or CDN for readers, and screen readers read MathML natively. The font gives TeX-like output, which Windows otherwise lacks.
 - **Look:** simple and clean, and readable on any screen. On a phone the page never scrolls sideways, and wide maths, tables and diagrams scroll within their own box. Links are easy to tap. Refined from the prototype's design:
   - larger diagrams,
@@ -338,12 +339,46 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 
 **Done when:** every page converts, and the maintainer has approved the maths.
 
+**Decided for step 3** (approved 2026-12-15):
+- **Brackets: a filter rewrites each formula's TeX before Pandoc converts it.** `site/filters/maths.lua` writes each plain `(` `)` `[` `]` `|` as `{(}` and so on, which Pandoc marks as not stretchy. It leaves alone the delimiters after `\left`, `\right`, `\middle` and `\big…`; escaped characters; `\sqrt[…]` and `\\[…]`; `\begin{…}` with its options and an array's column spec; `\text{…}` and the other text commands; and comments. The page files are not changed.
+  - *Why:* contributors keep writing ordinary LaTeX, and the formulas stay maths for the other filters and for search. Fixing the MathML afterwards would mean matching brackets in the output to those in the source, which breaks easily.
+  - Side effect, as in LaTeX: a script after a bracket attaches to the bracket, so in `(p+1)^2` the 2 sits beside the `)` rather than above the whole group.
+- **The TeX is kept as written.** Pandoc keeps each formula's TeX in the MathML (for copying and for screen readers); `build.py` removes the filter's braces there.
+- **Any Pandoc warning stops the build,** not only maths that cannot be converted. The message names each page. For a formula Pandoc cannot convert, `build.py` converts it again as written and shows Pandoc's warning about that, since Pandoc's first warning quotes the rewritten TeX. Can be relaxed later if it proves annoying.
+- **The font is Debian's OTF file, unchanged** (`fonts-lmodern` 2.005-1, font version 1.959), with `GUST-FONT-LICENSE.txt` from the same package; `site/fonts/README.md` records the paths and SHA-256. 734 KB, downloaded only by pages with maths and then cached.
+  - *Why:* a byte-for-byte copy is easy to verify and to update, and needs no tool to convert it. A smaller subset would drop the symbols a future page needs.
+- **MathJax is removed:** the `MATH=mathjax` switch in `build.py` (it loaded MathJax from a CDN) and the `MATHJAX_VERSION` pin in the Makefile. If the maths is not approved, the pin comes back from git history (step 1).
+  - *Why:* the comparison is with the live site, which still uses MathJax, so the switch was not needed, and it was the last path to a CDN.
+- **Accessibility:** screen readers read MathML directly (NVDA, JAWS, VoiceOver), and the TeX in each formula's annotation is there as well.
+- **Tests:** `site/tests/test_maths.py` (`make test-maths`, part of `make test`). The cases live in the script, because the diagram runner treats every `site/tests/*.md` as a diagram file.
+  - Each case and every formula on the site are converted with and without the filter. The filter may change nothing but brackets: the same symbols in the same order and the same structures.
+  - The brackets in each case stretch as listed. On each page, the only brackets that stretch are those after `\left`, `\right` and `\middle`, and those of matrices and binomials. Each formula's TeX comes back as written.
+  - A control checks that Pandoc alone still makes plain brackets stretch; if a Pandoc upgrade fixes this, the control fails, and the filter may no longer be needed.
+  - A formula Pandoc cannot convert stops the build, and the message quotes Pandoc's warning about the formula as written.
+  - Switching off each fix in turn (the filter, removing the braces from the TeX, converting failed formulas again) makes a test fail.
+- **The maintainer checks the maths** in Edge and Firefox, by spot-checking a few pages chosen at random against the live site.
+- **Result of the check (2026-12-15): MathML stays as Pandoc writes it.** The font renders the same in Edge and Firefox, and is a little below MathJax on the live site. The differences seen on BIN-UE:
+  - `*` is the keyboard asterisk (`<mi>*</mi>`), so it sits high; MathJax uses the centered `∗` (U+2217);
+  - accents such as `\tilde` use combining characters (U+0303), which browsers place off-center;
+  - `\setminus` is the keyboard backslash (`<mo>\</mo>`), with no operator spacing; MathJax uses `∖` (U+2216);
+  - a lone capital Greek letter such as `\Delta` is slanted; LaTeX sets it upright;
+  - maths looks slightly small and thin next to the body text (`math { font-size: 1.05em }`), and `\ldots` looks tight.
+
+  Fixing these meant rewriting Pandoc's MathML in `build.py`, which the maintainer declined.
+  - *Why:* every such fix is more code of our own to keep in step with Pandoc. The output is good enough, and a later Pandoc may fix these itself: check them again in each yearly upgrade window.
+
 **4. Page layout features**
 
 *Why:* the features the maintainer chose. They make long pages easy to read and navigate on any screen.
 
 1. Add the features under **Look**, plus a 404 page, `sitemap.xml` and `robots.txt`.
-2. The maintainer checks desktop and mobile, in light and dark, on `make preview`.
+2. Fix what the maintainer noted while checking the maths in step 3 (2026-12-15), against the live site:
+   - the left sidebar is too wide;
+   - the sidebar has no site title (the title is only in the header strip at the top, which scrolls away; Quarto puts it in the sidebar);
+   - there is no dark-mode switch (already under **Look**);
+   - the sidebar's order is wrong: `$k$-SIDH` comes first, because titles are sorted with their `$` still in them (`sidebar()` in `build.py`);
+   - the home page has no *On this page* list: `build.py` passes `toc=false` for it, while the live site has the list on every page.
+3. The maintainer checks desktop and mobile, in light and dark, on `make preview`.
 
 **Done when:** the maintainer approves the layout. Every page has been checked at phone width (390 px), in light and dark. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
 

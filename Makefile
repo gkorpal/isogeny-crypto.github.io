@@ -4,8 +4,9 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint, changed bib entries, diagram tests, build, links
+#   make test      everything CI checks: lint, changed bib entries, diagram and maths tests, build, links
 #   make test-diagrams  test the diagram filter's safety settings and SVG check
+#   make test-maths     test the maths filter's brackets and the build's maths warnings
 #   make clean     delete docs/ and the diagram cache
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
@@ -41,10 +42,6 @@ DEBIAN_IMAGE = debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c
 # has font version 1.959).
 LATINMODERN_MATH_VERSION = 1.959
 
-# Maths fallback, shipped with the site only if MathML is judged not good
-# enough: MathJax (latest release on 2026-12-14).
-MATHJAX_VERSION = 4.1.3
-
 # --- Settings ----------------------------------------------------------------
 
 OUT  = docs
@@ -56,7 +53,7 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test test-diagrams clean add-scheme new-page format verify-bib reading-list
+.PHONY: build preview lint check test test-diagrams test-maths clean add-scheme new-page format verify-bib reading-list
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -72,10 +69,13 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint verify-changed test-diagrams build check
+test: lint verify-changed test-diagrams test-maths build check
 
 test-diagrams:
 	$(PYTHON) site/tests/test_diagrams.py
+
+test-maths:
+	$(PYTHON) site/tests/test_maths.py
 
 clean:
 	$(PYTHON) site/build.py --clean $(OUT)

@@ -6,8 +6,9 @@
 
 Renders index and every published scheme page with site/template.html and the
 Lua filters in site/filters/, then writes search.json and copies site/css/ and
-site/js/. Maths is MathML (no JavaScript); MATH=mathjax switches to MathJax for
-comparison.
+site/js/ and the fonts in site/fonts/. Maths is MathML, set in the shipped Latin
+Modern Math font: readers need no JavaScript. Any warning from Pandoc stops
+the build.
 
 The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT) and the
 minimum versions (MIN_PANDOC, MIN_PYTHON, MIN_TEXLIVE) in the environment;
@@ -29,8 +30,8 @@ ROOT = SITE.parent
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
 REPO = "https://github.com/isogeny-crypto/isogeny-crypto.github.io"
 SECTIONS = [("key-establishment", "Key Establishment"), ("digital-signature", "Digital Signature")]
-ASSETS = ["css", "js"]   # folders of site/ copied to the output as they are
-FILTERS = ["schemes", "tikz", "discs", "links", "refs"]
+ASSETS = ["css", "js", "fonts"]   # folders of site/ copied to the output (without README.md)
+FILTERS = ["maths", "schemes", "tikz", "discs", "links", "refs"]
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 GIT = os.environ.get("GIT", "git")
@@ -188,7 +189,7 @@ def build_page(page, all_pages, out, env):
         "--citeproc", "-M", "link-citations=true",   # [Cas18] links to its bibliography entry
         "--lua-filter", str(SITE / "filters" / "biblinks.lua"),   # after citeproc: titles link to url
         "-M", "lang=en",   # English terms in references ("pp.", not the CSL's default German "S.")
-        "--mathjax" if os.environ.get("MATH") == "mathjax" else "--mathml",
+        "--mathml",
         "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"repo={REPO}",
         "-V", f"source={source}", "-V", f"sidebar={sidebar(all_pages, page, root)}",
         "-o", str(out / rel),
@@ -204,7 +205,64 @@ def build_page(page, all_pages, out, env):
                             capture_output=True, text=True)
     if result.returncode:
         sys.exit(f"{source}: pandoc failed\n{result.stderr}")
+    # Each formula's TeX is kept in its MathML (for copying and screen readers): as written.
+    built = (out / rel).read_text(encoding="utf-8")
+    fixed = ANNOTATION.sub(lambda m: m.group(1) + undo_brackets(m.group(2)) + m.group(3), built)
+    if fixed != built:
+        (out / rel).write_text(fixed, encoding="utf-8")
     return [line for line in result.stderr.splitlines() if line.strip()]
+
+
+REWRITTEN = re.compile(r"\{([()\[\]|])\}")   # filters/maths.lua writes [ as {[}, and so on
+ANNOTATION = re.compile(r'(<annotation encoding="application/x-tex">)(.*?)(</annotation>)', re.S)
+
+
+def undo_brackets(text):
+    """The TeX as the page has it, before filters/maths.lua braced its brackets."""
+    return REWRITTEN.sub(r"\1", text)
+
+
+MATH_WARNING = re.compile(r"\[WARNING\] Could not convert TeX math (.*?), rendering as TeX:\n", re.S)
+
+
+def as_written(lines):
+    """Pandoc's warnings, where each formula it could not convert is quoted as the page has it.
+
+    Pandoc quotes the formula after filters/maths.lua braced its brackets, and
+    points at the error in a window of it, which cannot be mapped back. So each
+    such formula is converted again as written, and Pandoc's own warning about
+    it replaces the first one.
+    """
+    blocks = []   # each warning: its first line and the indented lines after it
+    for line in lines:
+        if line.startswith("[") or not blocks:
+            blocks.append([line])
+        else:
+            blocks[-1].append(line)
+    result = []
+    for block in blocks:
+        m = MATH_WARNING.match("\n".join(block) + "\n")
+        if m:
+            formula = undo_brackets(m.group(1))
+            again = subprocess.run([PANDOC, "--from", "markdown", "--to", "html5", "--mathml"],
+                                   input=f"$${formula}$$", capture_output=True, text=True).stderr
+            block = [line for line in again.splitlines() if line.strip()] or [
+                f"[WARNING] The formula {formula} converts as written, but not after "
+                "site/filters/maths.lua rewrote its brackets: a bug in that filter."]
+        result += block
+    return result
+
+
+def stop_on_warnings(warnings):
+    """Exit with every page's Pandoc warnings, if there are any."""
+    if not warnings:
+        return
+    lines = [f"The build stopped: Pandoc warned about {len(warnings)} page(s). "
+             "Fix each problem below."]
+    for page, w in warnings.items():
+        lines.append(f"  {page}:")
+        lines += [f"    {line}" for line in as_written(w)]
+    sys.exit("\n".join(lines))
 
 
 def search_entry(page):
@@ -246,14 +304,11 @@ def main():
         w = build_page(page, all_pages, out, env)
         if w:
             warnings[page.relative_to(ROOT).as_posix()] = w
+    stop_on_warnings(warnings)
     (out / "search.json").write_text(json.dumps([search_entry(p) for p in all_pages]), encoding="utf-8")
     for folder in ASSETS:
-        shutil.copytree(SITE / folder, out / folder)
+        shutil.copytree(SITE / folder, out / folder, ignore=shutil.ignore_patterns("README.md"))
     print(f"built {len(all_pages)} pages in {time.time() - start:.1f}s")
-    for page, lines in warnings.items():
-        print(f"  {page}:")
-        for line in lines:
-            print(f"    {line}")
 
 
 if __name__ == "__main__":
