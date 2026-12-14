@@ -42,7 +42,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 
 - [x] 0. Maintainer machine on Debian 13
 - [x] 1. Build system in `site/`
-- [ ] 2. Diagrams with TeX
+- [x] 2. Diagrams with TeX
 - [ ] 3. Maths as MathML
 - [ ] 4. Page layout features
 - [ ] 5. Content rules and tools
