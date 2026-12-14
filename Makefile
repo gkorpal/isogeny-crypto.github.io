@@ -4,7 +4,8 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint, changed bib entries, build, links
+#   make test      everything CI checks: lint, changed bib entries, diagram tests, build, links
+#   make test-diagrams  test the diagram filter's safety settings and SVG check
 #   make clean     delete docs/ and the diagram cache
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
@@ -55,7 +56,7 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test clean add-scheme new-page format verify-bib reading-list
+.PHONY: build preview lint check test test-diagrams clean add-scheme new-page format verify-bib reading-list
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -71,7 +72,10 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint verify-changed build check
+test: lint verify-changed test-diagrams build check
+
+test-diagrams:
+	$(PYTHON) site/tests/test_diagrams.py
 
 clean:
 	$(PYTHON) site/build.py --clean $(OUT)

@@ -64,6 +64,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - **Agents ask before acting.**
   - The plan lives in this file, in Git. Agents keep it up to date here, not in an assistant's plan mode or memory.
   - Before any work, the session proposes its plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
+  - Each decision lists its options, each with pros and cons, then a recommendation.
   - The session keeps asking questions until all of that is clear, and acts only once the maintainer approves. Anything outside the approved plan needs approval again.
   - It makes no choice of its own and assumes nothing. Approved decisions are recorded in this file.
 - **Agents have read-only access to Git and GitHub.**
@@ -135,7 +136,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* the fewest dependencies, none of them fast-changing. Every line is ours and small.
 - **Reference platform: Debian stable.**
   - CI runs in a `debian:13` container pinned by digest, using Debian packages only: `pandoc python3 make git texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm tidy`.
-  - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm, make, and Git.
+  - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm (not MiKTeX or other TeX distributions; changed in step 2), make, and Git.
   - Maintainers test only Debian. A CI job builds on Windows and macOS when the build system changes.
   - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions.
 - **Local setup in the guides:** the requirements list is the contract. Each system gets its own package-manager route, and **only Debian is guaranteed**.
@@ -150,7 +151,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* short and standard on Linux, macOS and WSL. The overridable paths let other systems adapt without editing files.
 - **Python:** standard library only.
   - *Why:* nothing to install or break beyond Python.
-- **Diagrams:** LaTeX with shell escape off and `openin_any=p`, then dvisvgm with fonts embedded. Packages: `amsmath`, `amssymb`, `tikz`, `tikz-cd`. Uses the `article` class with the `pgfsys-dvisvgm` driver, because `standalone.cls` is missing. Diagrams are cached in `.tikz-cache/` by hash.
+- **Diagrams:** LaTeX with shell escape off and `openin_any=p`, then dvisvgm with glyphs drawn as paths (changed in step 2), and an allowlist check of the SVG. Packages: `amsmath`, `amssymb`, `tikz`, `tikz-cd`. Uses the `article` class with the `pgfsys-dvisvgm` driver, because `standalone.cls` is missing. Diagrams are cached in `.tikz-cache/` by hash.
   - *Why:* researchers already have TeX, Overleaf previews a TikZ snippet exactly as it will build, and every package and font is available. The two safety settings matter because CI compiles code that contributors wrote.
 - **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. Fallback: a pinned copy of MathJax shipped with the site.
   - *Why:* no JavaScript or CDN for readers, and screen readers read MathML natively. The font gives TeX-like output, which Windows otherwise lacks.
@@ -293,9 +294,36 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 **Decided before step 2** (approved 2026-12-14):
 - Diagram text is the size of the body text (TeX's 10 pt = 1 em), and no diagram is wider than the column. The cache keeps dvisvgm's output unchanged; the filter sets the size.
 - Error messages name the page from the repository root, the diagram's number and its `fig-alt`, and quote the TeX error with the line it points at. dvisvgm failures are reported the same way.
-- The safety settings are proved by test diagrams in `site/tests/`, run by `make test`: one tries to read `/etc/passwd`, one tries `\write18`. Both must fail.
+- The safety settings are proved by test diagrams in `site/tests/`, run by `make test`: one tries to read `/etc/passwd`, one tries `\write18`. Both must fail. (Refined in step 2: see below.)
 
 **Done when:** all diagrams build from an empty cache, the safety tests pass, and the maintainer has approved the diagrams.
+
+**Decided in step 2** (approved 2026-12-14):
+- **TeX Live only.** `build.py` stops with a plain message if `latex` is not TeX Live's; MiKTeX and other TeX distributions are not supported.
+  - *Why:* the safety settings use TeX Live's `-cnf-line`, so they can never be silently lost; Overleaf runs TeX Live too, so a diagram previews there as it builds here.
+- **Safety settings on the `latex` command in `tikz.lua`** (`-cnf-line=openin_any=p`, `-cnf-line=openout_any=p`, beside `-no-shell-escape`), not in `build.py`'s environment. LaTeX runs inside its own temporary folder.
+  - *Why:* the filter is safe however it is called, and the tests run exactly what the build runs.
+- **A diagram that tries to run a command fails.** TeX itself only refuses the command and carries on, so the filter stops the build when the log shows `runsystem(`.
+  - *Why:* the contributor learns at once, and a second safeguard backs `-no-shell-escape`.
+- **Glyphs are drawn as paths** (`dvisvgm --no-fonts`), not embedded fonts.
+  - *Why:* embedded fonts need a `<style>` block, and a contributor's TeX can inject one (`\special{dvisvgm:rawdef …}`), including a crafted font. Paths remove that whole class of risk. Cost: about 0.5 MB of diagrams instead of about 0.26 MB, and diagram text cannot be selected.
+- **The SVG check is an allowlist,** applied before an SVG is cached and again when it is read from the cache: only `svg`, `g`, `defs`, `path` and `use`, with listed presentation attributes and plain values; `href` only on `<use>`, and only to `#…` in the same diagram; no `<style>`, `<script>`, `<foreignObject>`, animation, event handlers, `url(…)`, character references or comments. The only exceptions are dvisvgm's XML declaration and its "generated by dvisvgm" comment, at the very top.
+  - *Why:* the SVG is pasted into the published page, and TeX cannot stop raw SVG, because TikZ itself works through `\special`. Anything not known to be safe fails the build, so a new kind of output is looked at before it is allowed.
+- **Each diagram's ids get the prefix `tikzN-`** (N is its number on the page), and its size is set in em (TeX's 10 pt = 1 em; the CSS caps the width at the column).
+  - *Why:* inline SVGs share the page; without prefixes, two diagrams on one page (QFESTA) break each other.
+- **The tests** (`site/tests/`, `make test-diagrams`, part of `make test`) replace "one tries to read `/etc/passwd`":
+  - `files.md`: reading a file outside the diagram's folder (by `\openin` and by `\input`) and writing one (by `\openout`) must fail. The test writes its own secret file at an absolute path, so it works on every system, and checks the secret appears nowhere. For reading, a control compiles without the protection and must succeed, which proves the test can fail.
+  - `shell-escape.md`: `\write18` (immediate and at shipout) and piped input must fail, and the command must not run.
+  - `svg-check.md`: each forbidden pattern, injected through `\special`, must be rejected with its own message.
+  - `good.md`: a `tikz-cd` diagram with `\mathfrak`, and a second diagram on the same page, must build with unique ids, working links and sizes in em. `\mathfrak` builds; once the maintainer has seen it render correctly, STYLE.md needs no restriction on it (step 11).
+  - Each protection was removed in turn to check that a test fails without it. Two cannot be caught: without `openout_any=p` or `-no-shell-escape`, TeX Live's own defaults (`openout_any=p`, restricted shell escape) still refuse, and the `runsystem(` check still stops the build.
+- **A failed build never blocks the next one.** `build.py` writes a marker file, `.wiki-build`, into the output folder before building, and empties only a folder holding the marker (or `search.json`, from older builds). `make clean` works after a failed build too.
+  - *Why:* a failed diagram is now the usual way a build fails, and the half-written `docs/` it left was refused by both `make build` and `make clean`.
+- **The maintainer compared all 14 diagrams with the live site and approved them** (2026-12-15): they fit the window width and work on a phone.
+- **Citations link to their bibliography entry** (`-M link-citations=true` in `build.py`), as they did on the Quarto site. Done in step 2 by agreement, although it is not about diagrams; step 4's pop-ups build on these links.
+- **A reference's title links to its `url` field** (the ePrint, where there is one), never to its DOI. `doi` fields stay in `references.bib` for maintenance. `site/filters/biblinks.lua`, run after citeproc, does this, because Pandoc links the title to the DOI whenever an entry has one.
+  - *Why:* the maintainer prefers ePrint links. The DOI links were an unintended side effect of the audit commit (640fb68, 2026-12-11), which added a `doi` to every entry; this also affects the live Quarto site until step 9. Following `url` restores the links from before that commit, keeps the HAL paper's free copy, and lets whoever writes an entry choose its link.
+- **References use English terms** (`-M lang=en` in `build.py`): "pp. 19–34", as on the live site, not the CSL's default German "S. 19–34".
 
 **3. Maths as MathML**
 
@@ -303,6 +331,7 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 
 1. Find `latinmodern-math.otf`, for example with `apt-file search latinmodern-math.otf` on Debian, or in GUST's release. Ship it in `site/fonts/` with its licence (the GUST Font License), and record where it came from.
 2. Make the build fail on any "Could not convert TeX math" warning.
+   Known problem (found in step 2): Pandoc 3.1.11 marks every bracket stretchy (`stretchy="true"`), even without `\left`/`\right`, so `E_0[2^{2a}]` gets tall brackets that crowd their content. Pandoc gives `\left[` and a plain `[` the same markup, so the fix must work from the TeX source. Fix it so that only `\left`/`\right` stretch, as in LaTeX.
 3. The maintainer compares the maths-heavy pages on `make preview` with the live site.
 
 Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judges the MathML output not good enough.

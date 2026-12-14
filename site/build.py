@@ -95,13 +95,16 @@ def check_tools():
                 notes.append(f"could not tell which version of Pandoc '{cmd}' is; "
                              f"the wiki needs {need['MIN_PANDOC']} or later.")
         if var == "LATEX":
+            # Only TeX Live: the diagram filter's safety settings use its -cnf-line option.
             found = reported_version(cmd, r"TeX Live (\d{4})")
             if found and int(found) < int(need["MIN_TEXLIVE"]):
                 problems.append(f"TeX Live {found} is too old: the wiki needs TeX Live {need['MIN_TEXLIVE']} "
                                 f"or later ({DOWNLOADS['TeX Live']}).")
             elif not found:
-                notes.append(f"could not tell which TeX Live '{cmd}' comes from; "
-                             f"the wiki needs TeX Live {need['MIN_TEXLIVE']} or later.")
+                first = (reported_version(cmd, r"([^\n]+)") or "nothing").strip()
+                problems.append(f"'{cmd}' is not TeX Live's LaTeX (it reports: {first}). The wiki needs "
+                                f"TeX Live {need['MIN_TEXLIVE']} or later ({DOWNLOADS['TeX Live']}); "
+                                f"MiKTeX and other TeX distributions are not supported.")
 
     for note in notes:
         print(f"build: note: {note}", file=sys.stderr)
@@ -112,11 +115,17 @@ def check_tools():
 
 # --- output folder -----------------------------------------------------------
 
+# Written into the output folder before anything else, so that even a build
+# that fails halfway leaves a folder the next build (or make clean) may empty.
+MARKER = ".wiki-build"
+
+
 def check_output(out):
     """Refuse an output folder whose contents emptying it would lose."""
     if out == ROOT or out in ROOT.parents:
         sys.exit(f"build.py: {out} holds the wiki's sources; choose another output folder.")
-    if out.is_dir() and any(out.iterdir()) and not (out / "search.json").exists():
+    ours = (out / MARKER).exists() or (out / "search.json").exists()
+    if out.is_dir() and any(out.iterdir()) and not ours:
         sys.exit(f"build.py: {out} is not empty and is not an earlier build; "
                  "choose an empty or new folder.")
 
@@ -176,7 +185,9 @@ def build_page(page, all_pages, out, env):
         "--toc", "--toc-depth=3",
         "--bibliography", str(ROOT / "references.bib"), "--csl", str(SITE / "alpha.csl"),
         *[a for f in FILTERS for a in ("--lua-filter", str(SITE / "filters" / f"{f}.lua"))],
-        "--citeproc",
+        "--citeproc", "-M", "link-citations=true",   # [Cas18] links to its bibliography entry
+        "--lua-filter", str(SITE / "filters" / "biblinks.lua"),   # after citeproc: titles link to url
+        "-M", "lang=en",   # English terms in references ("pp.", not the CSL's default German "S.")
         "--mathjax" if os.environ.get("MATH") == "mathjax" else "--mathml",
         "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"repo={REPO}",
         "-V", f"source={source}", "-V", f"sidebar={sidebar(all_pages, page, root)}",
@@ -226,8 +237,9 @@ def main():
     start = time.time()
     out.mkdir(parents=True, exist_ok=True)
     empty(out)
-    env = {**os.environ, "WIKI_ROOT": str(ROOT), "TIKZ_CACHE": str(ROOT / ".tikz-cache"),
-           "openin_any": "p", "openout_any": "p"}
+    (out / MARKER).write_text("Built by site/build.py: the next build or `make clean` may empty this folder.\n",
+                              encoding="utf-8")
+    env = {**os.environ, "WIKI_ROOT": str(ROOT), "TIKZ_CACHE": str(ROOT / ".tikz-cache")}
     all_pages = pages()
     warnings = {}
     for page in all_pages:
