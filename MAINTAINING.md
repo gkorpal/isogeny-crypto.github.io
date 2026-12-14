@@ -28,6 +28,454 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 - [ ] `CITATION.cff` authorship policy decided.
 - [ ] Announced (Isogeny Club, Leuven Isogeny Days, …).
 
+## Launch plan
+
+Temporary: the route from today's site to opening the wiki to public contributions. The last step moves its lasting parts into the permanent sections and deletes this one.
+
+**Goal.** Researchers who know isogenies but not GitHub or web tooling can contribute content. The system underneath is stable in the way Debian is: few dependencies, Debian-stable tools, pinned versions, and one planned upgrade a year. After launch, only content should change.
+
+**Precedence.** Until a step updates them, other parts of this repository describe the old setup: the rest of this file, README.md, CONTRIBUTING.md and `.github/` still mention Quarto, npm, claims, the zip preview and the `gh-pages` branch. Where they disagree with this plan, the plan wins.
+
+### Progress
+
+- [ ] 0. Maintainer machine on Debian 13
+- [ ] 1. Build system in `site/`
+- [ ] 2. Diagrams with TeX
+- [ ] 3. Maths as MathML
+- [ ] 4. Page layout features
+- [ ] 5. Content rules and tools
+- [ ] 6. Checks
+- [ ] 7. CI and deployment
+- [ ] 8. Portability
+- [ ] 9. Switch over
+- [ ] 10. Browser trial
+- [ ] 11. Documentation
+- [ ] 12. Fresh local trial
+- [ ] 13. Launch
+
+### How each step is worked
+
+- **One step per work session, in order.**
+  - Work happens on the branch `pandoc-build`, created in step 1 from `prototype-pandoc`.
+  - Rebase it on `main` at the start of each step. Step 9 merges it.
+  - CI does not run on pushes to this branch until step 7 changes the workflow's triggers, so check locally with `make test`.
+- **A step ends when its "Done when" checks pass.** The session reports what changed and stops. The maintainer reviews, commits, pushes and ticks the step.
+- **When something turns out differently from this plan:**
+  - Use the step's fallback if it keeps the decisions below intact, and say so in the report.
+  - If a decision would have to change, stop and ask.
+  - The *Why* given with each decision and step is the test of whether a change keeps its intent.
+- **Content work on `main` carries on meanwhile.** Pages are renamed `.qmd` → `.md` only in step 9, to avoid conflicts.
+- **Human authorship only.** Commits and PRs carry no AI co-author or "generated with" lines.
+- **Everything a later session needs is in this repository.** Nothing is kept anywhere else, so record any new decision here.
+- **New dependencies:**
+  - Justify each one against the goal, preferring Debian packages, Python's standard library, or a little code of our own.
+  - Back proposals with a test, a prototype or screenshots.
+  - Credit any code taken from elsewhere, and say plainly when code is written from scratch.
+- **Scheme content belongs to the maintainers.** Scheme names, discs, `broken` years and bibliography policy are theirs to decide: flag suspected errors, don't fix them. Changes to policy or tooling beyond this plan need agreement first.
+
+### Findings behind the plan
+
+These are from the audit and tests of 2026-12-14.
+
+**The starting point.**
+- The site was built by Quarto on GitHub's `ubuntu-latest` runner. The version was pinned to 1.9.38 in CI, but the maintainer had 1.10.6 locally, and the latest release was 1.11.9.
+- Diagrams were drawn by node-tikzjax, under Node and npm.
+- Readers' browsers loaded maths with MathJax from a CDN.
+- A third-party action pushed the built site to the `gh-pages` branch.
+
+**What we found:**
+
+- **Versions drifted without anyone choosing.**
+  - `ubuntu-latest` moved to Ubuntu 26.04 unannounced.
+  - The Quarto versions in CI and locally differed.
+  - Node 20 and Python 3.10 had reached end of life.
+- **node-tikzjax was the weakest link.**
+  - It has one maintainer and no releases. Its TikZJax engine has been untouched since 2024.
+  - It brings 134 npm packages and was the only reason for Node.
+  - It lacks packages (`tikz-cd`) and fonts (`\mathfrak` was unreliable).
+  - Real TeX from Debian 13 rendered all 14 diagrams correctly: about 0.4 s each, 300 KB in total against 2.0 MB.
+- **Quarto is dependable but heavy, and only lightly used here.**
+  - In its favour: MIT licence, maintained by Posit, 175 contributors.
+  - Against it: 442 MB installed, not in Debian, several releases a year with many patch releases, and about 2,000 open issues and PRs.
+  - The site uses a small part of it. An upgrade from 1.9 to 1.10 changed only the theme CSS.
+  - Our filters used just two Quarto-specific calls, and plain Pandoc renders our pages.
+- **Pandoc is the real core either way.** Citations, maths and the Lua filters all come from it. It has been maintained since 2006 and packaged in Debian for over 15 years.
+- **No mature lighter Pandoc-based website tool was found,** only small single-maintainer projects. The website layer is therefore either Quarto or our own thin code.
+- **The prototype of our own,** about 430 lines on Debian 13 (branch `prototype-pandoc`):
+  - built all 27 pages in 4 s, or 8 s including diagrams;
+  - produced a 1.4 MB site, against 3.6 MB;
+  - converted all maths to MathML with no failures;
+  - looked comparable to the Quarto site.
+
+  The maintainer chose it over Quarto for long-term stability. Tests and review must earn its trust.
+- **Every reader depended on two outside CDNs:** MathJax, unpinned at `@3`, and a polyfill.
+- **Deployment ran a third-party action with write access** to the repository.
+- **Debian 13 packages every tool we need:** Pandoc 3.1.11, Python 3.13, a TeX Live 2024/25 snapshot, dvisvgm 3.4.4, make 4.4 and Git 2.47. The one missing piece is `standalone.cls`, which is in the large `texlive-latex-extra`.
+- **The contribution docs assumed command-line skills.** Their jargon, and the sentences about "the template" and the "site-preview artifact", lost even the maintainer. Someone who avoids a local setup will not download and unzip a preview either.
+
+### Decisions
+
+Agreed on 2026-12-14. Change one only by agreement, and record the change here.
+
+**Toolchain**
+
+- **Build:** Pandoc plus our own thin layer in `site/`: HTML template, CSS, JavaScript, Lua filters, Python tools, fonts, CSL, page templates. Quarto, Node/npm, node-tikzjax, Bootstrap and every CDN are removed.
+  - *Why:* the fewest dependencies, none of them fast-changing. Every line is ours and small.
+- **Reference platform: Debian stable.**
+  - CI runs in a `debian:13` container pinned by digest, using Debian packages only: `pandoc python3 make git texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm tidy`.
+  - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm, make, and Git.
+  - Maintainers test only Debian. A CI job builds on Windows and macOS when the build system changes.
+  - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions.
+- **Commands:** a Makefile (`make build`, `preview`, `lint`, `check`, `test`, `clean`, plus the helpers). It holds the pins. Tool paths can be overridden (`make PYTHON=py lint`). Recipes call only the tools, with no shell tricks.
+  - *Why:* short and standard on Linux, macOS and WSL. The overridable paths let other systems adapt without editing files.
+- **Python:** standard library only.
+  - *Why:* nothing to install or break beyond Python.
+- **Diagrams:** LaTeX with shell escape off and `openin_any=p`, then dvisvgm with fonts embedded. Packages: `amsmath`, `amssymb`, `tikz`, `tikz-cd`. Uses the `article` class with the `pgfsys-dvisvgm` driver, because `standalone.cls` is missing. Diagrams are cached in `.tikz-cache/` by hash.
+  - *Why:* researchers already have TeX, Overleaf previews a TikZ snippet exactly as it will build, and every package and font is available. The two safety settings matter because CI compiles code that contributors wrote.
+- **Maths:** MathML (`pandoc --mathml`), with the Latin Modern Math font shipped with the site. Authors still write `$…$` LaTeX. Fallback: a pinned copy of MathJax shipped with the site.
+  - *Why:* no JavaScript or CDN for readers, and screen readers read MathML natively. The font gives TeX-like output, which Windows otherwise lacks.
+- **Look:** the prototype's design, refined:
+  - larger diagrams,
+  - collapsible sidebar sections,
+  - a breadcrumb,
+  - numbered headings,
+  - a dark-mode switch (default: follow the system),
+  - citation pop-ups,
+  - search with snippets,
+  - a mobile menu,
+  - scheme names in the sidebar that keep their maths,
+  - a footer crediting Pandoc.
+
+  *Why:* the maintainer approved the prototype's look and chose these features from what Quarto offered.
+- **Pages are `.md` files.** Published URLs do not change.
+  - *Why:* `.md` is the standard extension that any tool, and GitHub's editor preview, understands; `.qmd` was Quarto's. GitHub Pages has no redirects, so URLs must stay.
+- **Credits:** each page lists its authors' names from git history; `.mailmap` merges a person's addresses. Linking them to GitHub profiles is an optional layer.
+  - *Why:* works on any host.
+- **Hosting:** plain static files, deployed with GitHub's own Pages actions (`upload-pages-artifact`, `deploy-pages`).
+  - *Why:* no third-party code with write access, and the output can be hosted anywhere.
+- **Portable core.** Build, checks and output run anywhere. Everything GitHub-specific is a thin optional layer: Pages deployment, fork previews, PR checks, issue forms, profile links, the run Summary page, Dependabot.
+  - *Why:* moving off GitHub should only mean replacing those layers.
+- **Upgrades:**
+  - Actions are pinned to commit SHAs.
+  - Dependabot handles security updates only.
+  - Everything else waits for one upgrade window each January, done on a branch with a diff of the output.
+  - *Why:* nothing changes silently, and security fixes still arrive promptly.
+- **External links:** a monthly scheduled job opens one issue listing dead links.
+  - *Why:* the home page and the *Progress* sections link to many outside sites, and links rot.
+- **Archive:** Software Heritage, with a save request at launch and in each yearly window.
+  - *Why:* a permanent copy that outlives any host, with nothing to set up.
+
+**Contributions**
+
+- **Full launch:** corrections, *Progress* entries, new pages, new schemes, and any other improvement.
+  - *Why:* there is plenty of open work. 50 listed schemes have no page, and every *Progress* section is `TODO`.
+- **Two routes, framed by task.** The browser (GitHub's web editor) suits small changes, though it can do anything. A local setup is recommended for writing pages and diagrams.
+  - *Why:* the browser needs no installation but gives slow feedback. Once installed, the local setup is faster for long pages and diagrams. Neither is easier for everything.
+- **Everyone works from a fork.** A first-time contributor's first CI run waits for a maintainer's approval (repository setting `first_time_contributors`).
+  - *Why:* no write access to manage. The approval guards CI minutes against throwaway accounts.
+- **Previews** are the contributor's own fork Pages site, which needs one-time setup: enable Actions and Pages in the fork. The PR template asks for its link. There is no zip artifact.
+  - *Why:* a link opens in any browser and can be pasted into the PR; a zip won't be opened.
+- **No claims.** Bigger changes are discussed first in a blank issue; small ones go straight to a PR. The *Work on a page* form and the `claimed` label are removed.
+  - *Why:* claims add a step and need stale ones chased up. Projects like SageMath discuss bigger changes in an issue instead.
+- **Bookkeeping** (`schemes.yml`, `references.bib`, creating a page file) is done by the contributor, or by a maintainer on request. Lint prints a badly formatted bibliography entry exactly as it should be written.
+  - *Why:* willing contributors aren't blocked, and others needn't learn it. The printed entry makes layout errors fixable from the browser.
+- **No page drafts.** `draft:` is removed, and the three empty draft files are deleted. A page needs at least its Overview; a section not yet written reads exactly `TODO`.
+  - *Why:* a wiki page is never complete. What matters is that what's there is verified and follows the style.
+- ***Progress*** holds bullets only, and anyone may add one.
+  - *Why:* there is no completeness bar. A breaking attack must still be listed.
+- **Authorship:**
+  - Only humans are authors. CI rejects any `Co-authored-by` line, any "Generated with" line, and bot authors, in PR commits, PR titles and descriptions, and pushes to `main`.
+  - The PR template has a responsibility checkbox.
+  - A PR with unverified content is closed with the reason; repeats go to the Code of Conduct's enforcement ladder.
+  - *Why:* AI may help, but a person is responsible for every statement and cannot hide behind a model.
+- **CI results** appear on each run's Summary page.
+  - *Why:* newcomers shouldn't have to dig through job logs.
+- **Questions** go in a blank issue.
+  - *Why:* nothing extra to set up.
+
+**Documentation**
+
+- **Files:**
+  - CONTRIBUTING.md covers process: the two routes, PRs and review, authorship, help, scope, bibliography and list rules.
+  - The new STYLE.md says what a scheme page contains, with the page checklist.
+  - No external style guide. Sections are referred to by name, not number. Spelling is American throughout.
+  - *Why:* process and content rules serve different needs. Names survive reordering. The scheme pages already use American spelling.
+- **Outside references, linked at the step that needs them.** *Why:* the guides teach only what is specific to the wiki and point elsewhere for general skills. Many of these come from the maintainer's DRP-NT reading list.
+  - GitHub Docs: glossary, editing files, forks, pull requests from a fork, syncing a fork, Pages, *Writing on GitHub*.
+  - GitHub Skills: *Introduction to GitHub*.
+  - Markdown: Pandoc's manual (the Pandoc's Markdown section) and markdownguide.org.
+  - Maths: learnlatex.org, Detexify, the CodeCogs equation editor.
+  - Diagrams: tikz.dev, Mathcha, quiver (tikz-cd).
+  - Bibliography: doi2bib, and the BibTeX link on ePrint pages.
+  - Git, for the local route: Software Carpentry's *git-novice*, GitHub Git Guides, GitHub cheat sheets.
+- **Home page:** *Getting Started* becomes *Background*, tightened prose without "you". *Contributing* is framed by task.
+  - *Why:* this was the original request. The text was repetitive, said "you" throughout, and read like contributing instructions.
+- **`CITATION.cff`:** the sole author is "Isogeny-based Cryptography Wiki contributors".
+  - *Why:* cite the wiki, not individuals; contributors are already credited on each page.
+- **Launch gate:** the maintainer's browser trial, a fresh local trial, and branch protection on.
+  - *Why:* the guides are proven in real use before the launch is announced.
+
+### Steps
+
+**0. Maintainer machine on Debian 13** (maintainer)
+
+*Why:* the reference platform should be the maintainer's own machine. This also proves the toolchain installs from Debian alone.
+
+1. Push the prototype from the current machine: `git push -u origin prototype-pandoc`.
+2. Install a Debian WSL distro. In PowerShell, run `wsl --list --online`, then `wsl --install -d Debian`. Inside it, check that `cat /etc/debian_version` starts with 13. Fallback: if the image is Debian 12, change `bookworm` to `trixie` in `/etc/apt/sources.list*` and run `sudo apt update && sudo apt full-upgrade`.
+3. Install the toolchain:
+   `sudo apt update && sudo apt install -y git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm tidy gh`
+4. Set your Git name and email, run `gh auth login`, clone the repository, and `git fetch origin prototype-pandoc`.
+
+**Done when:** `git switch prototype-pandoc && python3 site/build.py . /tmp/wiki-out` builds 27 pages, and `/tmp/wiki-out/index.html` opens in a browser.
+
+**1. Build system in `site/`**
+
+*Why:* one entry point (`make`) and one machinery folder replace the npm scripts, Quarto's configuration and the scattered `scripts/`.
+
+1. Create `pandoc-build` from `prototype-pandoc`.
+2. Lay out `site/`: `template.html`, `css/`, `js/`, `filters/`, `tools/`, `fonts/`, `alpha.csl`, `templates/` (the page templates).
+3. Move the Python scripts from `scripts/` to `site/tools/`, and fix how they find the repository root: `wiki.py` computes it from its own location. The old Lua filters and `tikz2svg.mjs` stay in `scripts/` until step 9; the prototype's filters replace them.
+4. Add a Makefile with the targets and pins: the `debian:13` image digest (for CI), minimum tool versions, and the versions of the shipped font and of the fallback MathJax. `make preview` builds, then serves `docs/` (gitignored) with `python3 -m http.server`.
+5. `build.py` checks tool versions, and says in plain words what is missing.
+
+**Known gaps in the prototype,** fixed in later steps:
+- diagrams are too small (step 2);
+- sidebar names lose their maths, so `$k$-SIDH` shows as "k-SIDH" (step 4);
+- the breadcrumb, numbering, dark-mode switch and pop-ups are missing (step 4).
+
+Search fails when pages are opened straight from disk. That is expected: the preview serves them over HTTP.
+
+**Done when:** `make build` produces the prototype's output in `docs/`, `make lint` passes, and `make preview` serves a working site with search.
+
+**2. Diagrams with TeX**
+
+*Why:* replaces the weakest dependency, node-tikzjax, with the tool contributors already use.
+
+1. Finish `filters/tikz.lua`: the security flags, error messages that name the page and quote the TeX error, and sizing. Diagram text should match body-text size, capped at the column width.
+2. Render every diagram from an empty cache.
+3. Screenshot each diagram next to its version on the live site, https://isogeny-crypto.github.io. One way to take the screenshots, which worked from WSL: headless Edge on the Windows side, `"/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --hide-scrollbars --window-size=1400,1000 --screenshot=<windows path>.png <file URL>`.
+
+**Done when:** all diagrams build from an empty cache, and the maintainer has approved the screenshots.
+
+**3. Maths as MathML**
+
+*Why:* removes MathJax and the CDNs from every reader's page load.
+
+1. Find `latinmodern-math.otf`, for example with `apt-file search latinmodern-math.otf` on Debian, or in GUST's release. Ship it in `site/fonts/` with its licence (the GUST Font License), and record where it came from.
+2. Make the build fail on any "Could not convert TeX math" warning.
+3. Screenshot the maths-heavy pages next to the live site.
+
+Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judges the MathML output not good enough.
+
+**Done when:** every page converts, and the screenshots are approved.
+
+**4. Page layout features**
+
+*Why:* the features the maintainer chose. They make long pages easy to read and navigate on any screen.
+
+1. Add the features under **Look**, plus a 404 page, `sitemap.xml` and `robots.txt`.
+2. Screenshot desktop and mobile, in light and dark.
+
+**Done when:** the maintainer approves the screenshots. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
+
+**5. Content rules and tools**
+
+*Why:* the contribution rules decided above need the tools to enforce and support them.
+
+1. Delete the three empty drafts and all `draft` handling.
+2. Lint enforces three rules: unwritten sections read `TODO`, the Overview is required, and a misformatted bibliography entry is printed as it should be. Its messages point to STYLE.md and CONTRIBUTING.md section names.
+3. Update `new_page` to match.
+4. Credits come from git names plus `.mailmap`. GitHub profile links become an optional script, run in CI only.
+
+**Done when:** `make test` passes, and each new lint rule has a failing test case.
+
+**6. Checks**
+
+*Why:* our own code must earn trust through tests, without bringing Node back.
+
+1. **`tidy` validation of every built page.** Fallback: a file of accepted `tidy` warnings for MathML and SVG markup.
+2. **Python accessibility checks:** diagram alt text, heading order, landmarks, and the colour contrast of the CSS palette (at least 4.5:1 for text).
+3. **The internal link check,** adapted to the new build.
+4. **The authorship check.** Its core checks commit messages. A GitHub layer adds the PR text and detects bots: author type "Bot", or a login or email ending in `[bot]`.
+5. **The external link checker.**
+
+**Done when:** each check passes on the site and fails on a deliberately broken case.
+
+**7. CI and deployment**
+
+*Why:* CI must run the new build on the reference platform, with GitHub's parts kept thin and replaceable.
+
+Rewrite `.github/workflows/`:
+
+- **Triggers:** pushes to any branch, PRs, a monthly schedule, and manual runs.
+- **Build:** the pinned `debian:13` container, apt packages, `make test`.
+- **Deploy:**
+  - To the org's Pages from `main` only.
+  - In a fork, every push deploys to that fork's own Pages.
+  - Verify whether the `github-pages` environment only lets the default branch deploy. If so, the fork setup in step 10 adds: *Settings → Environments → github-pages → allow all branches*.
+- **Authorship:** a separate job, also run when a PR's description is edited.
+- **Summary page:** lint results and bibliography advice.
+- **Windows and macOS build:**
+  - Runs only when `site/`, the Makefile or the workflows change.
+  - It is not required for merging.
+  - Fallback: reuse the Linux job's diagram cache if installing TeX on those machines is too slow.
+- **Monthly external-link job.**
+- **Pins and Dependabot:**
+  - Actions are pinned to SHAs.
+  - `.github/dependabot.yml` turns version updates off for GitHub Actions (`open-pull-requests-limit: 0`).
+  - Security updates are a repository setting, switched on in step 13.
+
+**Done when:** pushes to `pandoc-build` build green, and the maintainer's own fork publishes a preview from a test branch.
+
+**8. Portability**
+
+*Why:* other systems must keep working without maintainers testing them; CI proves it instead.
+
+Audit `site/` for operating-system assumptions: shell calls, path separators, encodings.
+
+**Done when:** the Windows and macOS job passes, and README lists the `make` variables.
+
+**9. Switch over**
+
+*Why:* switch in one step, with every URL unchanged, so links to the wiki from elsewhere keep working.
+
+1. Rebase on `main`. Rename `index.qmd` and the scheme pages to `.md`, and update the cross-links, filters and lint.
+2. Remove what was only for Quarto or Node:
+   - `_quarto.yml`, `package.json`, `package-lock.json`;
+   - what remains of `scripts/`;
+   - `templates/tikzjax-header.html`, and assets no longer used;
+   - Quarto-only metadata, such as `date-modified: ""` in the index;
+   - `.gitignore` entries for `node_modules/` and `.quarto/`.
+3. Compare the list of built URLs with the live site's `sitemap.xml`. It must be identical.
+4. Right before merging, the maintainer sets *Settings → Pages → Source* to "GitHub Actions". Then they merge, and check the live site.
+5. Keep the `gh-pages` branch until step 13.
+
+**Done when:** the live site is served by the new build, every old URL still works, and the maintainer has reviewed it visually.
+
+**10. Browser trial** (maintainer)
+
+*Why:* the browser is the newcomers' main route. It must work before the docs describe it.
+
+The session writes a step list for the browser route. The maintainer follows it in their own fork:
+- the one-time fork setup,
+- editing a page,
+- opening the preview link,
+- opening a PR,
+- triggering the authorship check,
+- a review round.
+
+Problems found are fixed in the same step.
+
+**Done when:** the maintainer has completed the route with no help beyond the step list.
+
+**11. Documentation**
+
+*Why:* this was the original request, newcomer-friendly guides. They are written after the trials so they describe what actually works.
+
+1. Write everything under **Documentation** above, and README's build and requirements section: Debian commands, with official download links for other systems.
+2. Rewrite MAINTAINING.md's permanent sections: *Reviewing a PR*, *Common tasks*, *Known issues*, *Citation metadata*, *Repository settings*. Add a checklist for the yearly upgrade window.
+3. Update the `.github` templates: the PR template's preview link and responsibility checkbox, deleting *Work on a page*, and the *Propose a scheme* checkbox.
+4. Update `CITATION.cff`.
+5. Check every outside link is live.
+
+**Done when:** all of it is written, the links are checked, and the maintainer has reviewed it.
+
+*Brief for step 11.* The audience is an isogeny researcher with no experience of GitHub or of building websites.
+
+Problems found in the current text, to fix:
+
+- **`index.qmd`, *Getting Started*:**
+  - The same pattern repeats ("If you are not familiar … we recommend", "You may also benefit", "You may also find", "consider joining"), with "you" used throughout.
+  - The heading reads like "how to start contributing".
+- **`index.qmd`, *Contributing*:**
+  - It doesn't say where *Report an issue* and *Edit this page* are on a page.
+  - It doesn't say a free GitHub account is needed.
+  - Its only link goes to a guide that starts with command-line setup.
+- **CONTRIBUTING.md:**
+  - It assumes Git, npm, Quarto and Python are installed.
+  - It uses jargon without explaining it: fork, clone, upstream, branch, PR, CI, lint, artifact, *Checks* tab, rebase, `--force-with-lease`, squash, frontmatter, draft.
+  - "Fill in the template" is ambiguous. It means the PR description GitHub pre-fills from `.github/pull_request_template.md`, but it reads like the page template.
+  - "Download the site-preview artifact from the Checks tab" is unclear, and the artifact is being dropped.
+  - Spelling is British.
+
+Approved wording for *Background*, which replaces the *Getting Started* text. Keep the links and their order, adding any community or school entries made since:
+
+> For cryptographic schemes, see [Mike Rosulek's book](https://joyofcryptography.com/); for the underlying mathematics, [Steven Galbraith's book](https://www.math.auckland.ac.nz/~sgal018/crypto-book/crypto-book.html). PhD theses also serve as introductions, for instance those in [this list](https://github.com/GiacomoPope/maths-theses) curated by Giacomo Pope.
+>
+> Past schools have recordings and notes: [Bristol 2020](https://isogenyschool2020.co.uk/schedule/), [ANTS 2020](https://www.youtube.com/@ANTSSummerSchool/videos), [PCMI 2022](https://www.youtube.com/playlist?list=PLldN_DpkXL3amFV76Dmimhbrm0MYa4d32), [IPAM 2022](https://www.youtube.com/playlist?list=PLHyI3Fbmv0SdibCMJcJFBZPARwec6fPnQ), [VaNTAGe 2022](https://www.youtube.com/playlist?list=PLo3uxbU5v05z8XnaEeNYI_xbn_IrvgLvJ), [CIMPA 2024](https://www.youtube.com/playlist?list=PLLxG_np9o-2fSsZcOq0woYWBxbiSFy1qI), [SLMath 2024](https://www.slmath.org/summer-schools/1068#schedule_notes), [PQCSA 2025](https://www.youtube.com/playlist?list=PLiHaXFHjrqYcvzIxFEo118XCzxI-KSctT) and [AWS 2026](https://swc-math.github.io/aws/2026/index.html).
+>
+> Community activities include the [Isogeny Club](https://isogeny.club/), [Leuven Isogeny Days](https://www.esat.kuleuven.be/cosic/projects/isocrypt/workshops/), [BIRS workshops](https://www.birs.ca/events/2025/5-day-workshops/25w5500), [BRISONS](https://brisons.github.io/) and [Swissogeny Day](https://swissogeny.github.io/).
+
+Outline for the home page's *Contributing* section, framed by task:
+
+- **Who and what:** the wiki is maintained by the isogeny-crypto organization and written by its contributors. Each change is checked against the cited papers by the person who submits it, who takes responsibility for it. A free GitHub account is needed.
+- **Small changes need only a browser:** report an error (*Report an issue*), or correct or improve a page and add *Progress* entries (*Edit this page*). Say where those links sit in the final layout.
+- **Writing a page or adding a scheme:** a local setup is recommended; the browser also works.
+- **For anything bigger than a fix:** open an issue first saying what you plan.
+- **Links:** CONTRIBUTING.md (the steps) and STYLE.md (what a page contains).
+
+Outline for CONTRIBUTING.md:
+
+1. **Ways to contribute:** a table of task → route.
+2. **Before you start:** a GitHub account, and a link to GitHub's glossary.
+3. **In the browser:**
+   - one-time fork setup: fork, enable Actions, set Pages' source to "GitHub Actions";
+   - edit a file, or add one;
+   - open your preview link;
+   - open the PR, explaining each field of the PR template;
+   - the first-run approval wait;
+   - making changes after review, on the same branch;
+   - syncing the fork.
+4. **On your computer:** requirements, Debian commands with official links for other systems, fork, clone and branch, the `make` commands, push, PR.
+5. **Adding a scheme.**
+6. **Pull requests and review:** squash merging, and what reviewers check.
+7. **Authorship and AI:** the rules and their consequences.
+8. **Getting help:** a blank issue; an unfinished PR is fine.
+9. **Scope.**
+10. **Bibliography.**
+11. **Home-page lists.**
+12. **Home-page links.**
+13. **Don't edit.**
+
+Outline for STYLE.md:
+
+- **Page structure,** including the minimum: the Overview, with unwritten sections reading `TODO`.
+- **Writing.**
+- **Math and diagrams:** LaTeX math, TikZ with `tikz-cd` and the AMS fonts, and required `fig-alt`. The old `\mathfrak` restriction goes if step 2 confirms the fonts work.
+- **Links and citations.**
+- ***Progress*:** bullets only, and anyone may add one.
+- **The page checklist.**
+
+GitHub templates:
+
+- **PR template:** fields *Change*, *Source* and *Preview link*. Checkboxes: the checks pass; every statement was verified against the cited papers and I take responsibility for it; diagrams have meaningful `fig-alt`; I checked the preview.
+- ***Propose a scheme*:** its last checkbox becomes "I'll add it myself" or "Please add it for me".
+- **Delete** `work-on-page.yml`.
+- **Leave** *Report an error* as it is.
+
+
+**12. Fresh local trial** (maintainer)
+
+*Why:* proves the local route works from the docs alone, on a machine with nothing set up.
+
+Follow README and CONTRIBUTING's local route word for word, on a clean throwaway Debian: for example `wsl --install -d Debian --name wiki-test`, where WSL supports `--name`. Fallback: a clean `debian:13` container. Fix every point where the docs were unclear or wrong.
+
+**Done when:** the local route works from the docs alone.
+
+**13. Launch** (maintainer, with the session's checklist)
+
+*Why:* these are the launch gate's remaining items, plus tidying up.
+
+1. Branch protection on `main`: require a PR with 1 approval and the build and authorship checks, block force pushes, allow admin bypass.
+2. Delete the `claimed` label, and turn on Dependabot security updates.
+3. Delete the `gh-pages` branch once the new deployment has been confirmed.
+4. Submit a Software Heritage save request.
+5. Move the yearly-window checklist, and the decisions and findings still relevant, into permanent sections. Then delete this plan.
+6. Announce.
+
+**Done when:** contributions are open.
+
 ## Repository settings
 
 These live in GitHub's settings, not in the repo. Re-check them after any transfer.
