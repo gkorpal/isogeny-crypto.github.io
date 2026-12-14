@@ -248,9 +248,13 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
                     report(rel, f"Progress holds bullets only (- ...); found '{para.strip()[:40]}' {see('progress')}")
                     break
 
-    for block in re.findall(r"^```\{(\.tikz[^}]*)\}", raw_body, re.M):
-        if "fig-alt=" not in block:
-            report(rel, f"TikZ diagram has no fig-alt text {see('math')}", warn=True)
+    # Diagrams, also those indented in a list: each needs a text alternative.
+    for n, block in enumerate(re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"]|"[^"]*")*)\}', raw_body, re.M), 1):
+        alt = re.search(r'fig-alt="([^"]*)"', block)
+        if not alt or not alt.group(1).strip():
+            report(rel, f"diagram {n} has no fig-alt text, which describes it to readers who cannot see it {see('math')}")
+        elif re.match(r"\s*TODO\b", alt.group(1)):
+            report(rel, f"diagram {n}: its fig-alt text is still TODO {see('math')}")
 
     if lst not in LISTS:
         report(rel, f"folder must be one of: {', '.join('schemes/' + l for l in LISTS)}")

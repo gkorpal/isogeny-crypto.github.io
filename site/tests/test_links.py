@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Test the internal link check (site/tools/check_links.py) on the built site.
+
+  make test-links     (runs: python3 site/tests/test_links.py docs, after make build)
+
+The check must pass on the built site. Then each case copies the site to a
+temporary folder, breaks one thing, and the check must fail with that case's
+message, which shows it can catch the problem:
+
+  missing page      a link to a page that doesn't exist
+  missing anchor    a link to a heading a page doesn't have
+  source link       a link still pointing at a page's .qmd source
+  stylesheet        the stylesheet the pages load is gone
+  script            the script the pages load is gone
+  font              the maths font the stylesheet loads is gone
+  search index      search.json is gone
+  url reference     an attribute uses url(#...) for an id the page doesn't have
+
+Python standard library only. Written from scratch for the wiki.
+"""
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TESTS.parent / "tools"))
+from check_links import check  # noqa: E402
+from wiki import ROOT  # noqa: E402
+
+SITE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
+
+
+def add_to_home(snippet):
+    def change(site):
+        home = site / "index.html"
+        home.write_text(home.read_text(encoding="utf-8").replace("</main>", snippet + "</main>", 1),
+                        encoding="utf-8")
+    return change
+
+
+def delete(*paths):
+    def change(site):
+        for pattern in paths:
+            matches = list(site.glob(pattern))
+            assert matches, f"nothing to delete at {pattern}"
+            for p in matches:
+                p.unlink()
+    return change
+
+
+# (label, change to the copy, text the check's message must contain)
+CASES = [
+    ("missing page", add_to_home('<a href="schemes/key-establishment/nothere.html">x</a>'),
+     "missing page schemes/key-establishment/nothere.html"),
+    ("missing anchor", add_to_home('<a href="schemes/key-establishment/sidh.html#nothere">x</a>'),
+     "missing anchor schemes/key-establishment/sidh.html#nothere"),
+    ("source link", add_to_home('<a href="schemes/key-establishment/sidh.qmd">x</a>'),
+     "link to a source file schemes/key-establishment/sidh.qmd"),
+    ("stylesheet", delete("css/style.css"), "missing file css/style.css"),
+    ("script", delete("js/site.js"), "missing file js/site.js"),
+    ("font", delete("fonts/*.otf"), "missing file ../fonts/"),
+    ("search index", delete("search.json"), "search.json is missing"),
+    ("url reference", add_to_home('<svg><rect fill="url(#nothere)"/></svg>'),
+     "url(#nothere) points at an id the page doesn't have"),
+]
+
+
+def main():
+    if not (SITE / "index.html").exists():
+        sys.exit(f"test_links: no built site in {SITE}; run `make build` first.")
+    failures = 0
+    count, problems = check(SITE)
+    ok = not problems
+    failures += not ok
+    print(f"{'ok  ' if ok else 'FAIL'}  the built site ({count} pages) passes")
+    for p in problems:
+        print(f"        {p}")
+    for label, change, expected in CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "site"
+            shutil.copytree(SITE, copy)
+            change(copy)
+            _, problems = check(copy)
+        ok = any(expected in p for p in problems)
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {label}")
+        if not ok:
+            print(f"        expected a problem containing {expected!r}; the check said:")
+            for p in problems or ["(nothing)"]:
+                print(f"        {p}")
+    if failures:
+        sys.exit(f"{failures} link test(s) failed.")
+    print("all link tests passed")
+
+
+if __name__ == "__main__":
+    main()

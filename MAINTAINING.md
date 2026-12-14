@@ -21,7 +21,7 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 
 ### Launch checklist
 
-- [ ] Every published page passes lint and the checks.
+- [x] Every published page passes lint and the checks.
 - [x] Every diagram has `fig-alt`.
 - [x] Lint shows 0 warnings.
 - [ ] Branch protection on `main` enabled ([settings](#repository-settings)).
@@ -46,7 +46,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 3. Maths as MathML
 - [x] 4. Page layout features
 - [x] 5. Content rules and tools
-- [ ] 6. Checks
+- [x] 6. Checks
 - [ ] 7. CI and deployment
 - [ ] 8. Portability
 - [ ] 9. Switch over
@@ -145,6 +145,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - **Windows:** WSL with Debian (`wsl --install -d Debian`, then the `apt` line) is the guaranteed route. A native installation with `winget` is shown as untested.
   - **macOS:** Homebrew (`brew`, plus MacTeX or BasicTeX for TeX), untested.
   - **Other Linux:** `dnf` (Fedora), `zypper` (openSUSE), `pacman` (Arch), untested.
+  - **ChromeOS** (added 2026-12-15): the Linux development environment (Crostini) is a Debian container, so the Debian route applies unchanged once it runs Debian 13. Check with `cat /etc/debian_version`; if it is older, upgrade as in step 0's fallback. Not tested on a Chromebook, and managed school or work Chromebooks may have Linux switched off.
   - Every untested route also links each tool's official download page, so readers can work out the equivalent for anything not covered.
   - Package names differ between managers. The session writing them checks each against the manager's own search (`winget search`, formulae.brew.sh, packages.fedoraproject.org, software.opensuse.org, archlinux.org/packages) and records the date checked.
   - *Why:* people should be able to work on their own system with minimal effort, while support stays limited to the one route maintainers test.
@@ -472,6 +473,53 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 
 **Done when:** each check passes on the site and fails on a deliberately broken case.
 
+**Decided for step 6** (approved 2026-12-15):
+- **Pages are built without raw HTML** (`--from markdown-raw_html-raw_attribute`); HTML a page contains shows as text. The HTML check is the safety net: elements outside `<svg>` and `<math>` must be ones Pandoc's HTML5 writer or the template produce; `<script>` only where the template puts it; no `on…` attributes; `href`/`src` only `http`, `https`, `mailto`, relative or `#…`.
+  - *Why:* a page could otherwise publish a `<script>`, `<iframe>`, event handler or `javascript:` link; diagrams were already sandboxed, page text was not. No page uses raw HTML.
+- **A diagram without `fig-alt` is a lint error,** not a warning. Lint checks only that it is there and not TODO; whether it is meaningful is for review.
+- **One palette for the whole site and every diagram** (agreed 2026-12-15; the maintainer chose accessibility over keeping TeX's colour names). Five colours plus black and white, chosen by search for the widest separation: every pair, black included, is at least ΔE 32 apart (CIE 1976) under normal vision and simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009), and each reaches at least 5:1 against the page in light and dark mode. Named by how they look:
+
+  | Name | Light | Dark |
+  |---|---|---|
+  | `blue` | `#0000ff` | `#c8c8ff` |
+  | `teal` | `#007e5e` | `#4baf96` |
+  | `brown` | `#642204` | `#ecb79f` |
+  | `purple` | `#584072` | `#b8a4cc` |
+  | `magenta` | `#aa20ca` | `#f889ff` |
+
+  - The dark value is what the dark-mode filter on diagrams (`invert(0.9) hue-rotate(180deg)`, computed in sRGB as browsers apply filter functions) makes of the light one, so the site and its diagrams show the same colours in both modes.
+  - **Diagrams:** the preamble in `tikz.lua` defines these names (`\definecolor`), replacing TeX's. A diagram may use them, black, white, and light tints of them for areas (at most 20%, as in `teal!15`). Any other colour, TeX's `red` or `green` included, fails the build with a message listing the palette. Contributors choose from this list (STYLE.md, step 11); the palette itself is the maintainers' design. How a diagram looks in Overleaf does not matter.
+  - **The site:** links and the focus outline are `blue`, citations `teal`, the broken-scheme banner `magenta`, search highlights a tint of `blue`. Neutrals (page, text, muted text, lines, panels) are unchanged greys.
+  - **Discs:** torsion points `magenta`, solid; quaternion algebra `blue`, striped; group action `teal`, dotted. Each disc is a small SVG drawn by `discs.lua`, with `role="img"` and a label such as "torsion points 50%, quaternion algebra 50%", kept in Windows contrast themes (`forced-color-adjust: none`). An ingredient's colour, pattern and label are written once, so adding one is one more entry; the checks require all three.
+  - **Diagrams were recoloured** to the palette (the maintainer asked for it): `red` → `magenta`, `orange` → `purple`, `violet` → `teal`, `green` and FESTA's hand-written teal → `teal`, `blue` and `brown` unchanged. Their `fig-alt` texts name the new colours.
+  - *Why:* TeX's red (about 4.0:1), brown (3.3:1) and green (3.8:1) were below 4.5:1 for their labels, red, orange and brown are nearly identical with red-green colour blindness, and the old disc blue and green were about 2.5:1 against the page. Patterns on the discs make them readable with any colour vision, in greyscale and in print. Colour must never be the only difference in a diagram (STYLE.md); where it is in an existing one, the session lists it for the maintainers.
+- **Diagram colours must survive the build.** Cause: dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, drops the colour of text coloured inside maths; `tikz.lua` now runs `--optimize=all,-collapse-groups`. In our build, `\color` inside maths in a TikZ node was lost: POKÉ's orange, blue and violet labels came out black (its cached SVG held only black, red and brown), while the live Quarto site shows them. Fixed in step 6, with a test, a check that every colour a diagram's source names appears in its SVG, and a one-off comparison of every diagram's colours with the live site (fetched once, with the maintainer's approval).
+- **Search, scroll boxes and controls** (WCAG 4.1.3, 2.1.1, 1.4.11, 1.4.3):
+  - search results are announced by a hidden `role="status"` element ("8 results", "No results");
+  - `site.js` makes a scroll box that actually overflows reachable by keyboard (`tabindex="0"`, `role="region"`, labelled "Wide formula" or "Wide table"), recomputed on resize, since Safari does not do so itself;
+  - the search box's border uses `--muted` (at least 3:1), and its placeholder is `--muted` too, both in the contrast table.
+- **Diagram text drawn as paths is acceptable:** `fig-alt` is its text alternative (1.1.1), and the visual form of a mathematical diagram is essential (1.4.5). What remains is convenience: a label can't be copied, and find-in-page doesn't find it.
+- **Accessibility rules live in STYLE.md** (step 11), not on the home page, which stays about isogenies and cryptography. No accessibility statement.
+- **A manual accessibility checklist** goes into MAINTAINING.md, run in step 10 and in each yearly window: keyboard only; NVDA with Firefox and Narrator with Edge; 320 px width and 400% zoom; a Windows contrast theme; Edge's colour-blindness emulation (DevTools → Rendering); target sizes (24 × 24 px, WCAG 2.5.8).
+  - *Why:* automated checks find only part of accessibility problems.
+- **Authorship check:** a line starting `Co-authored-by:` (any case) fails, and so does a line starting "Generated with" (ignoring emoji and punctuation before it).
+- **No co-authored PRs.** Every commit in a PR is by the person who opened it. Maintainers never change a contributor's PR: they ask for changes, or close it. So GitHub never adds `Co-authored-by:` lines when squashing.
+  - CI tells by GitHub account, not by email: each PR commit's email must belong to the PR author's account, as GitHub's API reports it. This copes with one person using several emails. A commit from an email linked to no account fails, with a message saying how to link it in GitHub's settings.
+- **Dependabot is exempt** from the bot-author rule, for changes confined to `.github/` only.
+  - *Why:* security updates (step 13) must merge; they touch no content and no page credits.
+- **External links:** 404, 410, a name that doesn't resolve or a refused connection is dead and fails the check. 401, 403, 429, 5xx and timeouts are listed separately as "could not check", without failing.
+  - *Why:* many sites (YouTube, Cloudflare, publishers) block automated checks; counting them as dead would raise false alarms every month.
+- **`make test` runs the authorship check** on `origin/main..HEAD`, as `verify-changed` does, so contributors learn before pushing.
+- **How it was done** (step 6):
+  - New checks, each run by `make test` and each shown to fail on a broken case: `test_links.py` (with `check_links.py` rewritten: assets, fonts, `search.json`, links left at `.qmd`, `url(#…)`), `test_html.py`, `test_accessibility.py`, `test_authorship.py`, `test_external.py` (a local web server, no internet). `make check-external` needs the internet and is not in `make test`; step 7's monthly job runs it.
+  - The HTML check allows the `style` values Pandoc writes itself: column widths (`::: {.column width="50%"}`, table columns) and cell alignment (tables, MathML). Any other `style` fails.
+  - **Seta's diagram had no `fig-alt`**: it is indented in a list, and lint looked only for diagrams at the start of a line, so the launch checklist's "every diagram has `fig-alt`" was not true. Lint now finds indented diagrams, and a header's braces inside quotes no longer cut it short. The session drafted Seta's `fig-alt` from the TikZ source, for the maintainers to check against the paper.
+  - The accessibility check found search highlights in snippets at 3.94:1 (muted text on the highlight); highlighted words now use the text colour.
+  - The colour search (2026-12-15): darkened Okabe–Ito colours, TeX's names kept, left red and orange nearly identical with red-green colour blindness (ΔE 3–4); keeping each name's hue gave at best ΔE 27 for five colours. Dropping the names gave ΔE 32.6, which the maintainer preferred. The search was a one-off; `test_accessibility.py` checks the result.
+  - The `fig-alt` texts of recoloured diagrams were updated by word (`red` → `magenta`, and so on); the page text never mentions diagram colours.
+  - **A diagram's text alternative is not shown on hover** (decided 2026-12-15): it stays an `aria-label`, read by assistive technology only. A `title` tooltip (mouse only) and a visible *Description* toggle were considered and not chosen.
+  - **First external link check** (2026-12-15): 76 links, none dead. Two answered HTTP 403 to the automated visit (the archived ePrint 2011/506 on SIDH, the BIRS workshop on the home page); the maintainer opened both in a browser, and they work.
+
 **7. CI and deployment**
 
 *Why:* CI must run the new build on the reference platform, with GitHub's parts kept thin and replaceable.
@@ -649,6 +697,17 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 
 **Done when:** contributions are open.
 
+## Accessibility checklist (manual)
+
+The checks in `make test` find only part of accessibility problems (target: WCAG 2.2, level AA). Run this in step 10 and in each yearly upgrade window, on `make preview`, in light and dark mode:
+
+1. **Keyboard only:** every link, the search, the menu and the switch work with Tab, Enter and Escape, with a visible focus outline that nothing covers. A wide formula that scrolls can be reached with Tab and scrolled with the arrow keys.
+2. **Screen readers:** NVDA with Firefox, and Narrator with Edge, on the home page and one scheme page: headings, the discs' labels, a diagram's text, a formula, search results being announced.
+3. **Zoom and reflow:** at 320 px wide, and at 400% zoom on a desktop, nothing scrolls sideways except wide formulas, tables and diagrams, and nothing is cut off.
+4. **Windows contrast themes** (Settings → Accessibility → Contrast themes), in Edge: text, links, the discs and the diagrams stay visible.
+5. **Colour blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colours stay distinct.
+6. **Target sizes:** links in lists, the switch and the menu button are at least 24 × 24 px, or spaced so (WCAG 2.5.8).
+
 ## Repository settings
 
 These live in GitHub's settings, not in the repo. Re-check them after any transfer.
@@ -716,6 +775,8 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Windows builds untested | `tikz.lua` uses `mkdir -p`; use WSL |
 | Pandoc's maths needs workarounds | Pandoc 3.1.11 (Debian 13) writes MathML that differs from LaTeX. `site/filters/maths.lua` rewrites each formula's TeX before Pandoc converts it, and `build.py` (`REWRITES`) undoes each rewrite in the TeX kept in the page. Fixed: (1) every plain `( ) [ ] \|` stretches, so only those after `\left`, `\right`, `\middle` now do; (2) `*` is the keyboard asterisk, set high, now the centered `∗` (U+2217); (3) `\tilde` is a combining tilde (U+0303), placed off-center, now the spacing tilde (U+02DC); (4) `\setminus` is a keyboard backslash, now `∖` (U+2216). Not fixed: `\hat`, `\check` and wide accents sit off-center; capital Greek is slanted. Upstream (texmath, Pandoc's maths library, checked 2026-12-15): (4) is fixed in texmath 0.13.4; (1)–(3) were not reported. In each yearly window, run `make test-maths` with the new Pandoc: a control that fails says Pandoc no longer needs that fix, so it can be removed. Then decide whether to keep, remove or report the others. |
 | Pandoc links reference titles to the DOI | `site/filters/biblinks.lua` links them to the `url` field (the ePrint) instead. It would not be needed if `references.bib` kept no `doi` fields: a bibliography-policy decision. |
+| dvisvgm drops colours | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the colour of text coloured inside maths. `tikz.lua` leaves that module out; `site/tests/good.md` fails if a colour is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
+| The palette assumes how browsers apply the dark-mode filter | Each dark palette value is computed from `invert(0.9) hue-rotate(180deg)` in sRGB, as browsers apply CSS filter functions. If diagrams and the site's colours ever look different in dark mode, check this first. |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 
 Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory. `npm run reading-list` writes a LaTeX reading list of every scheme paper there.

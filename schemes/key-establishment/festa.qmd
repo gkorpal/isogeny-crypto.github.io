@@ -19,7 +19,7 @@ The foundation of FESTA is an injective trapdoor function evaluated over supersi
 \begin{tikzpicture}[
   every node/.style={font=\small},
   arr/.style={-{Stealth}, thick},
-  red arr/.style={arr, red},
+  magenta arr/.style={arr, magenta},
   blue arr/.style={arr, blue}
 ]
 
@@ -38,7 +38,7 @@ The foundation of FESTA is an injective trapdoor function evaluated over supersi
   \node at (7.5,-3.8)  {$\mathbf{B}\left(\begin{array}{c} \varphi_2(R_A) \\ \varphi_2(S_A) \end{array}\right)$};
 
   % Top arrow: E0 -> EA
-  \draw[red arr] (E0) -- node[above, font=\small]{$\varphi_A$} (EA);
+  \draw[magenta arr] (E0) -- node[above, font=\small]{$\varphi_A$} (EA);
 
   % Left arrow: E0 -> E1
   \draw[blue arr] (E0) -- node[left, font=\small]{$\varphi_1$} (E1);
@@ -47,9 +47,9 @@ The foundation of FESTA is an injective trapdoor function evaluated over supersi
   \draw[blue arr] (EA) -- node[right, font=\small]{$\varphi_2$} (E2);
 
   % Dashed teal trapezoid arrow: long flat top parallel to and just below E0-EA, short diagonal drops to E1/E2
-  \draw[-{Stealth}, dashed, thick, color={rgb,255:red,0;green,128;blue,128}]
+  \draw[-{Stealth}, dashed, thick, teal]
     (-1.0,-2.6) -- (0.3,-0.5) -- (5.7,-0.5) -- (7.0,-2.6);
-  \node[color={rgb,255:red,0;green,128;blue,128}] at (3,-0.2) {$\psi$};
+  \node[teal] at (3,-0.2) {$\psi$};
 
 \end{tikzpicture}
 ```

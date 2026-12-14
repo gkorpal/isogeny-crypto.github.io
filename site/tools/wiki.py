@@ -42,6 +42,7 @@ DOCS = {
     "adding a scheme": 'CONTRIBUTING.md, "Adding a scheme"',
     "bibliography": 'CONTRIBUTING.md, "Bibliography"',
     "lists": 'CONTRIBUTING.md, "Home-page lists"',
+    "authorship": 'CONTRIBUTING.md, "Authorship and AI"',
 }
 
 # --- names -------------------------------------------------------------------

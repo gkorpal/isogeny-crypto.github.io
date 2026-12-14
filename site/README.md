@@ -14,8 +14,8 @@ the Makefile at the repository root (`make build`, `make preview`, ...).
 | `fonts/` | Fonts shipped with the site, each with its licence and source: TeX Gyre Pagella Math for the maths |
 | `alpha.csl` | Citation style: labels like [Cas18] |
 | `templates/` | Starting points for new scheme pages, one per list (`make new-page`): each section starts as a TODO line saying what to write |
-| `tools/` | Python scripts (standard library only): lint, link check, bibliography helpers, and `github_profiles.py` (`make profiles`, run in CI: GitHub usernames for the page credits) |
-| `tests/` | Tests of the lint rules (`test_lint.py`, `make test-lint`); tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`); tests of the built site's layout (`test_layout.py`, `make test-layout`) |
+| `tools/` | Python scripts (standard library only): lint, the internal link check (`check_links.py`, `make check`), the external link check (`check_external.py`, `make check-external`), the authorship check (`check_authorship.py`, `make check-authorship`) and its GitHub layer (`github_authorship.py`, CI only), bibliography helpers, and `github_profiles.py` (`make profiles`, run in CI: GitHub usernames for the page credits) |
+| `tests/` | Tests of the lint rules (`test_lint.py`, `make test-lint`); tests of the diagram filter: test diagrams (`*.md`) and their runner (`make test-diagrams`); tests of the maths (`test_maths.py`, `make test-maths`); checks of the built site: layout (`test_layout.py`), links (`test_links.py`), HTML (`test_html.py`) and accessibility (`test_accessibility.py`), each with `make test-…`; tests of the authorship check (`test_authorship.py`) and of the external link check, on a local server (`test_external.py`) |
 
 The output goes to `docs/` (not committed). Diagrams are cached by hash in
 `.tikz-cache/` at the repository root.
@@ -23,6 +23,14 @@ The output goes to `docs/` (not committed). Diagrams are cached by hash in
 Diagrams are code written by contributors, so `filters/tikz.lua` compiles them
 with safety settings and checks the SVG before it goes into a page; its
 header says what is allowed. The build needs TeX Live: MiKTeX is not supported.
+
+Colours come from one palette of five, `blue`, `teal`, `brown`, `purple` and
+`magenta`, chosen so that every pair is told apart with any colour vision and
+each is at least 5:1 against the page. The stylesheet defines them (`--blue`
+and so on, light and dark); `filters/tikz.lua` defines the same names for
+diagrams and rejects any other colour; `tests/test_accessibility.py` checks
+that the two agree. Pages are built without raw HTML: HTML written in a page
+shows as text.
 
 Maths is MathML, which browsers and screen readers read natively, so readers
 load no JavaScript. `filters/maths.lua` rewrites each formula's TeX before

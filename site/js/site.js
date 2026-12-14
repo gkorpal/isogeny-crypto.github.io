@@ -1,5 +1,6 @@
-// site.js: the theme switch, the menu button on small screens, and search over
-// search.json. The pages work without it: the theme then follows the system.
+// site.js: the theme switch, the menu button on small screens, search over
+// search.json, and keyboard access to wide formulas and tables. The pages work
+// without it: the theme then follows the system.
 // Written from scratch for the wiki.
 "use strict";
 
@@ -60,6 +61,7 @@ sidebar.addEventListener("keydown", (e) => {
 
 const input = document.getElementById("search");
 const results = document.getElementById("search-results");
+const searchStatus = document.getElementById("search-status");   // read out by screen readers
 const root = input.dataset.root;
 let index = null;
 
@@ -116,6 +118,10 @@ function snippet(entry, terms) {
 }
 
 function show(matches, terms) {
+  const shown = Math.min(matches.length, 8);
+  searchStatus.textContent = matches.length === 0 ? "No results"
+    : shown === matches.length ? `${shown} result${shown === 1 ? "" : "s"}`
+    : `${shown} of ${matches.length} results`;
   if (matches.length === 0) {
     const li = document.createElement("li");
     li.className = "none";
@@ -142,6 +148,7 @@ function show(matches, terms) {
 function clearSearch() {
   results.replaceChildren();
   results.hidden = true;
+  searchStatus.textContent = "";
 }
 
 input.addEventListener("input", async () => {
@@ -168,3 +175,31 @@ input.addEventListener("keydown", (e) => {
     clearSearch();
   }
 });
+
+// --- Wide formulas and tables -------------------------------------------------
+// A formula or table wider than the column scrolls in its own box
+// (filters/layout.lua). Where a box does overflow, it is made reachable by
+// keyboard, so it can be scrolled with the arrow keys: Safari does not do this
+// itself. Boxes that fit stay out of the Tab order.
+
+function labelScrollBoxes() {
+  for (const box of document.querySelectorAll(".scroll")) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", box.querySelector("table") ? "Wide table" : "Wide formula");
+    } else if (box.hasAttribute("tabindex")) {
+      box.removeAttribute("tabindex");
+      box.removeAttribute("role");
+      box.removeAttribute("aria-label");
+    }
+  }
+}
+
+labelScrollBoxes();
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(labelScrollBoxes, 150);
+});
+document.fonts.ready.then(labelScrollBoxes);   // the maths font changes formulas' widths

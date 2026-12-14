@@ -18,13 +18,20 @@
   --muted: light-dark(#5b6770, #9aa5ad);
   --line: light-dark(#dde3e8, #2c343b);
   --panel: light-dark(#f6f8fa, #1c2227);
-  --link: light-dark(#0b5cad, #7cb7f5);
-  --accent: light-dark(#0b5cad, #7cb7f5);
-  --cite: light-dark(#1a7f37, #56d364);   /* citations: 5.1:1 and 9.2:1 against --bg */
-  --mark: light-dark(#fff1a8, #5c4d00);
-  --dot-red: #dd2e44;   /* torsion points */
-  --dot-blue: #55acee;  /* quaternion algebra */
-  --dot-green: #78b159; /* group action */
+  /* The palette, the only colours besides the greys above (MAINTAINING.md,
+     step 6). Diagrams use the same five under these names (filters/tikz.lua):
+     each dark value is what the diagrams' dark-mode filter below makes of the
+     light one. Every pair is told apart with any colour vision, and each is
+     at least 5:1 against the page; site/tests/test_accessibility.py checks. */
+  --blue: light-dark(#0000ff, #c8c8ff);
+  --teal: light-dark(#007e5e, #4baf96);
+  --brown: light-dark(#642204, #ecb79f);
+  --purple: light-dark(#584072, #b8a4cc);
+  --magenta: light-dark(#aa20ca, #f889ff);
+  --link: var(--blue);
+  --accent: var(--blue);
+  --cite: var(--teal);
+  --mark: color-mix(in srgb, var(--blue) 18%, var(--bg));   /* search highlights */
   --sans: system-ui, sans-serif;
   --math: "TeX Gyre Pagella Math", math;
 }
@@ -72,6 +79,12 @@ button {
   padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
 }
 button:hover { border-color: var(--muted); }
+
+/* Read by screen readers, not shown (the search's result count) */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
 
 /* Three columns: site navigation, page, on-this-page */
 .layout {
@@ -121,8 +134,9 @@ button:hover { border-color: var(--muted); }
 .search { position: relative; }
 .search input {
   width: 100%; padding: 0.4rem 0.6rem; font: inherit;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--muted); border-radius: 6px; background: var(--panel); color: var(--fg);
 }
+.search input::placeholder { color: var(--muted); opacity: 1; }
 .sidebar .search-results {
   margin-top: 0.4rem; border: 1px solid var(--line); border-radius: 6px;
   background: var(--bg);
@@ -131,7 +145,7 @@ button:hover { border-color: var(--muted); }
 .search-results li a { padding: 0.4rem 0.6rem; border: 0; }
 .search-results .result-title { display: block; font-weight: 600; }
 .search-results small { display: block; color: var(--muted); line-height: 1.45; }
-.search-results mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.search-results mark { background: var(--mark); color: var(--fg); border-radius: 2px; }
 .search-results .none { padding: 0.4rem 0.6rem; color: var(--muted); }
 
 /* Page */
@@ -147,7 +161,7 @@ main h2 { font-size: 1.45rem; margin: 2.2rem 0 0.6rem; padding-bottom: 0.25rem; 
 main h3 { font-size: 1.15rem; margin: 1.6rem 0 0.5rem; }
 blockquote {
   margin: 1rem 0; padding: 0.6rem 1rem;
-  border-left: 4px solid var(--dot-red); background: var(--panel);
+  border-left: 4px solid var(--magenta); background: var(--panel);
 }
 blockquote p { margin: 0; }
 .columns { display: flex; gap: 2rem; flex-wrap: wrap; }
@@ -162,6 +176,7 @@ blockquote p { margin: 0; }
 
 /* Wide maths, tables and code scroll in their own box (filters/layout.lua) */
 .scroll { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.scroll[tabindex]:focus-visible { outline-offset: 0; }   /* a box site.js made reachable by keyboard */
 .display-math { margin: 0.5rem 0; padding-bottom: 2px; }
 pre { overflow-x: auto; }
 
@@ -171,10 +186,19 @@ pre { overflow-x: auto; }
 /* Scheme lists and discs */
 .unlisted-schemes ul { list-style: none; padding-left: 0; }
 .unlisted-schemes li { margin: 0.25em 0; }
+/* Discs (filters/discs.lua): each ingredient a palette colour and a pattern,
+   whose marks are the page's colour. Kept in Windows contrast themes, where
+   they would otherwise lose their colours. */
 .scheme-disc {
-  display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em;
-  border-radius: 50%; vertical-align: middle; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15);
+  width: 1em; height: 1em; margin-right: 0.5em; vertical-align: -0.15em;
+  forced-color-adjust: none;
 }
+.disc-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.disc-r { fill: var(--magenta); }   /* torsion points: solid */
+.disc-b { fill: var(--blue); }      /* quaternion algebra: striped */
+.disc-g { fill: var(--teal); }      /* group action: dotted */
+.disc-paper { fill: var(--bg); }
+.disc-ring { fill: none; stroke: var(--fg); stroke-width: 0.75; }
 
 .site-footer {
   border-top: 1px solid var(--line); color: var(--muted);

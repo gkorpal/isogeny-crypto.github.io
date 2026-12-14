@@ -21,13 +21,13 @@ Just like POKÉ, the PIKE scheme relies on establishing a commutative diagram be
 
   % Main square nodess
   \node (E0)  at (0, 0)   {$E_0$};
-  \node (EA)  at (9, 0)   {${\color{orange}E_A}$};
+  \node (EA)  at (9, 0)   {${\color{purple}E_A}$};
   \node (EB)  at (0, -3)  {${\color{blue}E_B}$};
   \node (EM)  at (4.5, -3) {$E_M$};
   \node (EAB) at (9, -3)  {${\color{blue}E_{AB}}$};
 
   % Arrows
-  \draw[arr, red] (E0) -- node[pos=0.5, red, above=1pt] {$\phi$} node[pos=0.5, below=1pt, red, font=\scriptsize] {$\deg \phi = q(2^a - q)$} (EA);
+  \draw[arr, magenta] (E0) -- node[pos=0.5, magenta, above=1pt] {$\phi$} node[pos=0.5, below=1pt, magenta, font=\scriptsize] {$\deg \phi = q(2^a - q)$} (EA);
   \draw[arr, brown] (E0) -- node[pos=0.5, brown, left=1pt]  {$\psi$}  (EB);
   \draw[arr, brown] (EA) -- node[pos=0.5, brown, right=1pt] {$\psi'$} (EAB);
   \draw[arr] (EB) -- node[pos=0.5, above] {$\phi_1'$} (EM);
@@ -43,9 +43,9 @@ Just like POKÉ, the PIKE scheme relies on establishing a commutative diagram be
 
   % Top-right text block (EA)
   \node[align=left, anchor=south west] at (7, 0.5) {
-    ${\color{orange}P_A},{\color{orange}Q_A} = [{\color{red}\alpha_2}]{\color{red}\phi}(P_0),\,[{\color{red}\beta_2}]{\color{red}\phi}(Q_0)$, \\
-    ${\color{orange}R_A},{\color{orange}S_A} = [{\color{red}\gamma_C}]{\color{red}\phi}(R_0),\,[{\color{red}\gamma_C}]{\color{red}\phi}(S_0)$, \\
-    ${\color{orange}X_A} = [{\color{red}\delta_D}]{\color{red}\phi}(X_0)$
+    ${\color{purple}P_A},{\color{purple}Q_A} = [{\color{magenta}\alpha_2}]{\color{magenta}\phi}(P_0),\,[{\color{magenta}\beta_2}]{\color{magenta}\phi}(Q_0)$, \\
+    ${\color{purple}R_A},{\color{purple}S_A} = [{\color{magenta}\gamma_C}]{\color{magenta}\phi}(R_0),\,[{\color{magenta}\gamma_C}]{\color{magenta}\phi}(S_0)$, \\
+    ${\color{purple}X_A} = [{\color{magenta}\delta_D}]{\color{magenta}\phi}(X_0)$
   };
 
   % Bottom-left text block (EB)
@@ -56,8 +56,8 @@ Just like POKÉ, the PIKE scheme relies on establishing a commutative diagram be
 
   % Bottom-right text block (EAB)
   \node[align=left] at (10.5, -4) {
-    ${\color{blue}P_{AB}},{\color{blue}Q_{AB}} = [{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{orange}P_A}),\,[1/{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{orange}Q_A})$, \\
-    ${\color{blue}X_{AB}} = [{\color{brown}\zeta_D}]{\color{brown}\psi'}({\color{orange}X_A})$
+    ${\color{blue}P_{AB}},{\color{blue}Q_{AB}} = [{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{purple}P_A}),\,[1/{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{purple}Q_A})$, \\
+    ${\color{blue}X_{AB}} = [{\color{brown}\zeta_D}]{\color{brown}\psi'}({\color{purple}X_A})$
   };
 
 \end{tikzpicture}

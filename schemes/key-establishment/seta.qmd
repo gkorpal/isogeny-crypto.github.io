@@ -31,11 +31,11 @@ Let $\lambda$ be the computational security parameter. A Séta instance requires
 1. Upon receiving the ciphertext, the receiver uses the secret trapdoor $T$ to recover the message. Here  trapdoor acts as a mathematical backdoor to recover hidden $D$-degree isogenies.
 2. Decryption relies on evaluating and decomposing an endomorphism on the target curve $E_c$. 
    
-   ```{.tikz}
+   ```{.tikz fig-alt="Seta decryption. Left: the trapdoor endomorphism theta is a blue loop on E_jT; a magenta isogeny phi maps E_jT to E_c, and a magenta isogeny hat phi, its dual, maps E_c back. Right: on E_c, a blue loop is phi composed with theta composed with hat phi, and a magenta loop is the same endomorphism plus [d]."}
     \usetikzlibrary{arrows.meta}
     \begin{tikzpicture}[
     every node/.style={font=\small},
-    redarr/.style={-{Stealth}, thick, red}
+    magentaarr/.style={-{Stealth}, thick, magenta}
     ]
 
     %% LEFT DIAGRAM
@@ -47,12 +47,12 @@ Let $\lambda$ be the computational security parameter. A Séta instance requires
         (E0L) to[out=40, in=140, looseness=6]
         node[above, blue]{$\theta$} (E0L);
 
-    \draw[redarr] ([xshift=-0.15cm]E0L.south) --
-        node[left, red]{$\phi$}
+    \draw[magentaarr] ([xshift=-0.15cm]E0L.south) --
+        node[left, magenta]{$\phi$}
         ([xshift=-0.15cm]EL.north);
 
-    \draw[redarr] ([xshift=0.15cm]EL.north) --
-        node[right, red]{$\widehat{\phi}$}
+    \draw[magentaarr] ([xshift=0.15cm]EL.north) --
+        node[right, magenta]{$\widehat{\phi}$}
         ([xshift=0.15cm]E0L.south);
 
     %% RIGHT DIAGRAM
@@ -64,9 +64,9 @@ Let $\lambda$ be the computational security parameter. A Séta instance requires
         node[above right, blue, pos=0.2]{$\phi\circ\theta\circ\widehat{\phi}$} (ER);
 
     % shifted loop
-    \draw[red, thick, -{Stealth}]
+    \draw[magenta, thick, -{Stealth}]
         (ER) to[out=60, in=160, looseness=30]
-        node[above left, red, pos=0.8]{$\phi\circ\theta\circ\widehat{\phi}+[d]$} (ER);
+        node[above left, magenta, pos=0.8]{$\phi\circ\theta\circ\widehat{\phi}+[d]$} (ER);
     \end{tikzpicture}
    ```
    The receiver calculates the action of the endomorphism $\tau = \phi \circ \theta \circ \hat{\phi} + [d]$ on the $N$-torsion of $E_c$. Because the degree of the pushed-forward trace-zero endomorphism $\phi \circ	\theta \circ \hat{\phi}$ is designed to be $N^2e - d^2$, adding $[d]$ shifts the degree of $\tau$ to exactly $N^2e$.

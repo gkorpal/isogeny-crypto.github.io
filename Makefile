@@ -4,11 +4,19 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint and its tests, changed bib entries, diagram and maths tests, build, links, layout
+#   make test      everything CI checks: lint and its tests, changed bib entries, authorship,
+#                  diagram and maths tests, build, links, layout, HTML, accessibility
 #   make test-lint      test the lint rules for pages and references.bib
-#   make test-diagrams  test the diagram filter's safety settings and SVG check
+#   make test-diagrams  test the diagram filter's safety settings, SVG check and colours
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
 #   make test-layout    check the built site's layout: sidebar, numbering, search index, sitemap, 404 page
+#   make test-links     test the internal link check on broken copies of the built site
+#   make test-html      check the built pages' HTML: nesting, elements, scripts, links
+#   make test-accessibility  check the built pages and the colours against WCAG 2.2 AA
+#   make check-authorship    check that the commits on origin/main..HEAD have one human author
+#   make test-authorship     test the authorship check
+#   make test-external  test the external link checker on a local server (no internet)
+#   make check-external check the links that leave the wiki (needs the internet; not in make test)
 #   make clean     delete docs/ and the diagram cache
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
@@ -56,7 +64,9 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test test-lint test-diagrams test-maths test-layout clean add-scheme new-page format verify-bib reading-list profiles
+.PHONY: build preview lint check test test-lint test-diagrams test-maths test-layout test-links test-html \
+        test-accessibility check-authorship test-authorship test-external check-external \
+        clean add-scheme new-page format verify-bib reading-list profiles
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -72,7 +82,8 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint test-lint verify-changed test-diagrams test-maths build check test-layout
+test: lint test-lint verify-changed check-authorship test-authorship test-diagrams test-maths test-external \
+      build check test-links test-layout test-html test-accessibility
 
 test-lint:
 	$(PYTHON) site/tests/test_lint.py
@@ -83,9 +94,31 @@ test-diagrams:
 test-maths:
 	$(PYTHON) site/tests/test_maths.py
 
-# Checks the site in $(OUT): run make build first (make test does).
+# These check the site in $(OUT): run make build first (make test does).
 test-layout:
 	$(PYTHON) site/tests/test_layout.py $(OUT)
+
+test-links:
+	$(PYTHON) site/tests/test_links.py $(OUT)
+
+test-html:
+	$(PYTHON) site/tests/test_html.py $(OUT)
+
+test-accessibility:
+	$(PYTHON) site/tests/test_accessibility.py $(OUT)
+
+check-external:
+	$(PYTHON) site/tools/check_external.py $(OUT) $(ARGS)
+
+# The commits on origin/main..HEAD, or the range in ARGS.
+check-authorship:
+	$(PYTHON) site/tools/check_authorship.py $(ARGS)
+
+test-authorship:
+	$(PYTHON) site/tests/test_authorship.py
+
+test-external:
+	$(PYTHON) site/tests/test_external.py
 
 clean:
 	$(PYTHON) site/build.py --clean $(OUT)

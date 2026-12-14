@@ -16,3 +16,18 @@ E_B \arrow[r, "\mathfrak{b}"'] & E_{AB} \supseteq \mathfrak{O}
 \draw[->, dashed] (A) -- node[above] {$\phi$} (B);
 \end{tikzpicture}
 ```
+
+The third uses every palette colour, as TikZ options and as `\color` inside
+maths in a node (which dvisvgm's collapse-groups optimizer used to drop), and
+a light tint for an area. The filter fails if any of them is missing.
+
+```{.tikz fig-alt="Test: every palette colour, in maths and as lines, with a tinted area." expect="build"}
+\begin{tikzpicture}
+\fill[teal!15] (-0.5,-0.5) rectangle (6.5,0.5);
+\node at (0,0) {${\color{blue}E_A}$};
+\node at (1.5,0) {${\color{teal}E_B}$};
+\node[brown] at (3,0) {$\phi$};
+\node at (4.5,0) {\textcolor{purple}{$\psi$}};
+\draw[magenta, thick] (5.5,-0.3) -- (6.3,0.3);
+\end{tikzpicture}
+```

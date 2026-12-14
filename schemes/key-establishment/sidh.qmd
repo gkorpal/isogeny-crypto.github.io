@@ -17,7 +17,7 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
 \begin{tikzpicture}[
   every node/.style={font=\small},
   arr/.style={-{Stealth}, thick},
-  red arr/.style={arr, red},
+  magenta arr/.style={arr, magenta},
   blue arr/.style={arr, blue}
 ]
 
@@ -29,8 +29,8 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
   \node (EAB) at (10, -0.35) {$E_{AB}$};
   \node at    (10,  -0.1)    {$\|$};
 
-  % E0 -> EA (red, solid)
-  \draw[red arr] (E0) -- node[above, sloped, font=\scriptsize]{
+  % E0 -> EA (magenta, solid)
+  \draw[magenta arr] (E0) -- node[above, sloped, font=\scriptsize]{
     $\mathrm{ker}(\phi_A) = \langle [m_A]P_A + [n_A]Q_A \rangle$}
     node[below, sloped, font=\scriptsize]{
     $\phi_A(P_B), \phi_A(Q_B)$}
@@ -43,10 +43,10 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
     $\mathrm{ker}(\phi_B) = \langle [m_B]P_B + [n_B]Q_B \rangle$}
     (EB);
 
-  % EA <-> EB (dashed, red down blue up)
+  % EA <-> EB (dashed, magenta down blue up)
   \draw[{Stealth}-, dashed, blue,  thick] ($(EA)!0.05!(EB) + (-0.15,0)$)
     -- ($(EA)!0.95!(EB) + (-0.15,0)$);
-  \draw[-{Stealth}, dashed, red, thick] ($(EA)!0.05!(EB) + (0.15,0)$)
+  \draw[-{Stealth}, dashed, magenta, thick] ($(EA)!0.05!(EB) + (0.15,0)$)
     -- ($(EA)!0.95!(EB) + (0.15,0)$);
 
   % EA -> EBA (blue, solid)
@@ -54,8 +54,8 @@ The scheme dictates that Alice and Bob conduct random walks on two distinct isog
     $\mathrm{ker}(\phi'_B) = \langle [m_B]\phi_A(P_B) + [n_B]\phi_A(Q_B) \rangle$}
     (EBA);
 
-  % EB -> EAB (red, solid)
-  \draw[red arr] (EB) -- node[below, sloped, font=\scriptsize]{
+  % EB -> EAB (magenta, solid)
+  \draw[magenta arr] (EB) -- node[below, sloped, font=\scriptsize]{
     $\mathrm{ker}(\phi'_A) = \langle [m_A]\phi_B(P_A) + [n_A]\phi_B(Q_A) \rangle$}
     (EAB);
 

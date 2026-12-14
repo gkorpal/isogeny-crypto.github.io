@@ -20,6 +20,10 @@ message; a control must pass, which shows the rule doesn't catch good pages:
   bib layout        a badly laid out entry fails, and is printed as it should be written
   new page          a page fresh from `make new-page` fails on its subtitle and Overview
   new page written  the same page passes once they are written
+  no fig-alt        a diagram without fig-alt fails
+  fig-alt TODO      a diagram whose fig-alt is TODO fails
+  indented diagram  a diagram indented in a list, without fig-alt, fails
+  indented alt      the same diagram with fig-alt passes
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -87,6 +91,24 @@ def new_page(root, written=False):
     path.write_text(text, encoding="utf-8")
 
 
+def drop_alt(text):
+    new, n = re.subn(r'(```\{\.tikz) fig-alt="[^"]*"', r"\1", text, count=1)
+    assert n == 1, "no diagram with fig-alt"
+    return new
+
+
+def todo_alt(text):
+    new, n = re.subn(r'(```\{\.tikz fig-alt=")[^"]*"', r'\1TODO"', text, count=1)
+    assert n == 1, "no diagram with fig-alt"
+    return new
+
+
+def indented_diagram(alt):
+    header = f'{{.tikz fig-alt="{alt}"}}' if alt else "{.tikz}"
+    return section("Scheme Design", "1. A step with a diagram.\n\n   ```" + header +
+                   "\n   \\begin{tikzpicture}\\draw (0,0) -- (1,0);\\end{tikzpicture}\n   ```")
+
+
 # (label, change to the copy, messages the output must hold; none: lint must pass)
 CASES = [
     ("control", lambda r: None, []),
@@ -110,6 +132,10 @@ CASES = [
     ("bib layout", lambda r: ["Write it exactly as", misformat_first_entry(r)], None),
     ("new page", lambda r: new_page(r), ["the Overview is required", "Expanded Name"]),
     ("new page written", lambda r: new_page(r, written=True), []),
+    ("no fig-alt", lambda r: edit(r, PAGE, drop_alt), ["diagram 1 has no fig-alt text"]),
+    ("fig-alt TODO", lambda r: edit(r, PAGE, todo_alt), ["diagram 1: its fig-alt text is still TODO"]),
+    ("indented diagram", lambda r: edit(r, PAGE, indented_diagram(None)), ["has no fig-alt text"]),
+    ("indented alt", lambda r: edit(r, PAGE, indented_diagram("A line.")), []),
 ]
 
 

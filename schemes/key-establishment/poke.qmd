@@ -21,15 +21,15 @@ The POKÉ scheme relies on establishing a commutative diagram between two partie
 
   % Main square nodes
   \node (E0)  at (0, 0)   {$E_0$};
-  \node (EA)  at (7, 0)   {${\color{orange}E_A}$};
+  \node (EA)  at (7, 0)   {${\color{purple}E_A}$};
   \node (EB)  at (0, -3)  {${\color{blue}E_B}$};
   \node (EAB) at (7, -3)  {${\color{blue}E_{AB}}$};
 
   % Arrows
-  \draw[arr, red] (E0) -- node[pos=0.5, red, above=1pt] {$\phi$} node[pos=0.5, below=1pt, red, font=\scriptsize] {$\deg \phi = q(2^a - q)$} (EA);
+  \draw[arr, magenta] (E0) -- node[pos=0.5, magenta, above=1pt] {$\phi$} node[pos=0.5, below=1pt, magenta, font=\scriptsize] {$\deg \phi = q(2^a - q)$} (EA);
   \draw[arr, brown] (E0) -- node[pos=0.5, brown, left=1pt]  {$\psi$}  (EB);
   \draw[arr, brown] (EA) -- node[pos=0.5, brown, right=1pt] {$\psi'$} (EAB);
-  \draw[arr, red] (EB) -- node[pos=0.5, red, below=1pt] {$\phi'$} (EAB);
+  \draw[arr, magenta] (EB) -- node[pos=0.5, magenta, below=1pt] {$\phi'$} (EAB);
 
   % Top-left text block (E0)
   \node[align=left, anchor=south west] at (-1, 0.5) {
@@ -40,9 +40,9 @@ The POKÉ scheme relies on establishing a commutative diagram between two partie
 
   % Top-right text block (EA)
   \node[align=left, anchor=south west] at (5, 0.5) {
-    ${\color{orange}P_A},{\color{orange}Q_A} = [{\color{red}\alpha_2}]{\color{red}\phi}(P_0),\,[{\color{red}\beta_2}]{\color{red}\phi}(Q_0)$, \\
-    ${\color{orange}R_A},{\color{orange}S_A} = [{\color{red}\gamma_3}]{\color{red}\phi}(R_0),\,[{\color{red}\gamma_3}]{\color{red}\phi}(S_0)$, \\
-    ${\color{orange}X_A},{\color{orange}Y_A} = [{\color{red}\delta_5}]{\color{red}\phi}(X_0),\,[{\color{red}\delta_5}]{\color{red}\phi}(Y_0)$
+    ${\color{purple}P_A},{\color{purple}Q_A} = [{\color{magenta}\alpha_2}]{\color{magenta}\phi}(P_0),\,[{\color{magenta}\beta_2}]{\color{magenta}\phi}(Q_0)$, \\
+    ${\color{purple}R_A},{\color{purple}S_A} = [{\color{magenta}\gamma_3}]{\color{magenta}\phi}(R_0),\,[{\color{magenta}\gamma_3}]{\color{magenta}\phi}(S_0)$, \\
+    ${\color{purple}X_A},{\color{purple}Y_A} = [{\color{magenta}\delta_5}]{\color{magenta}\phi}(X_0),\,[{\color{magenta}\delta_5}]{\color{magenta}\phi}(Y_0)$
   };
 
   % Bottom-left text block (EB)
@@ -53,8 +53,8 @@ The POKÉ scheme relies on establishing a commutative diagram between two partie
 
   % Bottom-right text block (EAB)
   \node[align=left] at (8.5, -4) {
-    ${\color{blue}P_{AB}},{\color{blue}Q_{AB}} = [{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{orange}P_A}),\,[1/{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{orange}Q_A})$, \\
-    ${\color{violet}X_{AB}},{\color{violet}Y_{AB}} = {\color{brown}\mathbf{D}_5}[{\color{brown}\psi'}({\color{orange}X_A}),\,{\color{brown}\psi'}({\color{orange}Y_A})]^T = [{\color{red}\delta_5}]{\color{red}\phi'}({\color{blue}X_B}),\,[{\color{red}\delta_5}]{\color{red}\phi'}({\color{blue}Y_B})$
+    ${\color{blue}P_{AB}},{\color{blue}Q_{AB}} = [{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{purple}P_A}),\,[1/{\color{brown}\omega_2}]{\color{brown}\psi'}({\color{purple}Q_A})$, \\
+    ${\color{teal}X_{AB}},{\color{teal}Y_{AB}} = {\color{brown}\mathbf{D}_5}[{\color{brown}\psi'}({\color{purple}X_A}),\,{\color{brown}\psi'}({\color{purple}Y_A})]^T = [{\color{magenta}\delta_5}]{\color{magenta}\phi'}({\color{blue}X_B}),\,[{\color{magenta}\delta_5}]{\color{magenta}\phi'}({\color{blue}Y_B})$
   };
 
 \end{tikzpicture}

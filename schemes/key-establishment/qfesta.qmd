@@ -11,7 +11,7 @@ QFESTA (Quaternion Fast Encapsulation from Supersingular Torsion Attacks) is a n
 ### The `RandIsogImages` Algorithm
 Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-invariant 1728, its known maximal order $\mathcal{O}_0 \cong \text{End}(E_0)$, and an target non-smooth isogeny degree $d$:
 
-```{.tikz fig-alt="RandIsogImages. A red isogeny tau of degree d maps E_0 to E_A, and a dashed isogeny rho of degree D minus d maps E_A back to E_0; together they form the endomorphism alpha of E_0, drawn as a loop."}
+```{.tikz fig-alt="RandIsogImages. A magenta isogeny tau of degree d maps E_0 to E_A, and a dashed isogeny rho of degree D minus d maps E_A back to E_0; together they form the endomorphism alpha of E_0, drawn as a loop."}
 \usetikzlibrary{arrows.meta, bending}
 \begin{tikzpicture}[
   every node/.style={font=\large},
@@ -22,8 +22,8 @@ Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-inv
   \node (E0) at (0,0) {$E_0$};
   \node (EA) at (6,0) {$E_A$};
 
-  % Top arc (red, solid): E0 -> EA, labeled tau: d-isogeny
-  \draw[arr, red] (E0) to[bend left=35] node[above, font=\normalsize, yshift=2pt]{$\tau: d\mathrm{-isogeny}$} (EA);
+  % Top arc (magenta, solid): E0 -> EA, labeled tau: d-isogeny
+  \draw[arr, magenta] (E0) to[bend left=35] node[above, font=\normalsize, yshift=2pt]{$\tau: d\mathrm{-isogeny}$} (EA);
 
   % Bottom arc (black, dashed): EA -> E0, labeled rho: (D-d)-isogeny
   \draw[arr, dashed] (EA) to[bend left=35] node[below, font=\normalsize, yshift=-2pt]{$\rho: (D-d)\mathrm{-isogeny}$} (E0);
@@ -52,7 +52,7 @@ Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-inv
 \begin{tikzpicture}[
   every node/.style={font=\small},
   arr/.style={-{Stealth}, thick},
-  red arr/.style={arr, red},
+  magenta arr/.style={arr, magenta},
   blue arr/.style={arr, blue}
 ]
 
@@ -64,11 +64,11 @@ Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-inv
   \node (E2)  at (6.4,-4)  {$E_2$};
 
   % Top row factorization: E0 -> EA1 -> EA
-  \draw[red arr] (E0)  -- node[below, font=\small, yshift=1pt]{{\footnotesize{$\phi_{A,1}: d_{A,1}\mathrm{-isogeny}$}}} (EA1);
-  \draw[red arr] (EA1) -- node[below, font=\small, yshift=1pt, xshift=-12pt]{{\footnotesize{$\phi_{A,2}: 3^b\mathrm{-isogeny}$}}} (EA);
+  \draw[magenta arr] (E0)  -- node[below, font=\small, yshift=1pt]{{\footnotesize{$\phi_{A,1}: d_{A,1}\mathrm{-isogeny}$}}} (EA1);
+  \draw[magenta arr] (EA1) -- node[below, font=\small, yshift=1pt, xshift=-12pt]{{\footnotesize{$\phi_{A,2}: 3^b\mathrm{-isogeny}$}}} (EA);
 
   % Top arc: E0 -> EA (overall isogeny), bends well above the straight-line labels
-  \draw[red arr] (E0) to[bend left=25] node[above, font=\small, yshift=1pt]{$\phi_A$} (EA);
+  \draw[magenta arr] (E0) to[bend left=25] node[above, font=\small, yshift=1pt]{$\phi_A$} (EA);
 
   % Labels above E0 and EA, placed above the arc's peak
   \node at (0,1.6) {$\left(\begin{array}{c} P_0 \\ Q_0 \end{array}\right)$};

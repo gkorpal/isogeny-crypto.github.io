@@ -31,8 +31,8 @@ The SILBE scheme alternates between different representations of isogenies (kern
   \node[left=1pt] at ($(E0)+(-0.75,0.35)$) {$\pi$};
 
   % Red arrows from E0
-  \draw[arr, red] (E0) -- node[pos=0.5, above, sloped, red] {$I_{\phi_A}$} (EA);
-  \draw[arr, red] (E0) -- node[pos=0.5, below, sloped, red] {$[\pi]_* I_{\phi_A}$} (EAp);
+  \draw[arr, magenta] (E0) -- node[pos=0.5, above, sloped, magenta] {$I_{\phi_A}$} (EA);
+  \draw[arr, magenta] (E0) -- node[pos=0.5, below, sloped, magenta] {$[\pi]_* I_{\phi_A}$} (EAp);
 
   % Blue horizontal arrows
   \draw[arr, blue] (EA) -- node[pos=0.5, above, blue] {$\phi_B$} (EB);

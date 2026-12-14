@@ -18,9 +18,9 @@ The scheme fundamentally integrates the direct key validation mechanism within t
   every node/.style={font=\small},
   box/.style={draw, rounded corners, thick, minimum width=3.2cm, minimum height=1cm, align=center},
   titlebox/.style={draw, rounded corners, thick, minimum width=3.2cm, minimum height=0.8cm, align=center},
-  redarr/.style={-{Stealth}, thick, red},
+  magentaarr/.style={-{Stealth}, thick, magenta},
   bluearr/.style={-{Stealth}, thick, blue},
-  redtext/.style={red},
+  redtext/.style={magenta},
   bluetext/.style={blue}
 ]
 
@@ -37,38 +37,38 @@ The scheme fundamentally integrates the direct key validation mechanism within t
     $\phi_A(Q_2) = [e_2]R_A + [f_2]S_A$
   };
 
-  \draw[redarr] (E0) -- node[above, redtext]{$\phi_A$} (EA);
+  \draw[magentaarr] (E0) -- node[above, redtext]{$\phi_A$} (EA);
 
   \node[box] (EAB) at (5, 1) {$E_{AB},\ R_{ab},\ S_{ab}$};
   \node[box] (EBA) at (5, 0) {$E_{BA},\ \phi_A'(R_a),\ \phi_A'(S_a)$};
 
   \draw[bluearr] (EA) -- node[right, bluetext]{$\phi_B'$} (EAB);
-  \draw[redarr] (EB) -- node[above, redtext]{$\phi_A'$} (EBA);
+  \draw[magentaarr] (EB) -- node[above, redtext]{$\phi_A'$} (EBA);
 
   % Manually-drawn dotted rounded box around EAB and EBA (no fit library needed)
-  \draw[dotted, thick, rounded corners, red] (2.6, -0.7) rectangle (7.4, 1.7);
+  \draw[dotted, thick, rounded corners, magenta] (2.6, -0.7) rectangle (7.4, 1.7);
 
   % --- Right column top: Honest Bob ---
-  \node[titlebox, draw=green!60!black, text=green!60!black] (bobtitle) at (11.2, 4.6) {Honest Bob};
-  \node[box, minimum width=4.6cm, minimum height=1.2cm, draw=green!60!black] (bobcontent) at (11.2, 3.6) {
+  \node[titlebox, draw=teal, text=teal] (bobtitle) at (11.2, 4.6) {Honest Bob};
+  \node[box, minimum width=4.6cm, minimum height=1.2cm, draw=teal] (bobcontent) at (11.2, 3.6) {
     $R_a = \phi_B(P_2),\ S_a = \phi_B(Q_2)$\\
     $R_{ab} = \phi_B'(R_A),\ S_{ab} = \phi_B'(S_A)$
   };
 
   % --- Right column: Key validation ---
-  \node[titlebox, draw=red, text=red] (kvtitle) at (11.2, 1.9) {Key validation};
-  \node[box, minimum width=5.2cm, minimum height=2cm, draw=red] (kvcontent) at (11.2, 0.5) {
+  \node[titlebox, draw=magenta, text=magenta] (kvtitle) at (11.2, 1.9) {Key validation};
+  \node[box, minimum width=5.2cm, minimum height=2cm, draw=magenta] (kvcontent) at (11.2, 0.5) {
     $e_{2^{2a}}(R_a, S_a) \stackrel{?}{=} e_{2^{2a}}(P_2, Q_2)^{3^b}$\\
     $\phi_A'(R_a) \stackrel{?}{=} [e_1]R_{ab} + [f_1]S_{ab}$\\
     $\phi_A'(S_a) \stackrel{?}{=} [e_2]R_{ab} + [f_2]S_{ab}$
   };
 
   % Arrow from dashed box area to key validation
-  \draw[redarr] (7.4, 0.5) -- (kvcontent.west);
+  \draw[magentaarr] (7.4, 0.5) -- (kvcontent.west);
 
   % --- Yes / No outcomes ---
-  \node[box, draw=green!60!black, fill=green!10, minimum width=2.6cm, minimum height=0.9cm] (validkey) at (9.7, -2.3) {Valid key};
-  \node[box, draw=red, fill=red!10, minimum width=2.6cm, minimum height=0.9cm] (invalidkey) at (12.7, -2.3) {Invalid key};
+  \node[box, draw=teal, fill=teal!10, minimum width=2.6cm, minimum height=0.9cm] (validkey) at (9.7, -2.3) {Valid key};
+  \node[box, draw=magenta, fill=magenta!10, minimum width=2.6cm, minimum height=0.9cm] (invalidkey) at (12.7, -2.3) {Invalid key};
 
   \draw[-{Stealth}, thick] (kvcontent.south) -- ++(0,-0.7) -| node[pos=0.25, above]{Yes} (validkey.north);
   \draw[-{Stealth}, thick] (kvcontent.south) -- ++(0,-0.7) -| node[pos=0.25, above]{No} (invalidkey.north);

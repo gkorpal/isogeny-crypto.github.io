@@ -46,6 +46,9 @@ NOT_FOUND = SITE / "404.md"   # the 404 page: served by GitHub Pages at any miss
 PROFILES = ROOT / ".github-profiles.json"
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
+# Pages are Pandoc Markdown without raw HTML: HTML a page contains shows as text,
+# so a page cannot add scripts, styles or frames (MAINTAINING.md, step 6).
+READER = "markdown-raw_html-raw_attribute"
 GIT = os.environ.get("GIT", "git")
 
 # --- tools -------------------------------------------------------------------
@@ -183,7 +186,7 @@ def titles_html(all_pages):
     One Pandoc call for all of them: a list with one title per item.
     """
     source = "".join(f"- {frontmatter(p).get('title', p.stem)}\n" for p in all_pages)
-    result = subprocess.run([PANDOC, "--from", "markdown", "--to", "html5", "--mathml", "--wrap=none",
+    result = subprocess.run([PANDOC, "--from", READER, "--to", "html5", "--mathml", "--wrap=none",
                              "--lua-filter", str(SITE / "filters" / "maths.lua")],
                             input=source, capture_output=True, text=True)
     items = re.findall(r"<li>(.*?)</li>", result.stdout, re.S)
@@ -256,7 +259,7 @@ def build_page(page, all_pages, titles, out, env, logins):
         root = "../" * (len(rel.parts) - 1)
         source = page.relative_to(ROOT).as_posix()
     args = [
-        PANDOC, str(page), "--from", "markdown", "--to", "html5", "--standalone",
+        PANDOC, str(page), "--from", READER, "--to", "html5", "--standalone",
         "--template", str(SITE / "template.html"),
         "--toc", "--toc-depth=3",
         "--bibliography", str(ROOT / "references.bib"), "--csl", str(SITE / "alpha.csl"),
@@ -334,7 +337,7 @@ def as_written(lines):
         m = MATH_WARNING.match("\n".join(block) + "\n")
         if m:
             formula = undo_rewrites(m.group(1))
-            again = subprocess.run([PANDOC, "--from", "markdown", "--to", "html5", "--mathml"],
+            again = subprocess.run([PANDOC, "--from", READER, "--to", "html5", "--mathml"],
                                    input=f"$${formula}$$", capture_output=True, text=True).stderr
             block = [line for line in again.splitlines() if line.strip()] or [
                 f"[WARNING] The formula {formula} converts as written, but not after "
