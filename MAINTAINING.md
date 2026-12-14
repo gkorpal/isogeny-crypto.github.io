@@ -126,6 +126,14 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm, make, and Git.
   - Maintainers test only Debian. A CI job builds on Windows and macOS when the build system changes.
   - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions.
+- **Local setup in the guides:** the requirements list is the contract. Each system gets its own package-manager route, and **only Debian is guaranteed**.
+  - **Debian** (guaranteed) and Ubuntu: `apt`.
+  - **Windows:** WSL with Debian (`wsl --install -d Debian`, then the `apt` line) is the guaranteed route. A native installation with `winget` is shown as untested.
+  - **macOS:** Homebrew (`brew`, plus MacTeX or BasicTeX for TeX), untested.
+  - **Other Linux:** `dnf` (Fedora), `zypper` (openSUSE), `pacman` (Arch), untested.
+  - Every untested route also links each tool's official download page, so readers can work out the equivalent for anything not covered.
+  - Package names differ between managers. The session writing them checks each against the manager's own search (`winget search`, formulae.brew.sh, packages.fedoraproject.org, software.opensuse.org, archlinux.org/packages) and records the date checked.
+  - *Why:* people should be able to work on their own system with minimal effort, while support stays limited to the one route maintainers test.
 - **Commands:** a Makefile (`make build`, `preview`, `lint`, `check`, `test`, `clean`, plus the helpers). It holds the pins. Tool paths can be overridden (`make PYTHON=py lint`). Recipes call only the tools, with no shell tricks.
   - *Why:* short and standard on Linux, macOS and WSL. The overridable paths let other systems adapt without editing files.
 - **Python:** standard library only.
