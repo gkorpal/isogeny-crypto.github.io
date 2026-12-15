@@ -9,10 +9,10 @@
 --   * The SVG may use only the elements, attributes and values in ALLOWED
 --     below. Anything else (scripts, styles, event handlers, links that point
 --     outside the diagram) is rejected, before it is cached.
---   * Colours come from the wiki's palette (PALETTE below, defined in the
+--   * Colors come from the wiki's palette (PALETTE below, defined in the
 --     preamble under these names): black, white, the palette, and light tints
---     of them for areas. Any other colour fails, and so does a palette colour
---     the source asks for but the SVG lacks (a colour lost on the way).
+--     of them for areas. Any other color fails, and so does a palette color
+--     the source asks for but the SVG lacks (a color lost on the way).
 -- On the page, each diagram's ids get a prefix unique on that page, so two
 -- diagrams cannot clash, and its size is set in em: TeX's 10 pt is the body
 -- text's 1 em. The CSS caps the width at the column.
@@ -32,24 +32,15 @@ pandoc.system.make_directory(cache, true)
 local LATEX_ARGS = { "-no-shell-escape", "-cnf-line=openin_any=p", "-cnf-line=openout_any=p",
                      "-cnf-line=max_print_line=10000", "-interaction=nonstopmode", "-halt-on-error" }
 -- --verbosity=3: errors and warnings only. The optimizer's collapse-groups
--- module is left out: with --no-fonts it drops the colour of text coloured
+-- module is left out: with --no-fonts it drops the color of text colored
 -- inside maths ({\color{teal} E_A}) in dvisvgm 3.4.4 (Debian 13).
 local DVISVGM_ARGS = { "--no-fonts", "--bbox=min", "--exact-bbox", "--optimize=all,-collapse-groups",
                        "--verbosity=3" }
 
--- The wiki's palette (MAINTAINING.md, step 6; the same colours as --blue and
--- the others in site/css/style.css, which site/tests/test_accessibility.py
--- checks). Diagrams use these names; TeX's own colours are not allowed.
-local PALETTE = {
-  { "blue", "0000ff" }, { "teal", "007e5e" }, { "brown", "642204" },
-  { "purple", "584072" }, { "magenta", "aa20ca" },
-}
--- Areas may be filled with a tint of a palette colour or black: at most this
--- share of the colour, the rest white (teal!15).
-local MAX_TINT = 20
-
--- The palette is written out in the preamble, so it reads as LaTeX; the
--- filter stops if the two lists ever differ.
+-- The preamble of every diagram. Its \definecolor lines are the wiki's
+-- palette: the same colors as --blue and the others in site/css/style.css,
+-- which site/tests/test_colors.py checks. Diagrams use these names;
+-- TeX's own colors are not allowed.
 local PREAMBLE = [[
 \documentclass{article}
 \def\pgfsysdriver{pgfsys-dvisvgm.def}
@@ -62,10 +53,14 @@ local PREAMBLE = [[
 \pagestyle{empty}
 \begin{document}
 ]]
-for _, c in ipairs(PALETTE) do
-  assert(PREAMBLE:find("\\definecolor{" .. c[1] .. "}{HTML}{" .. c[2]:upper() .. "}", 1, true),
-         "tikz.lua: PALETTE and PREAMBLE disagree about " .. c[1])
+-- { name, hex in lower case }, from the preamble.
+local PALETTE = {}
+for name, hex in PREAMBLE:gmatch("\\definecolor{(%a+)}{HTML}{(%x+)}") do
+  PALETTE[#PALETTE + 1] = { name, hex:lower() }
 end
+-- Areas may be filled with a tint of a palette color or black: at most this
+-- share of the color, the rest white (teal!15).
+local MAX_TINT = 20
 local PREAMBLE_LINES = select(2, PREAMBLE:gsub("\n", ""))
 
 -- TeX's 10 pt in PostScript points (bp), the unit of dvisvgm's width and height.
@@ -258,7 +253,7 @@ local function check_svg(svg)
   return nil
 end
 
--- --- the colour check -------------------------------------------------------
+-- --- the color check -------------------------------------------------------
 
 local function rgb(hex)
   if #hex == 3 then hex = hex:gsub(".", "%0%0") end
@@ -278,7 +273,7 @@ local function is_tint(c, base)
   return false
 end
 
-local function allowed_colour(hex)
+local function allowed_color(hex)
   local c = rgb(hex)
   if is_tint(c, { 0, 0, 0 }) or (c[1] == 0 and c[2] == 0 and c[3] == 0) then return true end
   for _, p in ipairs(PALETTE) do
@@ -294,29 +289,29 @@ local function palette_names()
   return table.concat(t, ", ")
 end
 
--- nil if the diagram's colours are the palette's, otherwise what is wrong.
-local function check_colours(svg, src)
+-- nil if the diagram's colors are the palette's, otherwise what is wrong.
+local function check_colors(svg, src)
   local found = {}
   for attr, hex in svg:gmatch("%s([%w%-]+)=['\"]#(%x+)['\"]") do
     if attr == "fill" or attr == "stroke" then
       hex = hex:lower()
       if #hex == 3 then hex = hex:gsub(".", "%0%0") end
       found[hex] = true
-      if not allowed_colour(hex) then
-        return "it uses the colour #" .. hex .. ", which is not in the wiki's palette.\n"
+      if not allowed_color(hex) then
+        return "it uses the color #" .. hex .. ", which is not in the wiki's palette.\n"
                .. "Diagrams may use " .. palette_names() .. ", black and white, and light tints of them "
-               .. "for areas (at most " .. MAX_TINT .. "%, as in teal!15). TeX's own colours, "
+               .. "for areas (at most " .. MAX_TINT .. "%, as in teal!15). TeX's own colors, "
                .. "such as red and green, are not available"
       end
     end
   end
-  -- A palette colour the source names (not as a tint, name!15) must appear:
+  -- A palette color the source names (not as a tint, name!15) must appear:
   -- otherwise it was lost between TeX and the SVG.
   local code = src:gsub("\\%%", ""):gsub("%%[^\n]*", "")
   for _, p in ipairs(PALETTE) do
     for after in code:gmatch("%f[%a]" .. p[1] .. "%f[%A](.?)") do
       if after ~= "!" and not found[p[2]] then
-        return "it asks for " .. p[1] .. ", but the drawing has no " .. p[1] .. " in it: the colour was "
+        return "it asks for " .. p[1] .. ", but the drawing has no " .. p[1] .. " in it: the color was "
                .. "lost on the way to SVG, a bug in the diagram filter"
       end
     end
@@ -327,7 +322,6 @@ end
 -- --- rendering ---------------------------------------------------------------
 
 -- The SVG, or nil and what went wrong.
-
 local function render(src)
   return pandoc.system.with_temporary_directory("tikz", function(dir)
     return pandoc.system.with_working_directory(dir, function()
@@ -391,7 +385,7 @@ function CodeBlock(el)
     fail(where, "the SVG drawn from this diagram is not allowed: " .. problem .. ".\n"
                 .. "Diagrams may only draw with TikZ; raw SVG (\\special) is not allowed.")
   end
-  problem = check_colours(svg, el.text)
+  problem = check_colors(svg, el.text)
   if problem then fail(where, problem .. ".") end
   if not cached then write(path, svg) end
   local attrs = 'class="tikz-diagram"'

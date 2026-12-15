@@ -48,7 +48,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 5. Content rules and tools
 - [x] 6. Checks
 - [x] 7. CI and deployment
-- [ ] 8. Portability and maintainability
+- [x] 8. Portability and maintainability
 - [ ] 9. Switch over
 - [ ] 10. Browser trial
 - [ ] 11. Documentation
@@ -601,17 +601,41 @@ The maintainer, as these audits assume: someone with experience, who knows the p
   - *Why:* Lua is Pandoc's built-in filter language and works on the document directly. Python's standard library covers what the tools need (HTML parsing, web requests, JSON, running programs, the preview server). Python filters would need our own code to read Pandoc's document format; Lua alone has no HTML parser, proper web requests or web server.
 - **Modular:** each tool does one job behind a `make` command, so any part can be replaced, and a move off Debian or GitHub touches only the layer concerned.
 
+**Decided in step 8** (approved 2026-12-15):
+- **No history in the code or in the permanent docs** (`site/`, the Makefile, the workflows, the page templates): they say what things are and why, never what they used to be. Git keeps the history, and this plan its own until step 13. Dates that record when a pin or a fact was checked stay. References to "MAINTAINING.md, step N" in the code are gone, since this plan is deleted at launch.
+- **Portability fixes:**
+  - Pandoc's, git's and LaTeX's output is read as UTF-8 (`encoding="utf-8"`): on native Windows Python's default is the system code page, which garbles titles such as POKÉ. `test_lint.py` keeps `text=True`: it runs Python, which writes in the system encoding.
+  - `schemes.lua` turns `\` into `/` before matching a page's path: on native Windows the broken banners were lost.
+  - A failing git stops the build with a message, instead of publishing pages without credits.
+  - `GIT` is defined once, in `site/tools/wiki.py`, and used everywhere (`lint.py` and `verify_bib.py` called `git`).
+  - The Makefile needs GNU make 3.81 or later (macOS ships 3.81): read against its manual, not tried.
+- **The site's and repository's addresses are written once:** `SITE_URL`, `REPO` and `REPO_URL` in `site/tools/wiki.py`. The template takes `$site-url$`; `style.css`'s rule for links that leave the wiki keeps the literal address, with a comment. The one change to the built pages: the footer's link now ends in `/`.
+- **Duplication removed:** frontmatter parsing (`wiki.frontmatter`), the palette (the preamble in `tikz.lua` is its only list), the Dependabot path rule, brace stripping, and restoring each formula's TeX. Dead code removed: `format_bib.py --check`.
+- **The colour checks have their own file,** `site/tests/test_colors.py` (`make test-colors`, no build needed), which opens by saying in plain words what each check means and how to change a colour; each formula cites its source. `test_accessibility.py` keeps the checks of the built pages.
+- **Test diagrams live in `site/tests/diagrams/`;** the test fails if it finds none.
+- `site/README.md` credits `alpha.csl` (the Zotero Style Repository's DIN 1505-2 alphanumeric style, CC BY-SA 3.0). `template.html` opens with Pandoc template comments (`$--`), which are left out of the pages. `.gitattributes` marks `*.otf` as binary; `*.woff` is gone.
+- **README.md is rewritten** as the build reference: requirements, commands, `make` variables, layout, how a build works, CI, troubleshooting. Step 11 adds the install routes.
+- **Keep or cut:** 38 features and checks were listed with their cost. Cut: `make reading-list` (a one-off). Kept with its reason now in `lint.py`: the warning when a page names Couveignes or Rostovtsev–Stolbunov without linking their ePrints (the unpublished preprints that started the field, which are not scheme papers). Everything else is kept as it is.
+- **Home page:** its HTML comment about `schemes.yml` showed as text in the new build (pages are built without raw HTML since step 6); it is deleted, and lint now rejects `<!--` in `index.qmd` as in scheme pages.
+- **American spelling in the code too** (extends *Spelling is American throughout*): names, messages and comments in `site/`, the Makefile and `.github/` (`color`, `gray`, `labeled`, ...), and the file names `test_colors.py` and `diagrams/colors.md`. `alpha.csl` and the font's license file are others' and keep their text; the earlier parts of this plan keep theirs until step 13.
+- **Left for later:** native Windows make may run recipes in `cmd`, where `ARGS='…'` quoting differs (step 11's untested route). `.github/dependabot.yml` points to the *Upgrades* decision, which step 13 must keep as a permanent section. `.gitattributes` still lists `*.pdf` and `*.png`, which the repository doesn't have.
+- **Result:** `make test` passes. The build and its tests were 7,322 lines and are 7,298. The output is unchanged but for the footer's link.
+
 **9. Switch over**
 
 *Why:* switch in one step, with every URL unchanged, so links to the wiki from elsewhere keep working.
 
-1. Rename `index.qmd` and the scheme pages to `.md`, and update the cross-links, filters and lint.
+1. Rename `index.qmd` and the scheme pages to `.md`, and update the cross-links, filters and lint. Also:
+   - rename the page templates, `site/templates/*.qmd`, to `.md`;
+   - drop `.qmd` from what `site/filters/links.lua` and `site/tools/check_links.py` accept, so a link still written to a `.qmd` page fails the check;
+   - change every mention of `.qmd` in comments, docstrings and messages (`grep -rn qmd site Makefile README.md` finds them).
 2. Remove what was only for Quarto or Node:
    - `_quarto.yml`, `package.json`, `package-lock.json`;
    - what remains of `scripts/`;
    - `templates/tikzjax-header.html`, and assets no longer used;
    - Quarto-only metadata, such as `date-modified: ""` in the index;
-   - `.gitignore` entries for `node_modules/` and `.quarto/`.
+   - `.gitignore`'s Quarto and Node entries (`/_site/`, `/.quarto/`, `/.contributors/`, `**/*.quarto_ipynb`, `node_modules/`) and its header's "regenerated by `quarto render`";
+   - the Quarto folder names in the fallback file walk of `site/tools/lint.py` (`node_modules`, `_site`, `.quarto`, `.contributors`).
 3. Compare the list of built URLs with the live site's `sitemap.xml`. It must be identical.
 4. Keep the Quarto site as a backup: the tag `quarto-final` on `main`'s last commit, and the `gh-pages` branch, kept until step 13. To roll back: point `main` back to `quarto-final`, and set *Settings → Pages → Source* back to the `gh-pages` branch.
 5. Right before merging, the maintainer sets *Settings → Pages → Source* to "GitHub Actions". Then they fast-forward `main` to `pandoc-build`, which is the same as swapping the branches since `main` hasn't changed, and check the live site.
@@ -764,7 +788,7 @@ Written in step 7. The build, the checks and the output need only the tools in t
    - the username lookup for the credits (`make profiles`; without it, the credits show git names);
    - the authorship check's API layer (`site/tools/github_authorship.py`; `make check-authorship` stays);
    - Pages deployment, the Summary page, Dependabot (`.github/dependabot.yml`), the issue forms and the PR template (`.github/`).
-3. Change the site's and the repository's addresses: `grep -rn isogeny-crypto.github.io site Makefile` finds them (2026-12-15: `site/build.py`, `site/template.html`, `site/tools/wiki.py`, `reading_list.py`, `github_profiles.py`). Step 8 gathers them into one place where it can.
+3. Change the site's and the repository's addresses: `SITE_URL`, `REPO` and `REPO_URL` in `site/tools/wiki.py`, and the rule for links that leave the wiki in `site/css/style.css`. `grep -rn isogeny-crypto site` finds them.
 4. Update `site/tests/test_workflows.py`, which reads `.github/workflows/`.
 
 ## Repository settings
@@ -834,8 +858,8 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Windows builds untested | `tikz.lua` uses `mkdir -p`; use WSL |
 | Pandoc's maths needs workarounds | Pandoc 3.1.11 (Debian 13) writes MathML that differs from LaTeX. `site/filters/maths.lua` rewrites each formula's TeX before Pandoc converts it, and `build.py` (`REWRITES`) undoes each rewrite in the TeX kept in the page. Fixed: (1) every plain `( ) [ ] \|` stretches, so only those after `\left`, `\right`, `\middle` now do; (2) `*` is the keyboard asterisk, set high, now the centered `∗` (U+2217); (3) `\tilde` is a combining tilde (U+0303), placed off-center, now the spacing tilde (U+02DC); (4) `\setminus` is a keyboard backslash, now `∖` (U+2216). Not fixed: `\hat`, `\check` and wide accents sit off-center; capital Greek is slanted. Upstream (texmath, Pandoc's maths library, checked 2026-12-15): (4) is fixed in texmath 0.13.4; (1)–(3) were not reported. In each yearly window, run `make test-maths` with the new Pandoc: a control that fails says Pandoc no longer needs that fix, so it can be removed. Then decide whether to keep, remove or report the others. |
 | Pandoc links reference titles to the DOI | `site/filters/biblinks.lua` links them to the `url` field (the ePrint) instead. It would not be needed if `references.bib` kept no `doi` fields: a bibliography-policy decision. |
-| dvisvgm drops colours | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the colour of text coloured inside maths. `tikz.lua` leaves that module out; `site/tests/good.md` fails if a colour is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
+| dvisvgm drops colours | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the colour of text coloured inside maths. `tikz.lua` leaves that module out; `site/tests/diagrams/good.md` fails if a colour is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
 | The palette assumes how browsers apply the dark-mode filter | Each dark palette value is computed from `invert(0.9) hue-rotate(180deg)` in sRGB, as browsers apply CSS filter functions. If diagrams and the site's colours ever look different in dark mode, check this first. |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 
-Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory. `npm run reading-list` writes a LaTeX reading list of every scheme paper there.
+Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory.

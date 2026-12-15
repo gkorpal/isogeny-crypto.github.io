@@ -1,6 +1,6 @@
 """The GitHub layer of the authorship check (run in CI only).
 
-  python3 site/tools/github_authorship.py     (in GitHub Actions; step 7 wires it in)
+  python3 site/tools/github_authorship.py     (in GitHub Actions: .github/workflows/authorship.yml)
 
 Reads the event GitHub Actions describes in GITHUB_EVENT_PATH and runs
 check_authorship.py's checks on it, adding what only GitHub knows:
@@ -12,19 +12,19 @@ check_authorship.py's checks on it, adding what only GitHub knows:
                 pull request, as GitHub's API reports the account behind each
                 commit's email. That copes with one person using several emails.
                 A commit from an email linked to no account fails, saying how
-                to link it. No co-authored pull requests (MAINTAINING.md, step 6).
+                to link it. So no pull request is co-authored.
   push          the pushed commits (from the event, or from git when GitHub
                 lists only some of them), as check_authorship.py checks them.
 
 Uses GITHUB_REPOSITORY and GITHUB_TOKEN. Python standard library only.
-Written from scratch for the wiki; it replaces nothing.
+Written from scratch for the wiki.
 """
 import json
 import os
 import sys
 import urllib.request
 
-from check_authorship import SEE, check, commits_in, is_bot, is_exempt_bot
+from check_authorship import SEE, check, commits_in, is_bot, is_exempt_bot, only_exempt_paths
 
 API = "https://api.github.com"
 ZERO = "0" * 40
@@ -63,8 +63,8 @@ def check_pull_request(event, repo, api):
     texts = [("the pull request's title", pr.get("title") or ""),
              ("the pull request's description", pr.get("body") or "")]
     problems = check(commits, texts, files)
-    if pr["user"].get("type") == "Bot" and not (is_exempt_bot(opener, "") and all(
-            f.startswith(".github/") for f in files)):
+    exempt = is_exempt_bot(opener, "") and only_exempt_paths(files)
+    if pr["user"].get("type") == "Bot" and not exempt:
         problems.append(f"the pull request was opened by a bot, @{opener}. Only people author changes {SEE}.")
     for c, commit in zip(raw, commits):
         where = f"commit {c['sha'][:7]}"
@@ -76,7 +76,7 @@ def check_pull_request(event, repo, api):
         login = account.get("login", "")
         bot = account.get("type") == "Bot" or login.lower().endswith("[bot]")
         if bot and not is_bot(commit["name"], commit["email"]) and not (
-                is_exempt_bot(login, "") and all(f.startswith(".github/") for f in files)):
+                is_exempt_bot(login, "") and only_exempt_paths(files)):
             problems.append(f"{where}: GitHub says its author, @{login}, is a bot. Only people author "
                             f"changes {SEE}.")
         if login.lower() != opener.lower():

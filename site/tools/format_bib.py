@@ -1,7 +1,6 @@
 """Rewrite references.bib in the canonical layout.
 
-  make format                                 # rewrite in place
-  python3 site/tools/format_bib.py --check    # exit 1 if not formatted (used by lint.py)
+  make format     # rewrite in place (lint.py imports the same functions to check it)
 
 Canonical layout: lowercase entry types and field names, two-space indent,
 `name = {value}`, fields in FIELD_ORDER, no trailing comma, page ranges with
@@ -12,9 +11,8 @@ titles in sentence case; this way each title shows exactly as published.
 Entry order and `%` comment lines are preserved.
 """
 import re
-import sys
 
-from wiki import BIB
+from wiki import BIB, strip_braces
 
 FIELD_ORDER = ["author", "title", "booktitle", "journal", "volume", "number",
                "pages", "year", "publisher", "doi", "url"]
@@ -63,9 +61,7 @@ def parse(text):
 def protect_title(title):
     """'{CSIDH}: An Efficient ...' -> '{CSIDH: An Efficient ...}': one pair of braces
     around the whole title, none inside it except in $maths$."""
-    parts = re.split(r"(\$[^$]*\$)", title)
-    plain = "".join(p if i % 2 else p.replace("{", "").replace("}", "") for i, p in enumerate(parts))
-    return "{" + plain.strip() + "}"
+    return "{" + strip_braces(title).strip() + "}"
 
 def format_entry(etype, key, fields):
     """One entry as text; fields is a list of (name, value)."""
@@ -98,7 +94,5 @@ def format_bib(text):
 if __name__ == "__main__":
     original = BIB.read_text(encoding="utf-8")
     formatted = format_bib(original)
-    if "--check" in sys.argv:
-        sys.exit(0 if formatted == original else 1)
     BIB.write_text(formatted, encoding="utf-8")
     print("format_bib: references.bib " + ("unchanged." if formatted == original else "reformatted."))

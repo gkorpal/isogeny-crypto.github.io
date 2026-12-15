@@ -3,24 +3,24 @@
 -- schemes.lua) as a small disc: one ingredient fills it, several split it
 -- clockwise from 12 o'clock in r, b, g order (CONTRIBUTING.md, "Home-page lists").
 --
--- Each ingredient has a colour from the wiki's palette and a pattern, so the
--- discs read with any colour vision, in greyscale and in print, and a label,
+-- Each ingredient has a color from the wiki's palette and a pattern, so the
+-- discs read with any color vision, in grayscale and in print, and a label,
 -- which screen readers hear ("torsion points 50%, quaternion algebra 50%").
 -- To add an ingredient, add a row to INGREDIENTS, its pattern to PATTERNS if
--- it needs a new one, and its colour class to site/css/style.css; the
--- accessibility tests check each has all three.
+-- it needs a new one, and its color class to site/css/style.css; the
+-- color tests (site/tests/test_colors.py) check each has all three.
 --
 -- The patterns are defined once per page, in a hidden SVG before the first
 -- disc. Written from scratch for the wiki.
 
--- key, label, CSS class of its colour (style.css), pattern id (or nil: solid)
+-- key, label, CSS class of its color (style.css), pattern id (or nil: solid)
 local INGREDIENTS = {
   { key = "r", label = "torsion points", class = "disc-r", pattern = nil },
   { key = "b", label = "quaternion algebra", class = "disc-b", pattern = "disc-stripes" },
   { key = "g", label = "group action", class = "disc-g", pattern = "disc-dots" },
 }
 
--- Each pattern is the ingredient's colour with marks in the page's colour.
+-- Each pattern is the ingredient's color with marks in the page's color.
 -- The disc is drawn on a 20 x 20 grid; at 1em, a pattern repeats every 4–5 px.
 local PATTERNS = {
   ["disc-stripes"] = function(class)
@@ -51,7 +51,7 @@ local function paint(ing)
   return 'class="' .. ing.class .. '"'
 end
 
-local C, R = 10, 9.25   -- centre and radius on the 20 x 20 grid
+local C, R = 10, 9.25   -- center and radius on the 20 x 20 grid
 
 local function point(fraction)
   local a = 2 * math.pi * fraction

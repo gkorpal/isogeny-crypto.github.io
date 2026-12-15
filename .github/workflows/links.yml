@@ -1,6 +1,6 @@
 # Check the links that leave the wiki, once a month (`make check-external`).
 #
-# If a link is dead, this opens one issue, labelled `error`, listing the dead
+# If a link is dead, this opens one issue, labeled `error`, listing the dead
 # links and those that could not be checked, each with the pages it is on.
 # Links that could not be checked never open an issue on their own.
 #

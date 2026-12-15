@@ -1,3 +1,6 @@
+$-- site/template.html: Pandoc's HTML template for every page. site/build.py passes root,
+$-- site-title, site-url, repo and sidebar, and where they apply is-home, source,
+$-- breadcrumb, modified and contributors. Lines starting with $-- are left out.
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -58,7 +61,7 @@ $endif$
     </ul>
   </aside>
 </div>
-<footer class="site-footer">Content licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. If you reuse it, credit the <a href="https://isogeny-crypto.github.io">Isogeny-based Cryptography Wiki</a>. Built with <a href="https://pandoc.org">Pandoc</a>.</footer>
+<footer class="site-footer">Content licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. If you reuse it, credit the <a href="$site-url$">$site-title$</a>. Built with <a href="https://pandoc.org">Pandoc</a>.</footer>
 <script src="$root$js/site.js" defer></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 """Shared helpers for the wiki's Python scripts (standard library only).
 
+  Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
   Names       normalize(), lua_slug(): scheme name -> bib key / page filename
+  Pages       frontmatter(): a page's title, subtitle, date
   schemes.yml parse_schemes(), scheme_line(), disc_problem()
   Text        clean(), fold(), apply_case(): comparing and fixing titles
   Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
               crossref_fields(): Crossref and IACR ePrint metadata, cached in
               .cache/http.json for a week (set wiki.USE_CACHE = False to skip)
-
-Used by lint.py, format_bib.py, verify_bib.py, add_scheme.py and new_page.py.
 """
 import atexit
 import difflib
@@ -30,10 +30,18 @@ SCHEMES_YML = ROOT / "schemes.yml"
 TEMPLATES = ROOT / "site" / "templates"  # page templates, one per list
 LISTS = ["key-establishment", "digital-signature"]  # schemes.yml lists = schemes/ folders
 
+# The published site and its repository. A move to another address or host
+# changes these, and the link rule for leaving the wiki in site/css/style.css
+# (MAINTAINING.md, "Moving off GitHub").
+SITE_URL = "https://isogeny-crypto.github.io/"
+REPO = "isogeny-crypto/isogeny-crypto.github.io"
+REPO_URL = "https://github.com/" + REPO
+
+GIT = os.environ.get("GIT", "git")   # set by the Makefile (make GIT=...)
+
 # The sections of the contribution guides that the tools' messages point to.
 # Sections are referred to by name, never by number, so that reordering the
-# guides breaks nothing. STYLE.md is written in step 11 of the launch plan,
-# with exactly these headings.
+# guides breaks nothing. The guides must have exactly these headings.
 DOCS = {
     "page structure": 'STYLE.md, "Page structure"',
     "math": 'STYLE.md, "Math and diagrams"',
@@ -63,6 +71,17 @@ def lua_slug(name):
     """normalize() as site/filters/schemes.lua computes it."""
     name = "".join(FOLD_MAP.get(c, c) for c in name.replace("\\Pi", "pi"))
     return re.sub(r"[^a-z0-9]", "", name.lower())
+
+# --- pages -------------------------------------------------------------------
+
+def frontmatter(text):
+    """The frontmatter's fields, as {name: value} with quotes removed, and where
+    the body starts. A strict subset of YAML: one "name: value" per line."""
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return {}, 0
+    meta = dict(re.findall(r"^(\w[\w-]*):\s*(.*?)\s*$", m.group(1), re.M))
+    return {k: v.strip("\"'") for k, v in meta.items()}, m.end()
 
 # --- schemes.yml -------------------------------------------------------------
 # A strict subset of YAML, so the standard library reads it exactly as Pandoc
@@ -177,9 +196,7 @@ def apply_case(ours, theirs):
 # --- network -----------------------------------------------------------------
 
 MAILTO = os.environ.get("BIBCHECK_MAILTO", "").strip()
-USER_AGENT = ("isogeny-crypto-wiki scripts "
-              "(https://github.com/isogeny-crypto/isogeny-crypto.github.io"
-              + (f"; mailto:{MAILTO}" if MAILTO else "") + ")")
+USER_AGENT = f"isogeny-crypto-wiki scripts ({REPO_URL}" + (f"; mailto:{MAILTO}" if MAILTO else "") + ")"
 CACHE_FILE = ROOT / ".cache" / "http.json"
 CACHE_DAYS = 7
 USE_CACHE = True
@@ -190,6 +207,7 @@ def eprint_id(s):
     """(year, number) from an ePrint URL or a bare ID like 2026/1014, or None."""
     m = EPRINT_RE.search(s) or re.fullmatch(r"\s*((?:19|20)\d\d)/(\d{3,5})\s*", s)
     return m.groups() if m else None
+
 # Crossref record types for each BibTeX type (Springer proceedings papers are "book-chapter").
 TYPES = {"inproceedings": {"proceedings-article", "book-chapter"}, "article": {"journal-article"}}
 

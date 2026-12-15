@@ -100,7 +100,7 @@ def convert(source, use_filter, from_file=False):
     args = [PANDOC, "--from", "markdown", "--to", "html5", "--mathml"]
     args += ["--lua-filter", str(FILTER)] if use_filter else []
     r = subprocess.run(args + ([str(source)] if from_file else []),
-                       input=None if from_file else source, capture_output=True, text=True)
+                       input=None if from_file else source, capture_output=True, encoding="utf-8")
     if r.returncode:
         sys.exit(f"pandoc failed:\n{r.stderr}")
     return MATH.findall(r.stdout), [line for line in r.stderr.splitlines() if line.strip()]

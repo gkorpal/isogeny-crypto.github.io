@@ -24,6 +24,8 @@ message; a control must pass, which shows the rule doesn't catch good pages:
   fig-alt TODO      a diagram whose fig-alt is TODO fails
   indented diagram  a diagram indented in a list, without fig-alt, fails
   indented alt      the same diagram with fig-alt passes
+  page comment      a <!-- comment --> in a scheme page fails
+  home comment      a <!-- comment --> in index.qmd fails
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -136,6 +138,8 @@ CASES = [
     ("fig-alt TODO", lambda r: edit(r, PAGE, todo_alt), ["diagram 1: its fig-alt text is still TODO"]),
     ("indented diagram", lambda r: edit(r, PAGE, indented_diagram(None)), ["has no fig-alt text"]),
     ("indented alt", lambda r: edit(r, PAGE, indented_diagram("A line.")), []),
+    ("page comment", lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
+    ("home comment", lambda r: edit(r, "index.qmd", lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
 ]
 
 

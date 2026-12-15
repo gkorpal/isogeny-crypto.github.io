@@ -1,158 +1,111 @@
 # Isogeny-based Cryptography Wiki
 
-[![Build and deploy](https://github.com/isogeny-crypto/isogeny-crypto.github.io/actions/workflows/deploy.yml/badge.svg)](https://github.com/isogeny-crypto/isogeny-crypto.github.io/actions/workflows/deploy.yml)
+[![Build](https://github.com/isogeny-crypto/isogeny-crypto.github.io/actions/workflows/build.yml/badge.svg)](https://github.com/isogeny-crypto/isogeny-crypto.github.io/actions/workflows/build.yml)
 
-Source for **[isogeny-crypto.github.io](https://isogeny-crypto.github.io)**. It is a [Quarto](https://quarto.org) website with MathJax for maths and TikZ diagrams rendered to SVG at build time.
+Source for **[isogeny-crypto.github.io](https://isogeny-crypto.github.io)**. The pages are Markdown; [Pandoc](https://pandoc.org) turns them into a static website, with maths as MathML and TikZ diagrams drawn by TeX as SVG. The rest is a thin layer of our own in [`site/`](site/README.md).
 
 **Adding content:** [CONTRIBUTING.md](CONTRIBUTING.md). **Maintaining:** [MAINTAINING.md](MAINTAINING.md). This file covers the build.
+
+## Requirements
+
+| Tool | Version | For |
+|---|---|---|
+| [Pandoc](https://pandoc.org/installing.html) | 3.1.11 or later | the pages, citations, maths |
+| [Python](https://www.python.org/downloads/) | 3.12 or later, standard library only | the build, lint and checks |
+| [TeX Live](https://tug.org/texlive/) with dvisvgm | 2022 or later (not MiKTeX) | diagrams: `amsmath`, `amssymb`, `tikz`, `tikz-cd` |
+| GNU make | 3.81 or later | the commands below |
+| [Git](https://git-scm.com/downloads) | any | the page credits and dates come from the history |
+
+The reference platform is Debian 13: CI builds with exactly the packages in `DEBIAN_PACKAGES` in the [Makefile](Makefile).
 
 ## Quick start
 
 ```bash
 git clone https://github.com/isogeny-crypto/isogeny-crypto.github.io.git
 cd isogeny-crypto.github.io
-npm ci && npm run preview
+make preview
 ```
 
-## Prerequisites
-
-| Tool | Version | For |
-|---|---|---|
-| [Quarto](https://quarto.org/docs/get-started/) | 1.9.38 (pinned in CI) | rendering |
-| [Node.js](https://nodejs.org) | 20+ | TikZ → SVG (`node-tikzjax`) |
-| Python | 3.10+, stdlib only (CI uses 3.10) | lint, link check, contributor fetch, bib check |
-| Git | any | page modification dates |
-
-Windows: use WSL (`scripts/tikz.lua` calls `mkdir -p`).
+Then open http://localhost:8000. `make test` runs everything CI checks: run it before pushing.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `npm ci` | Install Node dependencies from the lockfile |
-| `npm test` | Everything CI checks, in the same order: lint, the changed `references.bib` entries against Crossref, full build, link check. Run it before pushing. |
-| `npm run preview` | Live preview, including draft pages. The first run in a fresh clone does a full render first. |
-| `npm run lint` | Check sources against the CONTRIBUTING.md rules. No build needed. |
-| `npm run format` | Rewrite `references.bib` in the canonical layout (titles wrapped in braces so they render as published) |
-| `npm run build` | Clean full render to `docs/`, as in CI. Leaves out drafts. |
-| `npm run check` | Check internal links and anchors in `docs/` (run after `build`) |
-| `npm run add-scheme -- PAPER NAME --list LIST --disc DISC` | Add a scheme: its `references.bib` entry (from Crossref or the ePrint) and `schemes.yml` line. `--help` for details. |
-| `npm run new-page -- NAME` | Create a scheme's page from its template, as a draft |
-| `npm run reading-list` | Write `papers/reading-list.tex` (gitignored): every scheme paper, as on the home page, with ePrint and DOI links. Compiles the PDF too if `latexmk` and `biber` are installed. |
-| `npm run verify-bib` | Compare `references.bib` with Crossref; `-- --fix` applies the safe fixes. Needs network; answers are cached for a week in `.cache/`. CI runs it, as advice, on entries a PR changes. |
+| `make` or `make build` | Build the site into `docs/` |
+| `make preview` | Build, then serve it at http://localhost:8000 (Ctrl+C stops) |
+| `make lint` | Check the sources: pages, `schemes.yml`, `references.bib`. No build needed. |
+| `make test` | Everything CI checks, in the same order |
+| `make clean` | Delete `docs/` and the diagram cache |
+| `make add-scheme ARGS='…'` | Add a scheme: its `references.bib` entry and `schemes.yml` line |
+| `make new-page ARGS='"NAME"'` | Start a scheme's page from its template |
+| `make format` | Rewrite `references.bib` in its canonical layout |
+| `make verify-bib` | Compare `references.bib` with Crossref (needs the internet) |
+
+Every target, each check included, is listed at the top of the [Makefile](Makefile). The helpers explain their arguments at the top of their file in [`site/tools/`](site/tools/).
+
+## Variables
+
+Set any of them on the command line, for example `make PYTHON=py lint` or `make PORT=8080 preview`.
+
+| Variable | Default | What it is |
+|---|---|---|
+| `PYTHON`, `PANDOC`, `LATEX`, `DVISVGM`, `GIT` | `python3`, `pandoc`, `latex`, `dvisvgm`, `git` | The tools, for one installed elsewhere or under another name |
+| `OUT` | `docs` | Where the site is built |
+| `PORT` | `8000` | The port of `make preview` |
+| `ARGS` | (empty) | Arguments for a helper or a check |
+| `MIN_PANDOC`, `MIN_PYTHON`, `MIN_TEXLIVE` | `3.1.11`, `3.12`, `2022` | The oldest versions the build accepts |
+| `DEBIAN_IMAGE`, `DEBIAN_PACKAGES`, `DEBIAN_PACKAGES_GITHUB` | see the Makefile | CI's platform: the Debian 13 image, pinned by digest, and its packages; the workflows hold copies, which `make test` checks |
+| `PAGELLA_MATH_VERSION` | `1.632` | The version of the maths font shipped in `site/fonts/` |
+
+Two environment variables are read by the tools: `GITHUB_TOKEN`, for `make profiles` (set by CI), and `BIBCHECK_MAILTO`, an email address that `make verify-bib` sends to Crossref for its faster "polite" service.
 
 ## Layout
 
 ```
-index.qmd                 home page: intro, legend, placeholders for the scheme lists
+index.qmd                 home page: introduction, legend, the scheme lists
 schemes.yml               every listed scheme: name, bib key, disc, broken year
-schemes/<section>/*.qmd   one page per scheme (key-establishment, digital-signature)
-references.bib            papers introducing the schemes in schemes.yml (by year)
-templates/                page templates (not rendered); tikzjax-header.html (diagram CSS)
-assets/                   fonts for TikZ SVGs; disc colours (scheme-list.css)
-scripts/
-  lint.py                 source checks (CI, before render)
-  wiki.py                 shared helpers: names, schemes.yml, Crossref/ePrint access
-  format_bib.py           canonical references.bib layout
-  add_scheme.py           npm run add-scheme: bib entry + schemes.yml line
-  new_page.py             npm run new-page: page from its template
-  fetch_contributors.py   pre-render: contributor snippets, mtime sync
-  tikz.lua, tikz2svg.mjs  {.tikz} blocks → cached SVG
-  contributors.lua        appends References + contributors to each page
-  schemes.lua             schemes.yml → home-page scheme lists, broken banners
-  discs.lua               []{r=50 b=50} → coloured disc
-  check_links.py          post-build link and anchor check
-  verify_bib.py           npm run verify-bib: references.bib vs Crossref
-  reading_list.py         npm run reading-list: LaTeX reading list in papers/
-.github/                  CI workflow, issue forms, PR template
+schemes/<list>/*.qmd      one page per scheme (key-establishment, digital-signature)
+references.bib            the papers that introduce the schemes in schemes.yml
+site/                     the build: template, CSS, JavaScript, filters, tools, tests (site/README.md)
+.github/                  CI workflows, issue forms, PR template
 ```
 
-Only `index.qmd` and `schemes/**/*.qmd` are published (`project.render` in `_quarto.yml`). Pages with `draft: true` are left out of the build: they're dropped from the sidebar and search, and links to them become plain text. They do appear in preview.
+Generated, not committed: `docs/` (the site), `.tikz-cache/` (diagrams), `.cache/` (Crossref answers), `.github-profiles.json` (GitHub usernames for the credits).
 
-Generated (gitignored): `docs/`, `.contributors/`, `.tikz-cache/`, `.quarto/`, `.cache/` (Crossref answers).
-
-## Build pipeline
+## How a build works
 
 ```
-quarto render
-├─ pre-render  fetch_contributors.py   (full renders only)
-│    ├─ mtime of each page := its last commit            → "Modified" date
-│    └─ CI only: GitHub API → .contributors/<page path>.md → contributor list
-├─ filters     tikz.lua → contributors.lua → schemes.lua → discs.lua
-└─ output      docs/
+make build → site/build.py
+├─ check the tools and their versions
+├─ each page: pandoc with site/template.html and the Lua filters in site/filters/
+│    maths → schemes → tikz → discs → links → refs → layout, then citeproc and biblinks
+├─ any Pandoc warning stops the build
+├─ search.json (one entry per section), sitemap.xml, robots.txt
+└─ copy site/css/, site/js/ and site/fonts/
 ```
 
-### TikZ
+Each page's credits and its *Modified* date come from git history. What each filter does is at the top of its file.
 
-````markdown
-```{.tikz fig-alt="CSIDH: E_0 maps to E_A and E_B, which both map to E_AB."}
-\usetikzlibrary{arrows.meta}
-\begin{tikzpicture}
-  \node (E0) at (3,4) {$E_0$};  \node (EA) at (0,2) {$E_A$};
-  \node (EB) at (6,2) {$E_B$};  \node (EAB) at (3,0) {$E_{AB}$};
-  \draw[-{Stealth}] (E0) -- node[left] {$[\mathrm{a}]$} (EA);
-  \draw[-{Stealth}] (E0) -- node[right] {$[\mathrm{b}]$} (EB);
-  \draw[-{Stealth}] (EA) -- node[right] {$[\mathrm{b}]$} (EAB);
-  \draw[-{Stealth}] (EB) -- node[left] {$[\mathrm{a}]$} (EAB);
-\end{tikzpicture}
-```
-````
+## CI
 
-- `fig-alt` becomes the diagram's accessible name (`role="img"`, `aria-label`).
-- Only the **first** `\usetikzlibrary{…}` line is used, so list every library in it. `\mathfrak` is unreliable; use `\mathrm`.
-- To resize, change coordinates or use `[scale=…]`. Diagrams are centred and inverted in dark mode.
-- SVGs are cached in `.tikz-cache/` by a hash of the source. CI keeps the cache between runs.
+Three workflows in `.github/workflows/`, each running in the pinned Debian container. Each file opens by saying what it does.
 
-### Citations
-
-- Style: `alpha.csl` (labels like [Cas18]). A missing key is only a Pandoc warning; `npm run lint` is what catches it.
-- Cross-page links use paths (`/schemes/…/x.qmd#anchor`), not `@sec-` references.
-- To refresh the style: `curl -L -o alpha.csl https://raw.githubusercontent.com/citation-style-language/styles/master/din-1505-2-alphanumeric.csl`
-
-### Scheme lists
-
-The home-page lists come from `schemes.yml` (rules in [CONTRIBUTING.md §6.7](CONTRIBUTING.md#67-home-page-lists)). `scripts/schemes.lua` replaces each `::: {.scheme-list list="<list>"}` placeholder in `index.qmd` with that list, sorted by year (taken from `references.bib`) and linked to existing pages. Links to draft pages become plain text in the build. The same filter adds *Broken in YEAR: see Progress.* above the Overview of each page whose scheme has `broken: YEAR`. `schemes.yml` is a strict subset of YAML so that `lint.py` can read it with the standard library.
-
-### Discs
-
-`[]{r=50 b=50}` becomes a conic-gradient disc, filled clockwise from 12 o'clock in r, b, g order. The colours are defined in `assets/scheme-list.css`, and their meaning is in [CONTRIBUTING.md §6.7](CONTRIBUTING.md#67-home-page-lists).
-
-### Contributors
-
-Each page ends with the GitHub handles of everyone who committed to it. Local git only knows names and emails, so the handles come from the GitHub API, and **only CI calls it**: GitHub Actions supplies a token automatically, so there's nothing to set up.
-
-- Local builds (`npm run build`, `npm test`) make no API calls. Pages show *Contributors: listed on the published site.*, or a list fetched earlier.
-- Snippets are matched to pages by **file path** (`.contributors/<page path>.md`), and the build deletes snippets of pages that no longer exist. If a CI fetch fails, the page keeps its previous snippet or shows *Pending GitHub sync…*.
-- To test the fetch locally: `FETCH_CONTRIBUTORS=1 npm run build`. Without a token GitHub allows 60 requests an hour, about one full build.
-
-## CI and deployment
-
-`.github/workflows/deploy.yml` runs on every PR, on pushes to `main`, and on manual dispatch:
-
-1. Lint (fails fast)
-2. PRs only: check the changed `references.bib` entries against Crossref (advisory, never fails)
-3. Restore the TikZ cache
-4. `quarto render`
-5. Link check
-6. **PR:** upload `docs/` as the `site-preview` artifact. **`main`:** publish `docs/` to `gh-pages` as a single orphan commit.
+- `build.yml`: on every push and pull request, `make test`, with the result on the run's Summary page; publishes `main` to the live site, and every push in a fork to that fork's Pages site, its preview.
+- `authorship.yml`: every change has one human author.
+- `links.yml`: once a month, opens an issue if a link that leaves the wiki is dead.
 
 GitHub settings: [MAINTAINING.md](MAINTAINING.md#repository-settings).
 
-**Upgrades:**
-- **Quarto:** bump `version:` in `deploy.yml` and the Prerequisites table together.
-- **Python:** bump `python-version:` in `deploy.yml` and the Prerequisites table together.
-- **node-tikzjax:** `npm update node-tikzjax`, then `rm -rf .tikz-cache` and rebuild.
-
 ## Troubleshooting
 
-| Symptom | Fix |
+| Symptom | What to do |
 |---|---|
-| `HTTP Error 403` with `FETCH_CONTRIBUTORS=1` | GitHub's limit of 60 requests an hour without a token. Wait for it to reset, or build without `FETCH_CONTRIBUTORS`; the build succeeds either way. |
-| Lint error | The message names the file, line and rule. `references.bib` layout errors: `npm run format`. |
-| Link check fails | The log names the page and `href`. Usually a heading was renamed. |
-| Page missing from the build | It has `draft: true`. |
-| Diagram fails to render | Check for unsupported fonts/packages or several `\usetikzlibrary` lines. Test with `echo '<tikz>' \| node scripts/tikz2svg.mjs` |
-| `npm ci` lockfile mismatch | `npm install`, then commit `package-lock.json` |
+| The build says a tool is missing or too old | The message names the tool and where to get it. If it is installed under another name or path, tell make: `make LATEX=/path/to/latex build`. |
+| A lint error | The message names the file, the rule, and the section of the guide to read. For `references.bib` layout: `make format`. |
+| A diagram fails | The message names the page, the diagram and the TeX error, with the line it points at. |
+| The link check fails | The message names the page and the link. Usually a heading was renamed. |
+| Search does nothing | Open the site through `make preview`, not from the files: browsers don't let a page opened from disk load `search.json`. |
 
 ## License and citation
 

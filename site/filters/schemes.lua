@@ -22,7 +22,6 @@ local stringify = pandoc.utils.stringify
 -- Project root, set by the build script.
 local root = os.getenv("WIKI_ROOT")
 
-
 local function read(rel)
   local f = assert(io.open(pandoc.path.join({ root, rel }), "r"), "schemes.lua: can't read " .. rel)
   local text = f:read("a")
@@ -135,7 +134,10 @@ end
 function Pandoc(doc)
   local input = PANDOC_STATE.input_files[1]
   if not input or input == "" then return nil end
-  local list, page = pandoc.path.make_relative(pandoc.path.normalize(pandoc.path.join({pandoc.system.get_working_directory(), input})), root):match("^schemes/([^/]+)/([^/]+)%.qmd$")
+  local path = pandoc.path.join({ pandoc.system.get_working_directory(), input })
+  -- Relative to the root, with / as the separator on every system (Windows uses \).
+  local rel = pandoc.path.make_relative(pandoc.path.normalize(path), root):gsub("\\", "/")
+  local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.qmd$")
   if not list then return nil end
   for _, e in ipairs(load_schemes()[list] or {}) do
     if slug(stringify(e.name or "")) == page and e.broken then

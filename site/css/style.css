@@ -9,7 +9,7 @@
   font-display: swap;
 }
 
-/* Each colour is light-dark(light, dark). The page follows the system's
+/* Each color is light-dark(light, dark). The page follows the system's
    setting, unless the reader chose with the switch (data-theme on <html>). */
 :root {
   color-scheme: light dark;
@@ -18,11 +18,11 @@
   --muted: light-dark(#5b6770, #9aa5ad);
   --line: light-dark(#dde3e8, #2c343b);
   --panel: light-dark(#f6f8fa, #1c2227);
-  /* The palette, the only colours besides the greys above (MAINTAINING.md,
-     step 6). Diagrams use the same five under these names (filters/tikz.lua):
-     each dark value is what the diagrams' dark-mode filter below makes of the
-     light one. Every pair is told apart with any colour vision, and each is
-     at least 5:1 against the page; site/tests/test_accessibility.py checks. */
+  /* The palette, the only colors besides the grays above. Diagrams use the
+     same five under these names (filters/tikz.lua): each dark value is what
+     the diagrams' dark-mode filter below makes of the light one. Every pair
+     is told apart with any color vision, and each is at least 5:1 against
+     the page; site/tests/test_colors.py checks. */
   --blue: light-dark(#0000ff, #c8c8ff);
   --teal: light-dark(#007e5e, #4baf96);
   --brown: light-dark(#642204, #ecb79f);
@@ -57,11 +57,12 @@ body {
 a { color: var(--link); text-underline-offset: 0.15em; }
 
 /* Citations, [CLMP18], are green with a dotted underline, so they differ from
-   links to other pages and sections (solid underline) by more than colour. */
+   links to other pages and sections (solid underline) by more than color. */
 a[role="doc-biblioref"] { color: var(--cite); text-decoration-style: dotted; }
 a[role="doc-biblioref"]:hover { text-decoration-style: solid; }
 
-/* Links that leave the wiki end in an arrow; screen readers hear "external". */
+/* Links that leave the wiki end in an arrow; screen readers hear "external".
+   The address is the site's own, SITE_URL in site/tools/wiki.py. */
 a[href^="http"]:not([href^="https://isogeny-crypto.github.io"])::after {
   content: "\2197" / " (external)";
   display: inline-block; margin-left: 0.15em; font-size: 0.8em; text-decoration: none;
@@ -186,9 +187,9 @@ pre { overflow-x: auto; }
 /* Scheme lists and discs */
 .unlisted-schemes ul { list-style: none; padding-left: 0; }
 .unlisted-schemes li { margin: 0.25em 0; }
-/* Discs (filters/discs.lua): each ingredient a palette colour and a pattern,
-   whose marks are the page's colour. Kept in Windows contrast themes, where
-   they would otherwise lose their colours. */
+/* Discs (filters/discs.lua): each ingredient a palette color and a pattern,
+   whose marks are the page's color. Kept in Windows contrast themes, where
+   they would otherwise lose their colors. */
 .scheme-disc {
   width: 1em; height: 1em; margin-right: 0.5em; vertical-align: -0.15em;
   forced-color-adjust: none;

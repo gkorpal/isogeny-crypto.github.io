@@ -3,7 +3,7 @@
 
   make test-html     (runs: python3 site/tests/test_html.py docs, after make build)
 
-Replaces tidy (MAINTAINING.md, step 5). Each page must pass:
+Each page must pass:
 
   doctype        it starts with <!DOCTYPE html>
   nesting        every element is closed, in order, inside <svg> and <math> too
@@ -203,7 +203,7 @@ RAW = "Text.\n\n<script>alert(1)</script>\n\n<b>bold</b> and `<i>raw</i>`{=html}
 
 
 def convert(reader):
-    r = subprocess.run([PANDOC, "--from", reader, "--to", "html5"], input=RAW, capture_output=True, text=True)
+    r = subprocess.run([PANDOC, "--from", reader, "--to", "html5"], input=RAW, capture_output=True, encoding="utf-8")
     return r.stdout
 
 

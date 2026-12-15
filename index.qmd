@@ -16,8 +16,6 @@ To engage with the community, consider joining activities such as the [Isogeny C
 
 ## Cryptographic Schemes
 
-<!-- The scheme lists below are generated from schemes.yml when the site renders: add or change schemes there (CONTRIBUTING.md §6.7, or `npm run add-scheme`). -->
-
 This wiki aims to cover all peer-reviewed isogeny-based key establishment schemes (key exchange, PKE, KEM, etc.) and digital signature schemes.
 
 **Legend:** []{r=100} torsion points; []{b=100} quaternion algebra; []{g=100} group action.

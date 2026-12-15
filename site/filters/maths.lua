@@ -1,17 +1,14 @@
 -- maths.lua: maths looks as LaTeX sets it, where Pandoc's MathML differs.
---
 -- The filter rewrites the TeX of every formula before Pandoc converts it.
 --
 -- 1. Brackets stretch only where the TeX says so.
 -- Pandoc 3.1.11 marks every ( ) [ ] | in a formula as stretchy in MathML, so
 -- E_0[2^{2a}] gets brackets as tall as the exponent, which crowd it. In LaTeX
 -- only \left, \right and \middle stretch. Pandoc writes a bracket inside
--- braces, {[}, as not stretchy, so this filter rewrites the TeX of every
--- formula before Pandoc converts it: each plain ( ) [ ] | becomes {(} {)}
--- {[} {]} {|}.
+-- braces, {[}, as not stretchy, so each plain ( ) [ ] | becomes {(} {)} {[}
+-- {]} {|}.
 --
--- 2. Symbols Pandoc writes differently from LaTeX (found in step 4 of the
--- launch plan, checked with Pandoc 3.1.11):
+-- 2. Symbols Pandoc 3.1.11 writes differently from LaTeX:
 --   * a plain * becomes {∗}: Pandoc writes the keyboard asterisk, which sits
 --     high; LaTeX's is the centered ∗ (U+2217);
 --   * \setminus becomes {\smallsetminus}: Pandoc writes a keyboard backslash,
@@ -131,11 +128,7 @@ rewrite = function(s)
           local text
           text, i = optional(s, i, true)
           out[#out + 1] = text
-        elseif TEXT[name] then
-          local text
-          text, i = verbatim_group(s, i)
-          out[#out + 1] = text
-        elseif name == "end" then
+        elseif TEXT[name] or name == "end" then
           local text
           text, i = verbatim_group(s, i)
           out[#out + 1] = text

@@ -34,7 +34,7 @@ body:
   - type: checkboxes
     id: techniques
     attributes:
-      label: Techniques (for the coloured disc)
+      label: Techniques (for the colored disc)
       description: CONTRIBUTING.md §6.7. Tick all that apply.
       options:
         - label: Torsion points

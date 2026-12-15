@@ -15,7 +15,7 @@ searched for by title and first author. An entry with no Crossref record yet
 Each finding has a level:
   fix   safe to apply automatically; --fix writes it to references.bib:
         the doi (exact match only), missing pages/volume/number, and the
-        capitalisation of the title or an author's name
+        capitalization of the title or an author's name
   diff  probably an error that needs a person: wording of the title, authors,
         pages or year differ
   note  worth a look: a possible DOI with a different title, a given name
@@ -71,7 +71,7 @@ def compare_authors(ours, theirs, level):
         else:
             yield level, f"author {i + 1}: '{mine}', source writes '{full}'", None
     if changes:
-        yield "fix", "author capitalisation: " + ", ".join(changes), ("author", " and ".join(fixed))
+        yield "fix", "author capitalization: " + ", ".join(changes), ("author", " and ".join(fixed))
 
 def compare_title(title, theirs, level):
     if wiki.fold(title) != wiki.fold(theirs):
@@ -79,7 +79,7 @@ def compare_title(title, theirs, level):
     elif level == "diff":
         cased = wiki.apply_case(title, theirs)
         if cased and cased != wiki.strip_braces(title):
-            yield "fix", f"title capitalisation: '{cased}'", ("title", cased)
+            yield "fix", f"title capitalization: '{cased}'", ("title", cased)
 
 def check_crossref(etype, fields, work):
     """Yield (level, message, fix) comparing an entry with its Crossref record."""
@@ -141,8 +141,8 @@ def check_entry(etype, key, fields):
 def changed_keys(base):
     """Keys whose entry is new or different from references.bib at git revision base."""
     try:
-        old = subprocess.run(["git", "show", f"{base}:references.bib"], cwd=wiki.ROOT,
-                             capture_output=True, text=True, check=True).stdout
+        old = subprocess.run([wiki.GIT, "show", f"{base}:references.bib"], cwd=wiki.ROOT,
+                             capture_output=True, encoding="utf-8", check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         print(f"verify_bib: can't read references.bib at '{base}'; checking every entry")
         return None

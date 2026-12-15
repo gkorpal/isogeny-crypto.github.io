@@ -7,11 +7,13 @@ name the guide's section to read (wiki.DOCS).
 
   references.bib  canonical format (site/tools/format_bib.py: an entry that
                   differs is printed as it should be written), duplicate keys/URLs/DOIs,
-                  misspelt or missing fields, entries in year order, and
+                  misspelled or missing fields, entries in year order, and
                   only scheme papers (every entry used in schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
   index.qmd       a placeholder for each list in schemes.yml
+  every page      no <!-- comments -->: pages are built without raw HTML, so
+                  a comment would show as text
   schemes/**      filename, frontmatter (no `draft:`), section order, citations
                   that exist, no template leftovers or hand-written "Broken"
                   banner (generated from schemes.yml), page listed in
@@ -33,11 +35,13 @@ from pathlib import Path
 
 import wiki
 from format_bib import format_bib, format_entry, parse
-from wiki import DOCS, LISTS, disc_problem, lua_slug, normalize, parse_schemes
+from wiki import DOCS, GIT, LISTS, disc_problem, frontmatter, lua_slug, normalize, parse_schemes
 
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else wiki.ROOT
 
 SECTIONS = ["Overview", "Scheme Design", "Security Assumptions", "Progress"]
+# Couveignes' and Rostovtsev-Stolbunov's unpublished preprints started the field. They are not
+# scheme papers, so references.bib does not hold them: pages that name them link their ePrints.
 CRS_EPRINTS = {"Couveignes": "eprint.iacr.org/2006/291", "Rostovtsev": "eprint.iacr.org/2006/145"}
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")
 
@@ -50,6 +54,8 @@ BIB_REQUIRED = {
     "article": {"author", "title", "journal", "year", "url"},
     "misc": {"author", "title", "year", "url"},
 }
+
+COMMENT = "remove the <!-- comment -->: pages are built without raw HTML, so it would show as text on the page"
 
 errors, warnings = [], []
 
@@ -176,6 +182,8 @@ index_text = (ROOT / "index.qmd").read_text(encoding="utf-8")
 for lst in LISTS:
     if f'{{.scheme-list list="{lst}"}}' not in index_text:
         report("index.qmd", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}')
+if "<!--" in index_text:
+    report("index.qmd", COMMENT)
 
 # --- scheme pages --------------------------------------------------------
 
@@ -188,9 +196,7 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     if not re.fullmatch(r"[a-z0-9]+\.qmd", path.name):
         report(rel, "filename must be lowercase letters and digits only")
 
-    fm = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    meta = dict(re.findall(r"^(\w[\w-]*):\s*(.*?)\s*$", fm.group(1), re.M)) if fm else {}
-    meta = {k: v.strip("\"'") for k, v in meta.items()}
+    meta, body_start = frontmatter(text)
     if lst in pages:
         pages[lst] += 1
     if "draft" in meta:
@@ -208,9 +214,11 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
         report(rel, "remove the hand-written 'Broken' banner: it is added from schemes.yml ('broken: YEAR')")
     if meta.get("subtitle") == "Expanded Name":
         report(rel, "subtitle is still the template's 'Expanded Name'")
-    raw_body = text[fm.end():] if fm else text
-    if re.search(r"SHORTNAME|YYYY-MM-DD|<!--", raw_body):
-        report(rel, "template placeholders or <!-- comments --> left in the page")
+    raw_body = text[body_start:]
+    if re.search(r"SHORTNAME|YYYY-MM-DD", raw_body):
+        report(rel, "template placeholders (SHORTNAME, YYYY-MM-DD) left in the page")
+    if "<!--" in raw_body:
+        report(rel, COMMENT)
     body = strip_code_and_comments(raw_body)
 
     if re.search(r"^# ", body, re.M):
@@ -269,8 +277,8 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
 
 def repo_files():
     try:
-        out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout
+        out = subprocess.run([GIT, "ls-files", "-co", "--exclude-standard"], cwd=ROOT,
+                             capture_output=True, encoding="utf-8", check=True).stdout
         return [ROOT / f for f in out.splitlines()]
     except (OSError, subprocess.CalledProcessError):  # no git: walk, skipping generated dirs
         skip = {".git", "node_modules", "docs", "_site", ".quarto", ".contributors",

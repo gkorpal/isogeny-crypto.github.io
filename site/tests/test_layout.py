@@ -34,7 +34,7 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent))
-from build import ROOT, SECTIONS, SITE_URL, frontmatter, out_path, pages, sort_key  # noqa: E402
+from build import ROOT, SECTIONS, SITE_URL, out_path, pages, sort_key, title  # noqa: E402
 
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 PUBLISHED = pages()
@@ -118,7 +118,7 @@ def check_sidebar_order(site):
 def check_title_maths(site):
     problems = []
     for page in PUBLISHED:
-        if "$" not in frontmatter(page).get("title", ""):
+        if "$" not in title(page):
             continue
         name = out_path(page).as_posix()
         text = site["pages"][name]
@@ -252,7 +252,7 @@ def swap_first_two_sidebar_items(site):
 
 
 def maths_page():
-    return next(out_path(p).as_posix() for p in PUBLISHED if "$" in frontmatter(p).get("title", ""))
+    return next(out_path(p).as_posix() for p in PUBLISHED if "$" in title(p))
 
 
 def display_maths_page(site):

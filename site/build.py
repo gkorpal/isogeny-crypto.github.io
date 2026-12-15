@@ -30,11 +30,9 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parent   # <root>/site
 ROOT = SITE.parent
 sys.path.insert(0, str(SITE / "tools"))
-from wiki import normalize  # noqa: E402
+from wiki import GIT, REPO_URL, SITE_URL, frontmatter, normalize  # noqa: E402
 
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
-SITE_URL = "https://isogeny-crypto.github.io/"   # for sitemap.xml and robots.txt
-REPO = "https://github.com/isogeny-crypto/isogeny-crypto.github.io"
 # (folder under schemes/, label); the label's list on the home page has the folder's name as its id.
 SECTIONS = [("key-establishment", "Key Establishment"), ("digital-signature", "Digital Signature")]
 ASSETS = ["css", "js", "fonts"]   # folders of site/ copied to the output (without README.md)
@@ -47,9 +45,8 @@ PROFILES = ROOT / ".github-profiles.json"
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 # Pages are Pandoc Markdown without raw HTML: HTML a page contains shows as text,
-# so a page cannot add scripts, styles or frames (MAINTAINING.md, step 6).
+# so a page cannot add scripts, styles or frames.
 READER = "markdown-raw_html-raw_attribute"
-GIT = os.environ.get("GIT", "git")
 
 # --- tools -------------------------------------------------------------------
 
@@ -75,7 +72,7 @@ def as_version(text):
 def reported_version(cmd, pattern):
     """The version `cmd --version` reports, matched by pattern, or None."""
     try:
-        out = subprocess.run([cmd, "--version"], capture_output=True, text=True).stdout
+        out = subprocess.run([cmd, "--version"], capture_output=True, encoding="utf-8", errors="replace").stdout
     except OSError:
         return None
     m = re.search(pattern, out)
@@ -154,14 +151,22 @@ def empty(folder):
 
 # --- pages -------------------------------------------------------------------
 
-def frontmatter(path):
-    m = re.match(r"^---\n(.*?)\n---\n", path.read_text(encoding="utf-8"), re.S)
-    meta = dict(re.findall(r"^(\w[\w-]*):\s*(.*?)\s*$", m.group(1), re.M)) if m else {}
-    return {k: v.strip("\"'") for k, v in meta.items()}
+def meta(page):
+    return frontmatter(page.read_text(encoding="utf-8"))[0]
+
+
+def title(page):
+    """The page's title as written, maths included: '$k$-SIDH'."""
+    return meta(page).get("title", page.stem)
 
 
 def git(*args):
-    return subprocess.run([GIT, "-C", str(ROOT), *args], capture_output=True, text=True).stdout.strip()
+    """git's output. The credits and dates come from the history, so a failure stops the build."""
+    result = subprocess.run([GIT, "-C", str(ROOT), *args], capture_output=True, encoding="utf-8")
+    if result.returncode:
+        sys.exit(f"build: git {args[0]} failed: {result.stderr.strip()}\n"
+                 "The page credits and dates come from the git history: build in a clone of the repository.")
+    return result.stdout.strip()
 
 
 def pages():
@@ -177,7 +182,7 @@ def out_path(page):
 
 def plain_title(page):
     """The page's title as text: '$k$-SIDH' -> 'k-SIDH'."""
-    return frontmatter(page).get("title", page.stem).replace("$", "")
+    return title(page).replace("$", "")
 
 
 def titles_html(all_pages):
@@ -185,20 +190,19 @@ def titles_html(all_pages):
 
     One Pandoc call for all of them: a list with one title per item.
     """
-    source = "".join(f"- {frontmatter(p).get('title', p.stem)}\n" for p in all_pages)
+    source = "".join(f"- {title(p)}\n" for p in all_pages)
     result = subprocess.run([PANDOC, "--from", READER, "--to", "html5", "--mathml", "--wrap=none",
                              "--lua-filter", str(SITE / "filters" / "maths.lua")],
-                            input=source, capture_output=True, text=True)
+                            input=source, capture_output=True, encoding="utf-8")
     items = re.findall(r"<li>(.*?)</li>", result.stdout, re.S)
     if result.returncode or result.stderr.strip() or len(items) != len(all_pages):
         sys.exit(f"build: could not convert the page titles for the sidebar\n{result.stderr}")
-    items = [ANNOTATION.sub(lambda m: m.group(1) + undo_rewrites(m.group(2)) + m.group(3), i) for i in items]
-    return dict(zip(all_pages, items))
+    return dict(zip(all_pages, map(tex_as_written, items)))
 
 
 def sort_key(page):
     """Sidebar order: by title, ignoring maths markup, accents, case and punctuation."""
-    return normalize(frontmatter(page).get("title", page.stem).replace("$", ""))
+    return normalize(plain_title(page))
 
 
 def section_of(page):
@@ -268,7 +272,8 @@ def build_page(page, all_pages, titles, out, env, logins):
         "--lua-filter", str(SITE / "filters" / "biblinks.lua"),   # after citeproc: titles link to url
         "-M", "lang=en",   # English terms in references ("pp.", not the CSL's default German "S.")
         "--mathml",
-        "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"repo={REPO}",
+        "-V", f"root={root}", "-V", f"site-title={SITE_TITLE}", "-V", f"site-url={SITE_URL}",
+        "-V", f"repo={REPO_URL}",
         "-V", f"sidebar={sidebar(all_pages, titles, page, root)}",
         "-o", str(out / rel),
     ]
@@ -285,16 +290,14 @@ def build_page(page, all_pages, titles, out, env, logins):
             args += ["-V", f"contributors={authors}"]
     (out / rel).parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(args, cwd=page.parent, env={**env, "PAGE_ROOT": root},
-                            capture_output=True, text=True)
+                            capture_output=True, encoding="utf-8")
     if result.returncode:
         sys.exit(f"{source or page.relative_to(ROOT).as_posix()}: pandoc failed\n{result.stderr}")
     built = (out / rel).read_text(encoding="utf-8")
-    # Each formula's TeX is kept in its MathML (for copying and screen readers): as written.
-    fixed = ANNOTATION.sub(lambda m: m.group(1) + undo_rewrites(m.group(2)) + m.group(3), built)
+    fixed = tex_as_written(built)
     if fixed != built:
         (out / rel).write_text(fixed, encoding="utf-8")
     return [line for line in result.stderr.splitlines() if line.strip()]
-
 
 
 ANNOTATION = re.compile(r'(<annotation encoding="application/x-tex">)(.*?)(</annotation>)', re.S)
@@ -313,6 +316,11 @@ def undo_rewrites(text):
     for pattern, original in REWRITES:
         text = pattern.sub(original, text)
     return text
+
+
+def tex_as_written(built):
+    """Built HTML whose formulas keep their TeX (for copying and screen readers) as written."""
+    return ANNOTATION.sub(lambda m: m.group(1) + undo_rewrites(m.group(2)) + m.group(3), built)
 
 
 MATH_WARNING = re.compile(r"\[WARNING\] Could not convert TeX math (.*?), rendering as TeX:\n", re.S)
@@ -338,7 +346,7 @@ def as_written(lines):
         if m:
             formula = undo_rewrites(m.group(1))
             again = subprocess.run([PANDOC, "--from", READER, "--to", "html5", "--mathml"],
-                                   input=f"$${formula}$$", capture_output=True, text=True).stderr
+                                   input=f"$${formula}$$", capture_output=True, encoding="utf-8").stderr
             block = [line for line in again.splitlines() if line.strip()] or [
                 f"[WARNING] The formula {formula} converts as written, but not after "
                 "site/filters/maths.lua rewrote its brackets: a bug in that filter."]
@@ -422,7 +430,7 @@ def search_entries(page, built):
         text = " ".join("".join(s["text"]).split())
         if not s["id"] and not text:
             continue
-        entries.append({"page": plain_title(page), "subtitle": frontmatter(page).get("subtitle", ""),
+        entries.append({"page": plain_title(page), "subtitle": meta(page).get("subtitle", ""),
                         "section": " ".join(s["heading"].split()),
                         "url": url + (f"#{s['id']}" if s["id"] else ""), "text": text})
     return entries

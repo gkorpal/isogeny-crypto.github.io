@@ -11,7 +11,7 @@ authors as @username, linked to their GitHub profile; without the file, it
 shows their git names.
 
 The repository asked is GITHUB_REPOSITORY (set by GitHub Actions, so a fork's
-run asks the fork), otherwise isogeny-crypto/isogeny-crypto.github.io. It
+run asks the fork), otherwise the wiki's own (wiki.REPO). It
 makes one request per page author on each run; the token in GITHUB_TOKEN, if
 set, raises GitHub's limit of 60 requests an hour. An email GitHub can't match
 to an account, a bot, or a commit GitHub doesn't have is left out: that
@@ -22,8 +22,7 @@ build goes on.
 The build needs the full history (in CI, a checkout with fetch-depth 0), or
 each page credits only its last author.
 
-Python standard library only. Written from scratch for the wiki; it replaces
-fetch_contributors.py, which was written for Quarto and asked once per page.
+Python standard library only. Written from scratch for the wiki.
 """
 import json
 import os
@@ -33,11 +32,11 @@ import sys
 import urllib.error
 import urllib.request
 
-from wiki import ROOT
+import wiki
+from wiki import GIT, ROOT
 
 OUT = ROOT / ".github-profiles.json"
-REPO = os.environ.get("GITHUB_REPOSITORY") or "isogeny-crypto/isogeny-crypto.github.io"
-GIT = os.environ.get("GIT", "git")
+REPO = os.environ.get("GITHUB_REPOSITORY") or wiki.REPO
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 
 
@@ -46,7 +45,7 @@ def latest_commits():
 
     Renamed pages stay under schemes/, so their old paths are covered too."""
     log = subprocess.run([GIT, "-C", str(ROOT), "log", "--format=%aE%x09%H", "--", "schemes"],
-                         capture_output=True, text=True, check=True).stdout
+                         capture_output=True, encoding="utf-8", check=True).stdout
     commits = {}
     for line in log.splitlines():
         email, _, sha = line.partition("\t")

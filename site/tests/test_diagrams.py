@@ -4,7 +4,7 @@ SVG check, and the ids and sizes it gives diagrams on a page.
 
   make test-diagrams     (runs: python3 site/tests/test_diagrams.py)
 
-Each site/tests/*.md file holds ```{.tikz ...} blocks with two extra
+Each site/tests/diagrams/*.md file holds ```{.tikz ...} blocks with two extra
 attributes, which the filter ignores:
 
   expect="build"    the block must build. All such blocks in a file are built
@@ -73,7 +73,7 @@ def run_page(name, body, fill):
             env.pop(var, None)
         r = subprocess.run([PANDOC, str(page), "--from", "markdown", "--to", "html5",
                             "--lua-filter", str(FILTER), "-o", str(out)],
-                           cwd=root, env=env, capture_output=True, text=True)
+                           cwd=root, env=env, capture_output=True, encoding="utf-8")
         html = out.read_text(encoding="utf-8") if out.exists() else ""
         cached = [p.read_text(encoding="utf-8", errors="replace") for p in files_in(cache)] \
             if cache.exists() else []
@@ -86,7 +86,7 @@ def control(src, fill):
         (Path(tmp) / "d.tex").write_text(preamble() + fill(src) + "\n\\end{document}\n", encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k not in ("openin_any", "openout_any")}
         r = subprocess.run([LATEX, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "d.tex"],
-                           cwd=tmp, env=env, capture_output=True, text=True)
+                           cwd=tmp, env=env, capture_output=True, encoding="utf-8")
         return r.returncode == 0
 
 
@@ -138,7 +138,10 @@ def main():
         def fill(text):
             return text.replace("@SECRET@", secret_file.as_posix()).replace("@MARKER@", marker.as_posix())
 
-        for md in sorted(TESTS.glob("*.md")):
+        files = sorted((TESTS / "diagrams").glob("*.md"))
+        if not files:
+            report(False, "no test diagrams found in site/tests/diagrams/")
+        for md in files:
             cases = list(blocks(md))
             if not cases:
                 report(False, f"{md.name}: no ```{{.tikz}} blocks found")

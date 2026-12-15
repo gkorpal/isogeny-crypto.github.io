@@ -19,20 +19,19 @@ but a person is responsible for every statement. So this fails on:
 This is the portable core: it reads git and plain text, nothing else. On
 GitHub, github_authorship.py adds the pull request's title and description,
 and checks with GitHub's API that every commit is by the person who opened
-the pull request (MAINTAINING.md, step 6).
+the pull request.
 
 If the start of the range doesn't exist here (a clone without origin/main),
 this says so and checks nothing. Python standard library only. Written from
 scratch for the wiki.
 """
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-GIT = os.environ.get("GIT", "git")
-ROOT = Path(__file__).resolve().parents[2]
+from wiki import GIT, ROOT
+
 DEFAULT_RANGE = "origin/main..HEAD"
 SEE = '(see CONTRIBUTING.md, "Authorship and AI")'
 EXEMPT_BOT = "dependabot[bot]"
@@ -63,6 +62,11 @@ def is_exempt_bot(name, email):
     return EXEMPT_BOT in (name or "").lower() or EXEMPT_BOT in (email or "").lower()
 
 
+def only_exempt_paths(files):
+    """Whether a change touches only what the exempt bot may change."""
+    return files is not None and all(f.startswith(EXEMPT_PATHS) for f in files)
+
+
 def check(commits, texts=(), files=None):
     """Problems in `commits` (dicts: sha, name, email, message), the `texts`
     ((label, text) pairs) and the change as a whole (`files`: every path it
@@ -70,7 +74,7 @@ def check(commits, texts=(), files=None):
     problems = []
     for label, text in texts:
         problems += text_problems(label, text)
-    only_github = files is not None and all(f.startswith(EXEMPT_PATHS) for f in files)
+    only_github = only_exempt_paths(files)
     for c in commits:
         where = f"commit {c['sha'][:7]}"
         problems += text_problems(where, c["message"])
@@ -81,7 +85,7 @@ def check(commits, texts=(), files=None):
 
 
 def git(*args, cwd=ROOT):
-    return subprocess.run([GIT, *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+    return subprocess.run([GIT, *args], cwd=cwd, capture_output=True, encoding="utf-8", check=True).stdout
 
 
 def commits_in(revision_range, cwd=ROOT):

@@ -40,8 +40,8 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_authorship import check, commits_in  # noqa: E402
 from github_authorship import run  # noqa: E402
+from wiki import GIT  # noqa: E402
 
-GIT = os.environ.get("GIT", "git")
 PERSON = ("Ada Researcher", "ada@example.org")
 
 
@@ -49,7 +49,7 @@ def git(repo, *args, author=PERSON):
     env = {**os.environ, "GIT_AUTHOR_NAME": author[0], "GIT_AUTHOR_EMAIL": author[1],
            "GIT_COMMITTER_NAME": author[0], "GIT_COMMITTER_EMAIL": author[1],
            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-    return subprocess.run([GIT, *args], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout
+    return subprocess.run([GIT, *args], cwd=repo, env=env, capture_output=True, encoding="utf-8", check=True).stdout
 
 
 def commit_case(message, author=PERSON, path="schemes/page.md"):

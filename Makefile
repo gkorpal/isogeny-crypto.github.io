@@ -5,15 +5,16 @@
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
 #   make test      everything CI checks: lint and its tests, changed bib entries (warnings only),
-#                  authorship, workflows, diagram and maths tests, build, links, layout, HTML,
-#                  accessibility
+#                  authorship, workflows, diagram, maths and color tests, build, links, layout,
+#                  HTML, accessibility
 #   make test-lint      test the lint rules for pages and references.bib
-#   make test-diagrams  test the diagram filter's safety settings, SVG check and colours
+#   make test-diagrams  test the diagram filter's safety settings, SVG check and colors
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
 #   make test-layout    check the built site's layout: sidebar, numbering, search index, sitemap, 404 page
 #   make test-links     test the internal link check on broken copies of the built site
 #   make test-html      check the built pages' HTML: nesting, elements, scripts, links
-#   make test-accessibility  check the built pages and the colours against WCAG 2.2 AA
+#   make test-colors   check the colors: contrast, the palette, the discs (no build needed)
+#   make test-accessibility  check the built pages against WCAG 2.2 AA
 #   make check-authorship    check that the commits on origin/main..HEAD have one human author
 #   make test-authorship     test the authorship check
 #   make test-external  test the external link checker on a local server (no internet)
@@ -26,7 +27,6 @@
 #   make new-page ARGS='"Updatable FESTA"'
 #   make format                    rewrite references.bib in its canonical layout
 #   make verify-bib ARGS='--fix'   check references.bib against Crossref
-#   make reading-list              LaTeX list of every scheme paper, in papers/
 #   make profiles                  GitHub usernames for the page credits (run in CI; optional elsewhere)
 #
 # Every tool path and setting below can be overridden on the command line,
@@ -76,9 +76,9 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 # --- Targets -----------------------------------------------------------------
 
-.PHONY: build preview lint check test test-lint test-diagrams test-maths test-layout test-links test-html \
+.PHONY: build preview lint check test test-lint test-diagrams test-maths test-colors test-layout test-links test-html \
         test-accessibility check-authorship test-authorship test-external check-external test-workflows \
-        clean add-scheme new-page format verify-bib reading-list profiles
+        verify-changed clean add-scheme new-page format verify-bib profiles
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -95,7 +95,7 @@ check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
 test: lint test-lint verify-changed check-authorship test-authorship test-workflows test-diagrams test-maths \
-      test-external build check test-links test-layout test-html test-accessibility
+      test-colors test-external build check test-links test-layout test-html test-accessibility
 
 test-lint:
 	$(PYTHON) site/tests/test_lint.py
@@ -105,6 +105,9 @@ test-diagrams:
 
 test-maths:
 	$(PYTHON) site/tests/test_maths.py
+
+test-colors:
+	$(PYTHON) site/tests/test_colors.py
 
 # These check the site in $(OUT): run make build first (make test does).
 test-layout:
@@ -140,7 +143,6 @@ clean:
 
 # The bibliography entries added or changed since origin/main, checked against Crossref.
 # A difference is a warning, never a failure: the reviewer decides.
-.PHONY: verify-changed
 verify-changed:
 	$(PYTHON) site/tools/verify_bib.py --changed
 
@@ -155,9 +157,6 @@ format:
 
 verify-bib:
 	$(PYTHON) site/tools/verify_bib.py $(ARGS)
-
-reading-list:
-	$(PYTHON) site/tools/reading_list.py $(ARGS)
 
 profiles:
 	$(PYTHON) site/tools/github_profiles.py

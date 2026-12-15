@@ -17,11 +17,12 @@ E_B \arrow[r, "\mathfrak{b}"'] & E_{AB} \supseteq \mathfrak{O}
 \end{tikzpicture}
 ```
 
-The third uses every palette colour, as TikZ options and as `\color` inside
-maths in a node (which dvisvgm's collapse-groups optimizer used to drop), and
-a light tint for an area. The filter fails if any of them is missing.
+The third uses every palette color, as TikZ options and as `\color` inside
+maths in a node (which dvisvgm's collapse-groups optimizer drops, so the
+filter turns it off), and a light tint for an area. The filter fails if any
+of them is missing.
 
-```{.tikz fig-alt="Test: every palette colour, in maths and as lines, with a tinted area." expect="build"}
+```{.tikz fig-alt="Test: every palette color, in maths and as lines, with a tinted area." expect="build"}
 \begin{tikzpicture}
 \fill[teal!15] (-0.5,-0.5) rectangle (6.5,0.5);
 \node at (0,0) {${\color{blue}E_A}$};

@@ -16,7 +16,7 @@ and sorts the answers:
                   and the check does not fail on them.
 
 It prints a Markdown report, each link with the pages it is on, which CI's
-monthly job opens as one issue (step 7 of the launch plan). Requests to one
+monthly job (.github/workflows/links.yml) opens as one issue. Requests to one
 site go one at a time, a second apart; several sites are visited at once. The
 User-Agent names no person. It needs the network, so `make test` doesn't run it.
 
