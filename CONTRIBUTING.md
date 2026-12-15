@@ -127,7 +127,7 @@ These `##` sections, in this order:
 - MathJax only, for screen-reader accessibility: `$…$` inline, `$$…$$` display. No images of equations, and don't override `html-math-method`.
 - Diagrams are optional. Add one only when the paper has a figure illustrating the protocol and it helps the reader.
 - Diagrams are ` ```{.tikz fig-alt="…"} ` blocks (syntax in [README](README.md#tikz)). `fig-alt` is required: a one- or two-sentence description for screen readers.
-- In TikZ, use `\mathrm`, not `\mathfrak`, and put every library in a single `\usetikzlibrary{…}` line.
+- In TikZ, write symbols as the text does (`\mathfrak` works), and put every library in a single `\usetikzlibrary{…}` line.
 - Redraw the paper's figure faithfully. Don't rely on colour alone, because dark mode inverts it.
 
 ### 6.4 Links and citations

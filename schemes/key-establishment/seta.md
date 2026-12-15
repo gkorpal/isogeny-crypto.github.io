@@ -52,7 +52,7 @@ Let $\lambda$ be the computational security parameter. A Séta instance requires
         ([xshift=-0.15cm]EL.north);
 
     \draw[magentaarr] ([xshift=0.15cm]EL.north) --
-        node[right, magenta]{$\widehat{\phi}$}
+        node[right, magenta]{$\hat{\phi}$}
         ([xshift=0.15cm]E0L.south);
 
     %% RIGHT DIAGRAM
@@ -61,12 +61,12 @@ Let $\lambda$ be the computational security parameter. A Séta instance requires
     % main loop
     \draw[blue, thick, -{Stealth}]
         (ER) to[out=40, in=140, looseness=30]
-        node[above right, blue, pos=0.2]{$\phi\circ\theta\circ\widehat{\phi}$} (ER);
+        node[above right, blue, pos=0.2]{$\phi\circ\theta\circ\hat{\phi}$} (ER);
 
     % shifted loop
     \draw[magenta, thick, -{Stealth}]
         (ER) to[out=60, in=160, looseness=30]
-        node[above left, magenta, pos=0.8]{$\phi\circ\theta\circ\widehat{\phi}+[d]$} (ER);
+        node[above left, magenta, pos=0.8]{$\phi\circ\theta\circ\hat{\phi}+[d]$} (ER);
     \end{tikzpicture}
    ```
    The receiver calculates the action of the endomorphism $\tau = \phi \circ \theta \circ \hat{\phi} + [d]$ on the $N$-torsion of $E_c$. Because the degree of the pushed-forward trace-zero endomorphism $\phi \circ	\theta \circ \hat{\phi}$ is designed to be $N^2e - d^2$, adding $[d]$ shifts the degree of $\tau$ to exactly $N^2e$.

@@ -27,16 +27,16 @@ The C-SiGamal scheme utilizes the free and transitive group action of an ideal c
   \node (abE0)  at (6,  -2) {$(E_4, P_4)$};
   \node (bE0m)  at (0,  -4)  {$(E_3, P_3')$};
   \node (abE0m2) at (6,  -4.5)  {$(E_4, (2\mu+1)P_{E_4})$};
-  \node (abE0m) at (6,  -6)  {$(E_4, \mathrm{a}P_3')$};
+  \node (abE0m) at (6,  -6)  {$(E_4, \mathfrak{a}P_3')$};
 
   % E0 -> aE0 (solid, top)
-  \draw[arr] (E0) -- node[above, font=\small]{$\mathrm{a}$} (aE0);
+  \draw[arr] (E0) -- node[above, font=\small]{$\mathfrak{a}$} (aE0);
 
   % E0 -> bE0 (dotted, left)
-  \draw[dotted arr] (E0) -- node[left, font=\small]{$\mathrm{b}$} (bE0);
+  \draw[dotted arr] (E0) -- node[left, font=\small]{$\mathfrak{b}$} (bE0);
 
   % aE0 -> abE0 (dotted, right)
-  \draw[dotted arr] (aE0) -- node[right, font=\small]{$\mathrm{b}$} (abE0);
+  \draw[dotted arr] (aE0) -- node[right, font=\small]{$\mathfrak{b}$} (abE0);
 
   % bE0 -> bE0m (dotted, left)
   \draw[dotted arr] (bE0) -- node[left, font=\small]{$[\mu^*]$} (bE0m);
@@ -45,7 +45,7 @@ The C-SiGamal scheme utilizes the free and transitive group action of an ideal c
   \draw[double, double distance=2pt, thick] (abE0m2) -- (abE0m);
 
   % bE0m -> abE0m (curved, solid)
-  \draw[arr] (bE0m) to[bend right=20] node[below, font=\small]{$\mathrm{a}$} (abE0m);
+  \draw[arr] (bE0m) to[bend right=20] node[below, font=\small]{$\mathfrak{a}$} (abE0m);
 
 \end{tikzpicture}
 ```

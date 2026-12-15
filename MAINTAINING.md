@@ -49,7 +49,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 6. Checks
 - [x] 7. CI and deployment
 - [x] 8. Portability and maintainability
-- [ ] 9. Switch over
+- [x] 9. Switch over
 - [ ] 10. Browser trial
 - [ ] 11. Documentation
 - [ ] 12. Fresh local trial
@@ -722,6 +722,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 - **A leftover `.qmd` file is a lint error.** *Why:* a page written from the old instructions would otherwise go unbuilt without anyone noticing. Lint rejects `draft:` for the same reason.
 - **The renames are committed on their own.** *Why:* the credits come from `git log --follow`, which relies on git seeing each file as a rename.
 - **Without JavaScript, the search box is hidden** (agreed 2026-12-16, while doing the step), as the phone menu's button is: it would show and do nothing. Both use CSS media queries, `(scripting: none)` and `(scripting: enabled)`, so pages don't flash on load; `test_layout.py` checks both (`menu`, `search box`). A browser without the `scripting` feature shows the sidebar and the search box, as before.
+- **Diagram symbols match the text** (agreed 2026-12-16, while doing the step; symbols only, not typos, which wait for the content checks). CSIGamal, SiGamal and SimS used `\mathrm{a}`, `\mathrm{b}` for the ideals, a workaround from node-tikzjax, which couldn't draw `\mathfrak`; they now use `\mathfrak{a}`, `\mathfrak{b}` as the text does. SimS's `DLP` is upright (`\mathrm{DLP}`), and Séta's diagram uses `\hat{\phi}` as its text does. CONTRIBUTING.md's "use `\mathrm`, not `\mathfrak`" is gone. Three differences that need the paper are left for the human text-quality check, not marked in the pages: SiGamal's scalar $[\mu]$ against the text's $2\mu + 1$, SimS's $m'$ against the text's $M'$, and QFESTA's $\psi_1$, $\psi_2$, which the text doesn't define. Prime placement (`P_3'` against `P'_3`) renders the same in TeX and is left alone.
 - **"Modified" dates are left as they are** (agreed 2026-12-16): every page shows the date of this step's rename and link edits, since the date is the last commit that touched the file.
 - **How it was done** (step 9): the rename commit (`3b98bb4`) holds 29 renames at 100% similarity; afterwards every page's history was one commit longer with the same first commit, and its credits unchanged. The live `sitemap.xml` and the new one list the same 27 URLs (checked 2026-12-16).
 - **CI's package sources** (run 49538557413, 2026-12-16): `deb.debian.org`, suites `trixie`, `trixie-updates` and `trixie-security`; the snapshot addresses in the image's sources are comments. So each run installs the tools with Debian's latest security fixes, and *Secure* in README.md says so. Packages already in the image that the tools don't pull in stay at the pinned digest: CI runs no `apt-get upgrade`.

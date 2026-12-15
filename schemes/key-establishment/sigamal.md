@@ -26,19 +26,19 @@ The SiGamal scheme operates by sending plaintexts embedded as points through hid
   \node (aE0)  at (6,   0) {$(E_1,P_1)$};
   \node (bE0)  at (0,  -3) {$(E_3, P_3)$};
   \node (abE0) at (6,  -3) {$(E_4, P_4)$};
-  \node (abE0b) at (6, -5) {$(E_4, \mathrm{a}P_3)$};
+  \node (abE0b) at (6, -5) {$(E_4, \mathfrak{a}P_3)$};
 
   % E0 -> aE0 (solid, top)
-  \draw[arr] (E0) -- node[above, font=\small]{$\mathrm{a}$} (aE0);
+  \draw[arr] (E0) -- node[above, font=\small]{$\mathfrak{a}$} (aE0);
 
   % E0 -> bE0 (dotted, left)
-  \draw[dotted arr] (E0) -- node[left, font=\small]{$\mathrm{b}$} (bE0);
+  \draw[dotted arr] (E0) -- node[left, font=\small]{$\mathfrak{b}$} (bE0);
 
   % aE0 -> abE0 (dotted, right)
-  \draw[dotted arr] (aE0) -- node[right, font=\small]{$[\mu]\circ\mathrm{b}$} (abE0);
+  \draw[dotted arr] (aE0) -- node[right, font=\small]{$[\mu]\circ\mathfrak{b}$} (abE0);
 
   % bE0 -> abE0b (curved, solid)
-  \draw[arr] (bE0) to[bend right=20] node[below, font=\small]{$\mathrm{a}$} (abE0b);
+  \draw[arr] (bE0) to[bend right=20] node[below, font=\small]{$\mathfrak{a}$} (abE0b);
 
 \end{tikzpicture}
 ```

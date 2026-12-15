@@ -24,22 +24,22 @@ SimS operates over a supersingular elliptic curve $E_0 : y^2 = x^3 + x$ defined 
 
   % Nodes
   \node[box] (E0) at (0, 0) {$E_0$};
-  \node[box] (E1) at (6, 0) {$E_1 = {\color{magenta}[\mathrm{a}]}E_0$};
-  \node[box] (E3) at (0, -4) {$E_3 = {\color{blue}[\mathrm{b}]}E_0$};
-  \node[box] (E4top) at (6, -2.2) {${\color{blue}E_4} = {\color{blue}[\mathrm{b}]}E_1,$\\$P_4 = {\color{blue}[2m+1]P_{E_4}}$};
-  \node[box] (E4bot) at (6, -4) {${\color{magenta}E_4} = {\color{magenta}[\mathrm{a}]}E_3,$\\${\color{magenta}m'} = DLP(P_4, {\color{magenta}P_{E_4}})$};
+  \node[box] (E1) at (6, 0) {$E_1 = {\color{magenta}[\mathfrak{a}]}E_0$};
+  \node[box] (E3) at (0, -4) {$E_3 = {\color{blue}[\mathfrak{b}]}E_0$};
+  \node[box] (E4top) at (6, -2.2) {${\color{blue}E_4} = {\color{blue}[\mathfrak{b}]}E_1,$\\$P_4 = {\color{blue}[2m+1]P_{E_4}}$};
+  \node[box] (E4bot) at (6, -4) {${\color{magenta}E_4} = {\color{magenta}[\mathfrak{a}]}E_3,$\\${\color{magenta}m'} = \mathrm{DLP}(P_4, {\color{magenta}P_{E_4}})$};
 
   % E0 -> E1 (magenta, top)
-  \draw[magentaarr] (E0) -- node[above, magenta]{$[\mathrm{a}]$} (E1);
+  \draw[magentaarr] (E0) -- node[above, magenta]{$[\mathfrak{a}]$} (E1);
 
   % E0 -> E3 (blue, left)
-  \draw[bluearr] (E0) -- node[left, blue]{$[\mathrm{b}]$} (E3);
+  \draw[bluearr] (E0) -- node[left, blue]{$[\mathfrak{b}]$} (E3);
 
   % E1 -> E4top (blue, right)
-  \draw[bluearr] (E1) -- node[right, blue]{$[\mathrm{b}]$} (E4top);
+  \draw[bluearr] (E1) -- node[right, blue]{$[\mathfrak{b}]$} (E4top);
 
   % E3 -> E4bot (magenta, bottom)
-  \draw[magentaarr] (E3) -- node[above, magenta]{$[\mathrm{a}]$} (E4bot);
+  \draw[magentaarr] (E3) -- node[above, magenta]{$[\mathfrak{a}]$} (E4bot);
 
 \end{tikzpicture}
 ```
