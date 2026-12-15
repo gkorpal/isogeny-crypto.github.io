@@ -724,6 +724,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 - **Without JavaScript, the search box is hidden** (agreed 2026-12-16, while doing the step), as the phone menu's button is: it would show and do nothing. Both use CSS media queries, `(scripting: none)` and `(scripting: enabled)`, so pages don't flash on load; `test_layout.py` checks both (`menu`, `search box`). A browser without the `scripting` feature shows the sidebar and the search box, as before.
 - **"Modified" dates are left as they are** (agreed 2026-12-16): every page shows the date of this step's rename and link edits, since the date is the last commit that touched the file.
 - **How it was done** (step 9): the rename commit (`3b98bb4`) holds 29 renames at 100% similarity; afterwards every page's history was one commit longer with the same first commit, and its credits unchanged. The live `sitemap.xml` and the new one list the same 27 URLs (checked 2026-12-16).
+- **CI's package sources** (run 49538557413, 2026-12-16): `deb.debian.org`, suites `trixie`, `trixie-updates` and `trixie-security`; the snapshot addresses in the image's sources are comments. So each run installs the tools with Debian's latest security fixes, and *Secure* in README.md says so. Packages already in the image that the tools don't pull in stay at the pinned digest: CI runs no `apt-get upgrade`.
 
 **10. Browser trial** (maintainer)
 
