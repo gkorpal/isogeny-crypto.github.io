@@ -47,7 +47,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 4. Page layout features
 - [x] 5. Content rules and tools
 - [x] 6. Checks
-- [ ] 7. CI and deployment
+- [x] 7. CI and deployment
 - [ ] 8. Portability and maintainability
 - [ ] 9. Switch over
 - [ ] 10. Browser trial
@@ -566,11 +566,12 @@ Rewrite `.github/workflows/`:
 - **No Windows or macOS CI job** (changes the *Reference platform* decision). Step 8 becomes an audit for portability and maintainability instead.
 - **Actions,** pinned to SHAs read from GitHub on 2026-12-15: `actions/checkout` v7.0.1, `actions/upload-pages-artifact` v5.0.0, `actions/deploy-pages` v5.0.1. All are GitHub's own; none is third-party. `upload-pages-artifact` leaves out hidden files, so the build's `.wiki-build` marker isn't published.
 - **Permissions:** `contents: read` for every job; `pages: write` and `id-token: write` for the deploy job only; `pull-requests: read` for authorship; `issues: write` for the link job. No secrets.
-- **The `github-pages` environment** (checked 2026-12-15; corrected the same day): with "GitHub Actions" as the Pages source, GitHub protects the environment "by default" (`actions/deploy-pages` README), letting only the default branch deploy. A first reading of GitHub's docs had concluded there was no rule; that was wrong. So a fork's preview from any branch but `main` is refused until the fork allows it: *Settings → Environments → github-pages → Deployment branches and tags → No restriction*. Step 10's fork setup includes it; the maintainer's fork test in step 7 confirms it. In the org's repository the default is what we want: step 13 checks it is `main` only.
+- **The `github-pages` environment** (checked 2026-12-15; corrected the same day): with "GitHub Actions" as the Pages source, GitHub protects the environment "by default" (`actions/deploy-pages` README), letting only the default branch deploy. A first reading of GitHub's docs had concluded there was no rule; that was wrong. So a fork's preview from any branch but `main` is refused until the fork allows it: *Settings → Environments → github-pages → Deployment branches and tags → No restriction*. Step 10's fork setup includes it. Confirmed in the maintainer's fork (2026-12-15): with the environment deleted and the Pages source set to "GitHub Actions" again, GitHub recreated `github-pages` at once with one deployment branch rule, `main` (API: `custom_branch_policies: true`, branch policy `main`). So the setting is needed in every fork. In the org's repository the default is what we want: step 13 checks it is `main` only.
 - **Scheduled workflows** are switched off by GitHub in a public repository after 60 days with no activity, and in forks by default. If the monthly job stops, switch it on again in the *Actions* tab.
 - **How it was done** (step 7):
   - The first CI run failed in `make profiles`: git refused the checkout ("dubious ownership"), because `actions/checkout` marks the folder as safe only in a temporary git configuration, and in the container the folder belongs to another user. Each workflow now runs `git config --global --add safe.directory "$GITHUB_WORKSPACE"` after the checkout.
   - For step 8: `git()` in `site/build.py` ignores git's errors, so a build where git fails publishes pages without credits and says nothing. It should stop with a message instead.
+- **Result** (2026-12-15): pushes to `pandoc-build` build green (run 49494611012; deploy skipped, as intended). The maintainer's fork published a preview from the branch `step7-test` (run 49496324557, build and deploy green) at https://gkorpal.github.io/isogeny-crypto.github.io/: the pages, stylesheet, script, search index and diagrams are served, links work under the fork's subpath, and the credits show `@gkorpal`.
 - **Checked before the second push** (2026-12-15), from each action's README, source and open issues:
   - `upload-pages-artifact` runs in the container: it needs GNU `tar` and `sh`, both in Debian, and writes to `$RUNNER_TEMP`, which points inside the container. An open issue (#20, 2022) reported container paths going wrong in an older version, before the runner's fix; not reproduced since, so the fork test is the proof.
   - `deploy-pages` runs on the host, needs `pages: write` and `id-token: write`, and the `github-pages` environment (above).
