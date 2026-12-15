@@ -81,7 +81,7 @@ CORE = [
     ("prose", lambda: commit_case("Redraw the diagram\n\nThe old one was generated with Sage."), None),
     ("bot author", lambda: commit_case("Update", author=("helper[bot]", "1+helper[bot]@users.noreply.github.com")),
      "is a bot"),
-    ("dependabot", lambda: commit_case("Bump an action", author=BOT, path=".github/workflows/deploy.yml"), None),
+    ("dependabot", lambda: commit_case("Bump an action", author=BOT, path=".github/workflows/build.yml"), None),
     ("dependabot page", lambda: commit_case("Bump", author=BOT), "is a bot"),
     ("text", lambda: check([], [("the pull request's description", "Thanks!\nCo-Authored-By: X <x@y.z>")]),
      "the pull request's description: it names a co-author"),
@@ -127,7 +127,7 @@ GITHUB = [
     ("dependabot PR", lambda: layer("pull_request", pr_event(opener="dependabot[bot]", type_="Bot"), api_for(
         [{**gh_commit("a", "dependabot[bot]", BOT[1], type_="Bot"),
           "commit": {"author": {"name": BOT[0], "email": BOT[1]}, "message": "Bump an action"}}],
-        files=(".github/workflows/deploy.yml",))), None),
+        files=(".github/workflows/build.yml",))), None),
     ("push", lambda: layer("push", {"before": "1" * 40, "after": "2" * 40, "commits": [
         {"id": "3" * 40, "author": {"name": "Ada", "email": "ada@example.org"},
          "message": "Merge\n\nCo-authored-by: X <x@y.z>", "modified": ["schemes/page.md"]}]}),

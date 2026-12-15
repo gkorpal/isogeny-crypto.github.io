@@ -21,9 +21,14 @@ Each finding has a level:
   note  worth a look: a possible DOI with a different title, a given name
         that differs, an ePrint whose title or authors differ
 
-Exits 1 if any diff remains. Needs network access the first time; answers
-are cached for a week. Optional: set BIBCHECK_MAILTO to an email address to
-use Crossref's faster "polite" pool (sent to Crossref only).
+Exits 1 if any diff remains, except with --changed (make test, CI): there a
+diff is a warning, printed as a "warning:" line naming the entries, and the
+exit code is 0, because Crossref and an entry can differ for good reasons
+(an ePrint title, say). The reviewer decides.
+
+Needs network access the first time; answers are cached for a week. Optional:
+set BIBCHECK_MAILTO to an email address to use Crossref's faster "polite"
+pool (sent to Crossref only).
 """
 import argparse
 import re
@@ -171,6 +176,7 @@ def main():
                 return 0
 
     counts = {"fix": 0, "diff": 0, "note": 0}
+    differ = []
     for item in entries:
         _, etype, key, field_list = item
         if key not in selected:
@@ -182,6 +188,8 @@ def main():
         print(f"[{key}]")
         for level, message, fix in findings:
             counts[level] += 1
+            if level == "diff" and key not in differ:
+                differ.append(key)
             if level == "fix" and args.fix:
                 fields[fix[0]] = fix[1]
                 level = "fixed"
@@ -194,6 +202,11 @@ def main():
     print(f"\nverify_bib: {len(selected)} entries checked: {counts['diff']} diff, {counts['note']} note, "
           + (f"{counts['fix']} fixed." if args.fix else
              f"{counts['fix']} fix" + (" (apply with --fix)." if counts["fix"] else ".")))
+    if args.changed and differ:
+        print(f"verify_bib: warning: {', '.join(differ)} {'differs' if len(differ) == 1 else 'differ'} "
+              f"from Crossref; the reviewer decides "
+              f"(see {wiki.DOCS['bibliography']}).")
+        return 0
     return 1 if counts["diff"] else 0
 
 if __name__ == "__main__":
@@ -201,5 +214,6 @@ if __name__ == "__main__":
         sys.exit(main())
     except urllib.error.URLError as e:
         # With --changed (CI, make test) the check is advisory: don't fail on an outage.
-        print(f"verify_bib: network error ({e}); try again later.", file=sys.stderr)
+        print(f"verify_bib: {'warning: ' if '--changed' in sys.argv else ''}network error ({e}); "
+              "try again later.", file=sys.stderr)
         sys.exit(0 if "--changed" in sys.argv else 1)

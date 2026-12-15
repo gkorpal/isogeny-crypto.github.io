@@ -4,8 +4,9 @@
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
 #   make lint      check the sources: pages, schemes.yml, references.bib
 #   make check     check the links inside the built site
-#   make test      everything CI checks: lint and its tests, changed bib entries, authorship,
-#                  diagram and maths tests, build, links, layout, HTML, accessibility
+#   make test      everything CI checks: lint and its tests, changed bib entries (warnings only),
+#                  authorship, workflows, diagram and maths tests, build, links, layout, HTML,
+#                  accessibility
 #   make test-lint      test the lint rules for pages and references.bib
 #   make test-diagrams  test the diagram filter's safety settings, SVG check and colours
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
@@ -17,6 +18,7 @@
 #   make test-authorship     test the authorship check
 #   make test-external  test the external link checker on a local server (no internet)
 #   make check-external check the links that leave the wiki (needs the internet; not in make test)
+#   make test-workflows check that the CI workflows install what the pins below say
 #   make clean     delete docs/ and the diagram cache
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
@@ -46,8 +48,18 @@ MIN_PYTHON  = 3.12
 MIN_TEXLIVE = 2022
 
 # CI's reference platform: Debian 13, pinned by digest (read from Docker Hub
-# on 2026-12-14). Changed only in the yearly upgrade window.
+# on 2026-12-14), and the Debian packages that make up the toolchain. Changed
+# only in the yearly upgrade window. The workflows in .github/workflows/ hold
+# copies of both, since a workflow can't read this file; make test-workflows
+# checks that they match.
 DEBIAN_IMAGE = debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+DEBIAN_PACKAGES = git make pandoc python3 texlive-latex-base texlive-latex-recommended \
+                  texlive-pictures texlive-fonts-recommended dvisvgm
+# The GitHub layer only: the monthly link job opens its issue with gh.
+DEBIAN_PACKAGES_GITHUB = gh
+# The GitHub layer's other dependencies are its three actions (checkout,
+# upload-pages-artifact, deploy-pages), pinned to commit SHAs in the workflows,
+# where Dependabot updates them.
 
 # Shipped with the site: TeX Gyre Pagella Math (Debian 13's fonts-texgyre-math
 # 20180621-6 has font version 1.632).
@@ -65,7 +77,7 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 # --- Targets -----------------------------------------------------------------
 
 .PHONY: build preview lint check test test-lint test-diagrams test-maths test-layout test-links test-html \
-        test-accessibility check-authorship test-authorship test-external check-external \
+        test-accessibility check-authorship test-authorship test-external check-external test-workflows \
         clean add-scheme new-page format verify-bib reading-list profiles
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
@@ -82,8 +94,8 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint test-lint verify-changed check-authorship test-authorship test-diagrams test-maths test-external \
-      build check test-links test-layout test-html test-accessibility
+test: lint test-lint verify-changed check-authorship test-authorship test-workflows test-diagrams test-maths \
+      test-external build check test-links test-layout test-html test-accessibility
 
 test-lint:
 	$(PYTHON) site/tests/test_lint.py
@@ -120,10 +132,14 @@ test-authorship:
 test-external:
 	$(PYTHON) site/tests/test_external.py
 
+test-workflows:
+	$(PYTHON) site/tests/test_workflows.py
+
 clean:
 	$(PYTHON) site/build.py --clean $(OUT)
 
 # The bibliography entries added or changed since origin/main, checked against Crossref.
+# A difference is a warning, never a failure: the reviewer decides.
 .PHONY: verify-changed
 verify-changed:
 	$(PYTHON) site/tools/verify_bib.py --changed

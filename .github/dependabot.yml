@@ -1,0 +1,14 @@
+# Dependabot: security updates only (MAINTAINING.md, "Upgrades").
+#
+# open-pull-requests-limit: 0 turns off version updates of the workflows'
+# actions; everything else waits for the yearly upgrade window in December.
+# Security updates are a repository setting (Settings, Code security,
+# Dependabot security updates) and ignore this limit.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0

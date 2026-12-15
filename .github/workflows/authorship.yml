@@ -1,0 +1,49 @@
+# Check that every change has one human author (CONTRIBUTING.md, "Authorship and AI").
+#
+# Runs on every push, and on every pull request, also when its title or
+# description is edited, which is why it is apart from the build: editing a
+# description doesn't rebuild the site. site/tools/github_authorship.py checks
+# the pull request's commits, title and description with GitHub's API, or the
+# pushed commits. `make check-authorship` is the same check without GitHub.
+#
+# The image is a copy of DEBIAN_IMAGE in the Makefile, and the packages come
+# from DEBIAN_PACKAGES; `make test-workflows` checks both.
+
+name: Authorship
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: authorship-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  authorship:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    env:
+      LANG: C.UTF-8
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git python3 > /dev/null
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # a push of many commits is read from the history
+
+      - name: Check that every change has one human author
+        run: python3 site/tools/github_authorship.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

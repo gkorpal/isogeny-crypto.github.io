@@ -48,7 +48,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 5. Content rules and tools
 - [x] 6. Checks
 - [ ] 7. CI and deployment
-- [ ] 8. Portability
+- [ ] 8. Portability and maintainability
 - [ ] 9. Switch over
 - [ ] 10. Browser trial
 - [ ] 11. Documentation
@@ -60,7 +60,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - **One step per work session, in order.**
   - Work happens on the branch `pandoc-build`, created in step 1 from `prototype-pandoc`.
   - `main` stays as it is until the switch-over in step 9, so `pandoc-build` needs no rebasing.
-  - CI does not run on pushes to this branch until step 7 changes the workflow's triggers, so check locally with `make test`.
+  - Until step 7, CI did not run on pushes to this branch. From step 7 on, every push runs `make test` in CI; check locally with `make test` first.
 - **Agents plan, get approval, then work in the repository.**
   - The plan lives in this file, in Git. Agents keep it up to date here, not in an assistant's plan mode or memory.
   - Before any work, the session proposes its plan, worked out from what it knows. It runs no trials or experiments to prepare the plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
@@ -138,8 +138,8 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
 - **Reference platform: Debian stable.**
   - CI runs in a `debian:13` container pinned by digest, using Debian packages only: `pandoc python3 make git texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm` (`tidy` dropped in step 5).
   - Contributors on other systems need Pandoc 3.1.11+, Python 3.12+, TeX Live 2022+ with dvisvgm (not MiKTeX or other TeX distributions; changed in step 2), make, and Git.
-  - Maintainers test only Debian. A CI job builds on Windows and macOS when the build system changes.
-  - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions.
+  - Maintainers and CI test only Debian (changed in step 7: the Windows and macOS CI job is dropped). The other systems are documented routes, marked untested; breakage there is found when a contributor reports it.
+  - *Why:* Debian holds versions fixed for about two years and ships only security fixes. The same packages run locally and in CI, so nothing drifts. Stating requirements, rather than an operating system, keeps the build open to Windows, macOS and other distributions. A CI job for those would have needed install scripts for TeX on each, the most fragile part of CI, to test routes maintainers don't support.
 - **Local setup in the guides:** the requirements list is the contract. Each system gets its own package-manager route, and **only Debian is guaranteed**.
   - **Debian** (guaranteed) and Ubuntu: `apt`.
   - **Windows:** WSL with Debian (`wsl --install -d Debian`, then the `apt` line) is the guaranteed route. A native installation with `winget` is shown as untested.
@@ -149,7 +149,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - Every untested route also links each tool's official download page, so readers can work out the equivalent for anything not covered.
   - Package names differ between managers. The session writing them checks each against the manager's own search (`winget search`, formulae.brew.sh, packages.fedoraproject.org, software.opensuse.org, archlinux.org/packages) and records the date checked.
   - *Why:* people should be able to work on their own system with minimal effort, while support stays limited to the one route maintainers test.
-- **Commands:** a Makefile (`make build`, `preview`, `lint`, `check`, `test`, `clean`, plus the helpers). It holds the pins. Tool paths can be overridden (`make PYTHON=py lint`). Recipes call only the tools, with no shell tricks.
+- **Commands:** a Makefile (`make build`, `preview`, `lint`, `check`, `test`, `clean`, plus the helpers). It holds the pins, and is the one list of the project's dependencies (step 7): tool minimums, the Debian image and packages, the shipped font, and a note on the GitHub layer's actions. Tool paths can be overridden (`make PYTHON=py lint`). Recipes call only the tools, with no shell tricks.
   - *Why:* short and standard on Linux, macOS and WSL. The overridable paths let other systems adapt without editing files.
 - **Python:** standard library only.
   - *Why:* nothing to install or break beyond Python.
@@ -181,7 +181,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
 - **Upgrades:**
   - Actions are pinned to commit SHAs.
   - Dependabot handles security updates only.
-  - Everything else waits for one upgrade window each January, done on a branch with a diff of the output.
+  - Everything else waits for one upgrade window each December, done on a branch with a diff of the output (changed in step 7 from January: contributions open in December). If GitHub retires an action's runtime before December, those pins are updated then.
   - *Why:* nothing changes silently, and security fixes still arrive promptly.
 - **External links:** a monthly scheduled job opens one issue listing dead links.
   - *Why:* the home page and the *Progress* sections link to many outside sites, and links rot.
@@ -211,8 +211,8 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - The PR template has a responsibility checkbox.
   - A PR with unverified content is closed with the reason; repeats go to the Code of Conduct's enforcement ladder.
   - *Why:* AI may help, but a person is responsible for every statement and cannot hide behind a model.
-- **CI results** appear on each run's Summary page.
-  - *Why:* newcomers shouldn't have to dig through job logs.
+- **CI results** appear on each run's Summary page: the result (the failing `make` target, if any), every warning line, and the full output, folded (step 7).
+  - *Why:* contributors and reviewers shouldn't have to dig through job logs. The run opens on its Summary, one click from the PR's checks.
 - **Questions** go in a blank issue.
   - *Why:* nothing extra to set up.
 
@@ -235,6 +235,8 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - *Why:* this was the original request. The text was repetitive, said "you" throughout, and read like contributing instructions.
 - **`CITATION.cff`:** the sole author is "Isogeny-based Cryptography Wiki contributors".
   - *Why:* cite the wiki, not individuals; contributors are already credited on each page.
+- **No emoji** anywhere in the site or the repository: pages, guides, templates, tool and CI messages (agreed in step 7).
+  - *Why:* keep things simple and accessible. Not enforced by lint: no standard library has emoji data, so review catches them. Arrows such as → and the external-link marker ↗ are kept.
 - **Launch gate:** the maintainer's browser trial, a fresh local trial, and branch protection on.
   - *Why:* the guides are proven in real use before the launch is announced.
 
@@ -279,7 +281,7 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 - The tools' messages and the page templates name `make` commands, not `npm`.
 - `site/README.md` maps the folder; `site/fonts/README.md` says what belongs there.
 - Left for later steps:
-  - the old paths in `_quarto.yml`, `package.json` and `.github/workflows` (steps 7 and 9);
+  - the old paths in `_quarto.yml`, `package.json` and `.github/workflows` (steps 7 and 9; the workflows were rewritten in step 7);
   - the Quarto wording in `fetch_contributors.py` (step 5: the script was replaced);
   - the `scripts/` comment on line 1 of `schemes.yml` (step 9).
 - The MathJax fallback is pinned at 4.1.3, the latest release on 2026-12-14. The live site loads version 3.
@@ -536,10 +538,7 @@ Rewrite `.github/workflows/`:
   - Verify whether the `github-pages` environment only lets the default branch deploy. If so, the fork setup in step 10 adds: *Settings → Environments → github-pages → allow all branches*.
 - **Authorship:** a separate job, also run when a PR's description is edited.
 - **Summary page:** lint results and bibliography advice.
-- **Windows and macOS build:**
-  - Runs only when `site/`, the Makefile or the workflows change.
-  - It is not required for merging.
-  - Fallback: reuse the Linux job's diagram cache if installing TeX on those machines is too slow.
+- ~~**Windows and macOS build**~~ (dropped in step 7: see below).
 - **Monthly external-link job.**
 - **Pins and Dependabot:**
   - Actions are pinned to SHAs.
@@ -548,13 +547,50 @@ Rewrite `.github/workflows/`:
 
 **Done when:** pushes to `pandoc-build` build green, and the maintainer's own fork publishes a preview from a test branch.
 
-**8. Portability**
+**Decided for step 7** (approved 2026-12-15):
+- **Three workflows,** each running in the pinned Debian container on GitHub's `ubuntu-latest` machine. `deploy.yml` is deleted.
+  - `build.yml`: every push and PR, and manual runs. Installs the packages (`git` first, or `actions/checkout` downloads the files without history), checks out the full history, runs `make profiles` and `make test`, then writes the Summary page. Publishes from `main` in isogeny-crypto/isogeny-crypto.github.io, and from every push in a fork (`github.event.repository.fork`); never from a PR. A newer push cancels a PR's running build; deployments run one at a time and are never cancelled.
+  - `authorship.yml`: every push, and PRs when opened, updated, reopened or edited. Runs `site/tools/github_authorship.py`. A separate file so that editing a description doesn't rebuild the site.
+  - `links.yml`: 06:00 UTC on the 1st of each month, and manual runs. Builds, runs `make check-external`, and if a link is dead opens one issue labelled `error`, titled "Dead links, <month year>", listing the dead links and those that could not be checked (`gh` from Debian). The schedule runs only in the org's repository.
+  - *Why three:* each has its own triggers, and a file per job keeps each one short.
+- **The container is the build's platform; the machine is only its host.** GitHub offers only Ubuntu, Windows and macOS machines; a self-hosted Debian machine was ruled out (a server to patch, running strangers' PR code). `ubuntu-latest` is not pinned: nothing of ours runs on it, and pinned labels are retired by GitHub.
+  - *Why:* the same Debian packages as the maintainer's machine, changed only when the digest is. The container is also what moves: GitLab CI and Forgejo Actions run jobs in a container image, so a move rewrites only the workflow wrapping. The old CI ran on GitHub's Ubuntu image directly, which moved to 26.04 unannounced and changes its preinstalled software weekly.
+- **The Makefile is the one list of dependencies.** It gains `DEBIAN_PACKAGES` (the toolchain) and `DEBIAN_PACKAGES_GITHUB` (`gh`, for the link job), beside `DEBIAN_IMAGE`. The workflows hold copies, since a workflow can't read the Makefile; `site/tests/test_workflows.py` (`make test-workflows`, part of `make test`) checks that every image is `DEBIAN_IMAGE`, every installed package is listed, and `build.yml` installs exactly `DEBIAN_PACKAGES`. Each check is shown to fail on a broken copy.
+  - *Why:* one place shows everything the project depends on; the copies can't drift unnoticed. Reading the Makefile from an extra first job was considered: harder to read, and more GitHub-specific machinery.
+- **The Summary page** is written by a few lines of shell at the end of `build.yml`, run even when the checks fail: "All checks passed" or "Failed: <target>" (from make's last line), every "warning:" line, and the full output, folded. No new script. `make test` runs as one step.
+  - *Why:* logs are readable but hard to reach; the run opens on its Summary. Splitting `make test` into one step per check was considered and dropped: make's last line already names the failing check.
+- **A Crossref difference is a warning, never a failure.** `verify_bib.py --changed` (`make test`, CI) prints `verify_bib: warning: <keys> differ from Crossref; the reviewer decides` and exits 0; the reviewer can still ask for a fix. Without `--changed` it still exits 1.
+  - *Why:* an entry and Crossref can differ for good reasons (an ePrint title), so a blocking check would stop contributors for no fault of theirs.
+- **No diagram cache in CI.** All 14 diagrams build in a few seconds.
+  - *Why:* one action fewer, and no cache that PRs write to.
+- **No Windows or macOS CI job** (changes the *Reference platform* decision). Step 8 becomes an audit for portability and maintainability instead.
+- **Actions,** pinned to SHAs read from GitHub on 2026-12-15: `actions/checkout` v7.0.1, `actions/upload-pages-artifact` v5.0.0, `actions/deploy-pages` v5.0.1. All are GitHub's own; none is third-party. `upload-pages-artifact` leaves out hidden files, so the build's `.wiki-build` marker isn't published.
+- **Permissions:** `contents: read` for every job; `pages: write` and `id-token: write` for the deploy job only; `pull-requests: read` for authorship; `issues: write` for the link job. No secrets.
+- **The `github-pages` environment** (checked in GitHub's docs, 2026-12-15): GitHub creates it with no branch rule and recommends adding one. So a fork needs no extra setting, and step 13 adds the rule for the org's repository: only `main` may deploy.
+- **Scheduled workflows** are switched off by GitHub in a public repository after 60 days with no activity, and in forks by default. If the monthly job stops, switch it on again in the *Actions* tab.
+- **Not yet confirmed:** GitHub's docs say the `pull_request` event's payload "is empty for … pull requests that come from forked repositories". `github_authorship.py` reads the PR from that payload. The first PR from a fork (step 10) shows whether it works; if not, the script must fetch the PR from the API.
 
-*Why:* other systems must keep working without maintainers testing them; CI proves it instead.
+**8. Portability and maintainability**
 
-Audit `site/` for operating-system assumptions: shell calls, path separators, encodings.
+*Why:* other systems must keep working without maintainers testing them, and the wiki must be able to leave Debian or GitHub. A maintainer must be able to understand and change every file. Later effort should go into content, not machinery.
 
-**Done when:** the Windows and macOS job passes, and README lists the `make` variables.
+1. **Portability audit** of `site/`, the Makefile and the workflows: shell calls, path separators, encodings, and anything that assumes Debian or GitHub. Each such assumption is removed, or kept in one named place.
+2. **Maintainability audit** of every file we wrote, against the maintainer defined below:
+   - every file opens by saying what it does and why;
+   - no dead or duplicated code, nothing clever where plain code does;
+   - each test shows what it protects;
+   - sizes: the build and its tests are about 6,900 lines (2026-12-15), against the prototype's 430.
+3. **Keep or cut:** every feature and check, listed with what it costs to maintain and what it protects. The maintainer decides each one.
+4. README lists the `make` variables.
+
+The maintainer, as these audits assume: someone with experience, who knows the project's requirements (Linux, LaTeX, Pandoc, Python), reads documentation, and may ask AI for help.
+
+**Done when:** both audits are done, the keep-or-cut list is decided, `make test` passes, and README lists the `make` variables.
+
+**Decided for step 8** (agreed 2026-12-15, in step 7's discussion):
+- **Languages stay as they are:** Lua for the Pandoc filters, Python for the tools.
+  - *Why:* Lua is Pandoc's built-in filter language and works on the document directly. Python's standard library covers what the tools need (HTML parsing, web requests, JSON, running programs, the preview server). Python filters would need our own code to read Pandoc's document format; Lua alone has no HTML parser, proper web requests or web server.
+- **Modular:** each tool does one job behind a `make` command, so any part can be replaced, and a move off Debian or GitHub touches only the layer concerned.
 
 **9. Switch over**
 
@@ -688,12 +724,13 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 
 *Why:* these are the launch gate's remaining items, plus tidying up.
 
-1. Branch protection on `main`: require a PR with 1 approval and the build and authorship checks, block force pushes, allow admin bypass.
+1. Branch protection on `main`: require a PR with 1 approval and the checks `build` and `authorship` (the job names in `build.yml` and `authorship.yml`), block force pushes, allow admin bypass.
 2. Delete the `claimed` label, and turn on Dependabot security updates.
-3. Delete the `gh-pages` branch once the new deployment has been confirmed.
-4. Submit a Software Heritage save request.
-5. Move the yearly-window checklist, and the decisions and findings still relevant, into permanent sections. Then delete this plan.
-6. Announce.
+3. *Settings → Environments → github-pages → Deployment branches:* only `main` (GitHub creates the environment with no rule; step 7).
+4. Delete the `gh-pages` branch once the new deployment has been confirmed.
+5. Submit a Software Heritage save request.
+6. Move the yearly-window checklist, and the decisions and findings still relevant, into permanent sections. Then delete this plan.
+7. Announce.
 
 **Done when:** contributions are open.
 
@@ -707,6 +744,18 @@ The checks in `make test` find only part of accessibility problems (target: WCAG
 4. **Windows contrast themes** (Settings → Accessibility → Contrast themes), in Edge: text, links, the discs and the diagrams stay visible.
 5. **Colour blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colours stay distinct.
 6. **Target sizes:** links in lists, the switch and the menu button are at least 24 × 24 px, or spaced so (WCAG 2.5.8).
+
+## Moving off GitHub
+
+Written in step 7. The build, the checks and the output need only the tools in the Makefile's pins, and run anywhere. To move to another host:
+
+1. Rewrite the three workflows in `.github/workflows/` in the new host's format. Each says only: start `DEBIAN_IMAGE`, install `DEBIAN_PACKAGES`, run `make test` (and `make check-external` monthly), and publish `docs/`. GitLab CI and Forgejo Actions run jobs in a container image, as these do.
+2. Drop or replace the GitHub-only parts:
+   - the username lookup for the credits (`make profiles`; without it, the credits show git names);
+   - the authorship check's API layer (`site/tools/github_authorship.py`; `make check-authorship` stays);
+   - Pages deployment, the Summary page, Dependabot (`.github/dependabot.yml`), the issue forms and the PR template (`.github/`).
+3. Change the site's and the repository's addresses: `grep -rn isogeny-crypto.github.io site Makefile` finds them (2026-12-15: `site/build.py`, `site/template.html`, `site/tools/wiki.py`, `reading_list.py`, `github_profiles.py`). Step 8 gathers them into one place where it can.
+4. Update `site/tests/test_workflows.py`, which reads `.github/workflows/`.
 
 ## Repository settings
 

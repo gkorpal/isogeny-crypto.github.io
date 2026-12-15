@@ -1,0 +1,128 @@
+# Check and build the wiki; publish it to GitHub Pages.
+#
+# Every push (any branch, in this repository or a fork) and every pull request
+# runs `make test` on Debian 13, the reference platform, in a container pinned
+# by digest. The run's Summary page shows the result, any warnings, and the
+# full output.
+#
+# Publishing: in isogeny-crypto/isogeny-crypto.github.io, only `main` goes to
+# the live site. In a fork, every push goes to that fork's own Pages site: the
+# contributor's preview. A pull request never publishes.
+#
+# The image and the package list are copies of DEBIAN_IMAGE and
+# DEBIAN_PACKAGES in the Makefile; `make test-workflows` checks that they
+# match. Actions are pinned to commit SHAs (Dependabot: security updates only).
+# Everything here except the `make` commands is GitHub's layer: on another host,
+# only this file is rewritten (MAINTAINING.md, "Moving off GitHub").
+
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its running build.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    env:
+      LANG: C.UTF-8
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # git first: without it, actions/checkout downloads the files with no
+      # history, and the page credits come from the history.
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm > /dev/null
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # full history: each page credits all its authors
+
+      - name: Look up GitHub usernames for the page credits
+        run: make profiles
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Check and build
+        id: test
+        shell: bash
+        run: make test 2>&1 | tee test.log
+
+      - name: Write the Summary page
+        if: always()
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.test.outcome }}
+        run: |
+          {
+            if [ "$OUTCOME" = success ]; then
+              echo "## All checks passed"
+            elif [ -f test.log ]; then
+              target=$(grep -o 'make: \*\*\* \[[^]]*\]' test.log | tail -n 1 | sed 's/.*: \(.*\)\]$/\1/')
+              echo "## Failed: ${target:-see the full output}"
+              echo
+              echo "The messages at the end of the full output say what to fix."
+            else
+              echo "## Failed before the checks ran"
+              echo
+              echo "See the run's log."
+            fi
+            if [ -f test.log ] && grep -qE '(^|: )warning:' test.log; then
+              echo
+              echo "### Warnings"
+              echo
+              echo "For the reviewer: these never fail the checks."
+              echo
+              echo '```text'
+              grep -E '(^|: )warning:' test.log
+              echo '```'
+            fi
+            if [ -f test.log ]; then
+              echo
+              echo "<details><summary>Full output</summary>"
+              echo
+              echo '```text'
+              cat test.log
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare the site for GitHub Pages
+        if: github.event_name != 'pull_request' && (github.event.repository.fork || github.ref == 'refs/heads/main')
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.event.repository.fork || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deployment at a time; a running one is never cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,55 @@
+# Check the links that leave the wiki, once a month (`make check-external`).
+#
+# If a link is dead, this opens one issue, labelled `error`, listing the dead
+# links and those that could not be checked, each with the pages it is on.
+# Links that could not be checked never open an issue on their own.
+#
+# Runs only in isogeny-crypto/isogeny-crypto.github.io (a fork can still run
+# it by hand). GitHub switches scheduled workflows off in a public repository
+# after 60 days with no activity: switch it on again in the Actions tab.
+#
+# The image is a copy of DEBIAN_IMAGE in the Makefile, and the packages are
+# DEBIAN_PACKAGES and DEBIAN_PACKAGES_GITHUB; `make test-workflows` checks both.
+
+name: External links
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"  # 06:00 UTC on the 1st of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  links:
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'isogeny-crypto/isogeny-crypto.github.io'
+    runs-on: ubuntu-latest
+    container:
+      image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    env:
+      LANG: C.UTF-8
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm gh > /dev/null
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build
+        run: make build
+
+      - name: Check the external links
+        id: check
+        run: make check-external ARGS='--report links.md'
+
+      - name: Open an issue listing the dead links
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh issue create --title "Dead links, $(date -u +'%B %Y')" --label error --body-file links.md
