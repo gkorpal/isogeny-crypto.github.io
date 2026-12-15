@@ -43,6 +43,12 @@ jobs:
         with:
           fetch-depth: 0  # a push of many commits is read from the history
 
+      # actions/checkout marks the folder as safe for git only in a temporary
+      # configuration. In the container the folder belongs to another user, so
+      # without this git refuses to read it in the later steps.
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Check that every change has one human author
         run: python3 site/tools/github_authorship.py
         env:

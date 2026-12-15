@@ -566,8 +566,16 @@ Rewrite `.github/workflows/`:
 - **No Windows or macOS CI job** (changes the *Reference platform* decision). Step 8 becomes an audit for portability and maintainability instead.
 - **Actions,** pinned to SHAs read from GitHub on 2026-12-15: `actions/checkout` v7.0.1, `actions/upload-pages-artifact` v5.0.0, `actions/deploy-pages` v5.0.1. All are GitHub's own; none is third-party. `upload-pages-artifact` leaves out hidden files, so the build's `.wiki-build` marker isn't published.
 - **Permissions:** `contents: read` for every job; `pages: write` and `id-token: write` for the deploy job only; `pull-requests: read` for authorship; `issues: write` for the link job. No secrets.
-- **The `github-pages` environment** (checked in GitHub's docs, 2026-12-15): GitHub creates it with no branch rule and recommends adding one. So a fork needs no extra setting, and step 13 adds the rule for the org's repository: only `main` may deploy.
+- **The `github-pages` environment** (checked 2026-12-15; corrected the same day): with "GitHub Actions" as the Pages source, GitHub protects the environment "by default" (`actions/deploy-pages` README), letting only the default branch deploy. A first reading of GitHub's docs had concluded there was no rule; that was wrong. So a fork's preview from any branch but `main` is refused until the fork allows it: *Settings → Environments → github-pages → Deployment branches and tags → No restriction*. Step 10's fork setup includes it; the maintainer's fork test in step 7 confirms it. In the org's repository the default is what we want: step 13 checks it is `main` only.
 - **Scheduled workflows** are switched off by GitHub in a public repository after 60 days with no activity, and in forks by default. If the monthly job stops, switch it on again in the *Actions* tab.
+- **How it was done** (step 7):
+  - The first CI run failed in `make profiles`: git refused the checkout ("dubious ownership"), because `actions/checkout` marks the folder as safe only in a temporary git configuration, and in the container the folder belongs to another user. Each workflow now runs `git config --global --add safe.directory "$GITHUB_WORKSPACE"` after the checkout.
+  - For step 8: `git()` in `site/build.py` ignores git's errors, so a build where git fails publishes pages without credits and says nothing. It should stop with a message instead.
+- **Checked before the second push** (2026-12-15), from each action's README, source and open issues:
+  - `upload-pages-artifact` runs in the container: it needs GNU `tar` and `sh`, both in Debian, and writes to `$RUNNER_TEMP`, which points inside the container. An open issue (#20, 2022) reported container paths going wrong in an older version, before the runner's fix; not reproduced since, so the fork test is the proof.
+  - `deploy-pages` runs on the host, needs `pages: write` and `id-token: write`, and the `github-pages` environment (above).
+  - `gh` 2.46.0 from Debian 13 reads `GH_REPO` and `GH_TOKEN`, and has `--title`, `--label` and `--body-file`. The `error` label exists.
+  - The link job can't be tried before step 9: GitHub starts a workflow by hand only once its file is on the default branch. Step 9 runs it by hand (*Actions → External links → Run workflow*) after the switch-over.
 - **Not yet confirmed:** GitHub's docs say the `pull_request` event's payload "is empty for … pull requests that come from forked repositories". `github_authorship.py` reads the PR from that payload. The first PR from a fork (step 10) shows whether it works; if not, the script must fetch the PR from the API.
 
 **8. Portability and maintainability**
@@ -606,6 +614,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 3. Compare the list of built URLs with the live site's `sitemap.xml`. It must be identical.
 4. Keep the Quarto site as a backup: the tag `quarto-final` on `main`'s last commit, and the `gh-pages` branch, kept until step 13. To roll back: point `main` back to `quarto-final`, and set *Settings → Pages → Source* back to the `gh-pages` branch.
 5. Right before merging, the maintainer sets *Settings → Pages → Source* to "GitHub Actions". Then they fast-forward `main` to `pandoc-build`, which is the same as swapping the branches since `main` hasn't changed, and check the live site.
+6. Run the monthly link job once by hand (*Actions → External links → Run workflow*): it can't run before its file is on `main` (step 7).
 
 **Done when:** the live site is served by the new build, every old URL still works, and the maintainer has reviewed it visually.
 
@@ -726,7 +735,7 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 
 1. Branch protection on `main`: require a PR with 1 approval and the checks `build` and `authorship` (the job names in `build.yml` and `authorship.yml`), block force pushes, allow admin bypass.
 2. Delete the `claimed` label, and turn on Dependabot security updates.
-3. *Settings → Environments → github-pages → Deployment branches:* only `main` (GitHub creates the environment with no rule; step 7).
+3. *Settings → Environments → github-pages → Deployment branches:* check it is `main` only (GitHub's default; step 7).
 4. Delete the `gh-pages` branch once the new deployment has been confirmed.
 5. Submit a Software Heritage save request.
 6. Move the yearly-window checklist, and the decisions and findings still relevant, into permanent sections. Then delete this plan.

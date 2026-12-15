@@ -40,6 +40,12 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # actions/checkout marks the folder as safe for git only in a temporary
+      # configuration. In the container the folder belongs to another user, so
+      # without this git refuses to read it in the later steps.
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Build
         run: make build
 

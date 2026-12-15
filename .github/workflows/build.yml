@@ -51,6 +51,12 @@ jobs:
         with:
           fetch-depth: 0  # full history: each page credits all its authors
 
+      # actions/checkout marks the folder as safe for git only in a temporary
+      # configuration. In the container the folder belongs to another user, so
+      # without this git refuses to read it in the later steps.
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Look up GitHub usernames for the page credits
         run: make profiles
         env:
