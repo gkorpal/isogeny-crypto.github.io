@@ -1,4 +1,4 @@
-# Home-page scheme lists. scripts/schemes.lua builds the lists in index.qmd
+# Home-page scheme lists. site/filters/schemes.lua builds the lists in index.md
 # from this file at render time; rules in CONTRIBUTING.md §6.7.
 #
 # One line per scheme:  - {name: ..., bib: ..., disc: ..., broken: ...}
@@ -10,7 +10,7 @@
 #
 # The year comes from references.bib. Lists are sorted by year; within a
 # year, the order here is kept, so append new schemes at the end of their
-# list. A scheme links to its page when schemes/<list>/<name>.qmd exists.
+# list. A scheme links to its page when schemes/<list>/<name>.md exists.
 
 key-establishment:
   - {name: SIDH, bib: sidh, disc: r=100, broken: 2022}

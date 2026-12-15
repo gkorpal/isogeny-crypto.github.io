@@ -1,5 +1,5 @@
 -- discs.lua
--- Draws []{r=50 b=50} spans (the legend in index.qmd, the lists from
+-- Draws []{r=50 b=50} spans (the legend in index.md, the lists from
 -- schemes.lua) as a small disc: one ingredient fills it, several split it
 -- clockwise from 12 o'clock in r, b, g order (CONTRIBUTING.md, "Home-page lists").
 --

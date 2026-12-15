@@ -40,9 +40,12 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
     steps:
       # git first: without it, actions/checkout downloads the files with no
-      # history, and the page credits come from the history.
+      # history, and the page credits come from the history. The apt sources
+      # are printed first, so the log shows which Debian archives the tools
+      # (and their security fixes) come from.
       - name: Install tools
         run: |
+          cat /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
           apt-get update -qq
           apt-get install -y -qq git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm > /dev/null
 

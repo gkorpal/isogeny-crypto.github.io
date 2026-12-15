@@ -6,7 +6,7 @@ date: 2026-06-26
 
 ## Overview
 
-C-SiGamal is a compressed variant of [SiGamal](/schemes/key-establishment/sigamal.qmd) that drastically reduces the communication overhead [@sigamal-csigamal]. Specifically, the bit length of a ciphertext in C-SiGamal is half that of a standard SiGamal ciphertext, requiring only twice the bit length of the underlying prime $p$.  This compression is achieved by modifying the encryption logic to omit sending a target curve and a masked point, instead employing a deterministically generated base point $P_E$ on the target curve and a carefully computed intermediate scalar $\mu^*$.
+C-SiGamal is a compressed variant of [SiGamal](/schemes/key-establishment/sigamal.md) that drastically reduces the communication overhead [@sigamal-csigamal]. Specifically, the bit length of a ciphertext in C-SiGamal is half that of a standard SiGamal ciphertext, requiring only twice the bit length of the underlying prime $p$.  This compression is achieved by modifying the encryption logic to omit sending a target curve and a masked point, instead employing a deterministically generated base point $P_E$ on the target curve and a carefully computed intermediate scalar $\mu^*$.
 
 ## Scheme Design
 
@@ -77,7 +77,7 @@ Upon receiving the ciphertext $(E_3, P'_3)$:
 
 ## Security Assumptions
 
-Same as [SiGamal's assumptions](/schemes/key-establishment/sigamal.qmd#security-assumptions).
+Same as [SiGamal's assumptions](/schemes/key-establishment/sigamal.md#security-assumptions).
 
 ## Progress
 

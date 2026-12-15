@@ -21,6 +21,11 @@ fail, which shows it can catch the problem:
   search         search.json covers every page; each entry links to a page and
                  anchor that exist, and holds no TeX and no heading numbers
   scroll boxes   every display formula sits in a scroll box
+  menu           without JavaScript the sidebar is shown on narrow screens: the
+                 stylesheet hides it, and shows the Menu button that opens it,
+                 only under @media (scripting: enabled)
+  search box     without JavaScript the search box, which site.js runs, is hidden:
+                 the stylesheet hides it under @media (scripting: none)
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -39,7 +44,7 @@ from build import ROOT, SECTIONS, SITE_URL, out_path, pages, sort_key, title  # 
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 PUBLISHED = pages()
 HOME = "index.html"
-SCHEMES = [out_path(p).as_posix() for p in PUBLISHED if p.name != "index.qmd"]
+SCHEMES = [out_path(p).as_posix() for p in PUBLISHED if p.name != "index.md"]
 
 
 def load():
@@ -50,6 +55,7 @@ def load():
         "sitemap": (OUT / "sitemap.xml").read_text(encoding="utf-8"),
         "robots": (OUT / "robots.txt").read_text(encoding="utf-8"),
         "search": json.loads((OUT / "search.json").read_text(encoding="utf-8")),
+        "css": (OUT / "css" / "style.css").read_text(encoding="utf-8"),
     }
 
 
@@ -170,7 +176,7 @@ def check_numbering(site):
 def check_breadcrumb(site):
     problems = []
     for page in PUBLISHED:
-        if page.name == "index.qmd":
+        if page.name == "index.md":
             continue
         name = out_path(page).as_posix()
         crumb = re.search(r'<nav class="breadcrumb" aria-label="Breadcrumb">(.*?)</nav>', site["pages"][name], re.S)
@@ -227,6 +233,38 @@ def check_scroll(site):
     return problems
 
 
+def css_rules(css):
+    """(media query or "", selector, declarations) for each rule of a stylesheet
+    with at most one level of @media, as style.css is."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules = []
+    for media, body in re.findall(r"@media([^{]*)\{((?:[^{}]*\{[^{}]*\})*\s*)\}", css):
+        rules += [(media.strip(), sel.strip(), decl) for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", body)]
+    top = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}", "", css)
+    rules += [("", sel.strip(), decl) for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", top)]
+    return rules
+
+
+def check_menu(site):
+    problems = []
+    for media, selector, decl in css_rules(site["css"]):
+        display = re.search(r"display:\s*([a-z-]+)", decl)
+        display = display.group(1) if display else None
+        hides_sidebar = re.search(r"(^|,)\s*\.sidebar\s*(,|$)", selector) and display == "none"
+        shows_button = ".nav-toggle" in selector and display not in (None, "none")
+        if (hides_sidebar or shows_button) and "scripting: enabled" not in media:
+            problems.append(f"style.css: '{selector}' {{{decl.strip()}}} applies without JavaScript"
+                            f"{' (@media ' + media + ')' if media else ''}")
+    return problems
+
+
+def check_search_box(site):
+    hidden = any("scripting: none" in media and re.search(r"(^|,)\s*\.search\s*(,|$)", selector)
+                 and re.search(r"display:\s*none", decl) for media, selector, decl in css_rules(site["css"]))
+    return [] if hidden else ["style.css: the search box shows without JavaScript, where it does nothing; "
+                              "hide .search under @media (scripting: none)"]
+
+
 # --- the broken copies: each breaks what one check guards ------------------------
 
 def edit(site, name, old, new):
@@ -281,6 +319,8 @@ CHECKS = [
                                                      "url": SCHEMES[0] + "#no-such-section", "text": "x"}])),
     ("scroll boxes", check_scroll,
      lambda s: edit(s, display_maths_page(s), re.compile(r'<span\s+class="scroll display-math"><math'), "<span><math")),
+    ("menu", check_menu, lambda s: with_key(s, "css", lambda x: x.replace(" and (scripting: enabled)", "", 1))),
+    ("search box", check_search_box, lambda s: with_key(s, "css", lambda x: x.replace("(scripting: none)", "(scripting: enabled)", 1))),
 ]
 
 

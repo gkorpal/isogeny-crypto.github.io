@@ -1,6 +1,6 @@
 # Maintaining
 
-Everything not covered by [README.md](README.md) (build) or [CONTRIBUTING.md](CONTRIBUTING.md) (rules).
+Everything not covered by [README.md](README.md) (build) or [CONTRIBUTING.md](CONTRIBUTING.md) (rules). The wiki's principles are in both: the content's in [CONTRIBUTING.md](CONTRIBUTING.md#principles), the system's in [README.md](README.md#principles).
 
 ## Maintainers
 
@@ -15,7 +15,7 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 `make lint` ends with the current status: schemes listed and pages, for each list. All *Progress* sections are `TODO`.
 
 - **Until launch:** no new content. Work goes into the new build on `pandoc-build`; `main` and the live site stay as they are.
-- **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
+- **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every contributor's change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
 
   *Why:* the lead maintainer has no time to write the remaining pages, so the wiki grows only if others can add content.
 
@@ -34,7 +34,7 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 
 Temporary: the route from today's site to opening the wiki to public contributions. The last step moves its lasting parts into the permanent sections and deletes this one.
 
-**Goal.** Researchers who know isogenies but not GitHub or web tooling can contribute content. The system underneath is stable in the way Debian is: few dependencies, Debian-stable tools, pinned versions, and one planned upgrade a year. After launch, only content should change.
+**Goal.** Researchers who know isogenies but not GitHub or web tooling can contribute content. The system underneath is stable in the way Debian is: few dependencies, Debian-stable tools, pinned versions, and one planned upgrade a year. After launch, the focus is content; the system changes rarely and deliberately. The principles this plan serves are in README.md and CONTRIBUTING.md (step 9).
 
 **Precedence.** Until a step updates them, other parts of this repository describe the old setup: the rest of this file, README.md, CONTRIBUTING.md and `.github/` still mention Quarto, npm, claims, the zip preview and the `gh-pages` branch. Where they disagree with this plan, the plan wins.
 
@@ -721,6 +721,9 @@ The maintainer, as these audits assume: someone with experience, who knows the p
   - *Contributing* doesn't say where *Report an issue* and *Edit this page* sit on a page, and its only link leads to a guide that starts with command-line setup.
 - **A leftover `.qmd` file is a lint error.** *Why:* a page written from the old instructions would otherwise go unbuilt without anyone noticing. Lint rejects `draft:` for the same reason.
 - **The renames are committed on their own.** *Why:* the credits come from `git log --follow`, which relies on git seeing each file as a rename.
+- **Without JavaScript, the search box is hidden** (agreed 2026-12-16, while doing the step), as the phone menu's button is: it would show and do nothing. Both use CSS media queries, `(scripting: none)` and `(scripting: enabled)`, so pages don't flash on load; `test_layout.py` checks both (`menu`, `search box`). A browser without the `scripting` feature shows the sidebar and the search box, as before.
+- **"Modified" dates are left as they are** (agreed 2026-12-16): every page shows the date of this step's rename and link edits, since the date is the last commit that touched the file.
+- **How it was done** (step 9): the rename commit (`3b98bb4`) holds 29 renames at 100% similarity; afterwards every page's history was one commit longer with the same first commit, and its credits unchanged. The live `sitemap.xml` and the new one list the same 27 URLs (checked 2026-12-16).
 
 **10. Browser trial** (maintainer)
 
@@ -736,6 +739,8 @@ The session writes a step list for the browser route. The maintainer follows it 
 
 Problems found are fixed in the same step.
 
+The maintainer also runs the *Accessibility checklist (manual)* below. For screen readers and maths, record which read the MathML formulas as maths (NVDA, JAWS if available, VoiceOver, Narrator) in this step's results: the *Accessible* principle in README.md claims no screen-reader support until then (step 9).
+
 **Done when:** the maintainer has completed the route with no help beyond the step list.
 
 **11. Documentation**
@@ -743,7 +748,7 @@ Problems found are fixed in the same step.
 *Why:* this was the original request, newcomer-friendly guides. They are written after the trials so they describe what actually works.
 
 1. Write everything under **Documentation** above, and README's build and requirements section: Debian commands, with official download links for other systems.
-   - The headings named in `DOCS` in `site/tools/wiki.py` must exist, as written there: lint's messages point to them (step 5). Add a test that checks each one.
+   - The headings named in `DOCS` in `site/tools/wiki.py` must exist, as written there: lint's messages point to them (step 5). Add a test that checks each one, and the *Principles* headings of README.md and CONTRIBUTING.md (step 9).
 2. Rewrite MAINTAINING.md's permanent sections: *Reviewing a PR*, *Common tasks*, *Known issues*, *Citation metadata*, *Repository settings*. Add a checklist for the yearly upgrade window.
 3. Update the `.github` templates: the PR template's preview link and responsibility checkbox, deleting *Work on a page*, and the *Propose a scheme* checkbox.
 4. Update `CITATION.cff`.
@@ -755,12 +760,13 @@ Problems found are fixed in the same step.
 
 Problems found in the current text, to fix:
 
-- **`index.qmd`, *Getting Started*:**
+- **`index.md`, the opening paragraph** (kept as it is in step 9): it says what the site claims to be, not what a reader will find, and "open-source" is an odd word for writing under CC BY. Revisit it with the maintainer.
+- **`index.md`, *Cryptographic Schemes*:** nothing explains how to read the lists: that an unlinked name has no page yet, and that a range such as "(2011–2022)" means published, then broken. Add one line under the legend.
+- **`index.md`, *Getting Started*:**
   - The same pattern repeats ("If you are not familiar … we recommend", "You may also benefit", "You may also find", "consider joining"), with "you" used throughout.
   - The heading reads like "how to start contributing".
-- **`index.qmd`, *Contributing*:**
-  - It doesn't say where *Report an issue* and *Edit this page* are on a page.
-  - It doesn't say a free GitHub account is needed.
+- **`index.md`, *Contributing*:** (its first sentence, written in step 9, stays as its first point)
+  - It doesn't say where *Report an issue* and *Edit this page* are on a page: the right-hand column on wide screens, the end of the page on narrow ones.
   - Its only link goes to a guide that starts with command-line setup.
 - **CONTRIBUTING.md:**
   - It assumes Git, npm, Quarto and Python are installed.
@@ -852,7 +858,7 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 The checks in `make test` find only part of accessibility problems (target: WCAG 2.2, level AA). Run this in step 10 and in each yearly upgrade window, on `make preview`, in light and dark mode:
 
 1. **Keyboard only:** every link, the search, the menu and the switch work with Tab, Enter and Escape, with a visible focus outline that nothing covers. A wide formula that scrolls can be reached with Tab and scrolled with the arrow keys.
-2. **Screen readers:** NVDA with Firefox, and Narrator with Edge, on the home page and one scheme page: headings, the discs' labels, a diagram's text, a formula, search results being announced.
+2. **Screen readers:** NVDA with Firefox, Narrator with Edge, VoiceOver with Safari, and JAWS if available, on the home page and one scheme page: headings, the discs' labels, a diagram's text, search results being announced, and a formula: record whether each reads the MathML as maths.
 3. **Zoom and reflow:** at 320 px wide, and at 400% zoom on a desktop, nothing scrolls sideways except wide formulas, tables and diagrams, and nothing is cut off.
 4. **Windows contrast themes** (Settings → Accessibility → Contrast themes), in Edge: text, links, the discs and the diagrams stay visible.
 5. **Colour blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colours stay distinct.
@@ -876,7 +882,7 @@ These live in GitHub's settings, not in the repo. Re-check them after any transf
 
 | Setting | Value |
 |---|---|
-| Pages → Source | branch `gh-pages`, `/ (root)` |
+| Pages → Source | GitHub Actions |
 | Actions → Workflow permissions | Read (default). The workflow requests `contents: write` itself. |
 | General → Pull Requests | Squash merging only (PR title and description); auto-delete head branches |
 | Branch rule for `main` *(from launch)* | Require a PR with 1 approval and the status check `build`; block force pushes |

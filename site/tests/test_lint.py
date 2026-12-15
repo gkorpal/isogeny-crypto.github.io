@@ -3,7 +3,7 @@
 
   make test-lint     (runs: python3 site/tests/test_lint.py)
 
-Each case copies the wiki's sources (references.bib, schemes.yml, index.qmd,
+Each case copies the wiki's sources (references.bib, schemes.yml, index.md,
 schemes/) to a temporary folder, changes one thing, and runs
 site/tools/lint.py on the copy. A broken case must fail with its rule's
 message; a control must pass, which shows the rule doesn't catch good pages:
@@ -25,7 +25,8 @@ message; a control must pass, which shows the rule doesn't catch good pages:
   indented diagram  a diagram indented in a list, without fig-alt, fails
   indented alt      the same diagram with fig-alt passes
   page comment      a <!-- comment --> in a scheme page fails
-  home comment      a <!-- comment --> in index.qmd fails
+  home comment      a <!-- comment --> in index.md fails
+  .qmd file         a page left as .qmd (from the old instructions) fails
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -44,8 +45,8 @@ from new_page import page_text  # noqa: E402
 
 ROOT = wiki.ROOT
 LINT = TESTS.parent / "tools" / "lint.py"
-SOURCES = ["references.bib", "schemes.yml", "index.qmd", "schemes"]
-PAGE = "schemes/key-establishment/sidh.qmd"   # a page with every section written
+SOURCES = ["references.bib", "schemes.yml", "index.md", "schemes"]
+PAGE = "schemes/key-establishment/sidh.md"   # a page with every section written
 
 
 def copy_sources(dest):
@@ -84,12 +85,12 @@ def misformat_first_entry(root):
 def new_page(root, written=False):
     entries, _ = wiki.parse_schemes((ROOT / "schemes.yml").read_text(encoding="utf-8"))
     scheme = next(e for e in entries
-                  if not (ROOT / "schemes" / e["list"] / f"{wiki.normalize(e['name'])}.qmd").exists())
+                  if not (ROOT / "schemes" / e["list"] / f"{wiki.normalize(e['name'])}.md").exists())
     text = page_text(scheme, "2026-12-15")
     if written:
         text = text.replace('subtitle: "Expanded Name"', 'subtitle: "A Written Subtitle"')
         text = section("Overview", f"The scheme, as introduced in [@{scheme['bib']}].")(text)
-    path = root / "schemes" / scheme["list"] / f"{wiki.normalize(scheme['name'])}.qmd"
+    path = root / "schemes" / scheme["list"] / f"{wiki.normalize(scheme['name'])}.md"
     path.write_text(text, encoding="utf-8")
 
 
@@ -139,7 +140,8 @@ CASES = [
     ("indented diagram", lambda r: edit(r, PAGE, indented_diagram(None)), ["has no fig-alt text"]),
     ("indented alt", lambda r: edit(r, PAGE, indented_diagram("A line.")), []),
     ("page comment", lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
-    ("home comment", lambda r: edit(r, "index.qmd", lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
+    ("home comment", lambda r: edit(r, "index.md", lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
+    (".qmd file", lambda r: shutil.copy(r / PAGE, r / "schemes/key-establishment/pike.qmd"), ["rename it to .md"]),
 ]
 
 

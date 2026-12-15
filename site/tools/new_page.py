@@ -3,8 +3,8 @@
   make new-page ARGS='NAME'      (quote a NAME with spaces: ARGS='"Updatable FESTA"')
 
 NAME is the scheme's name as listed in schemes.yml (add it first with
-`make add-scheme`). Creates schemes/<list>/<name>.qmd from
-site/templates/<list>.qmd, with the title, today's date and the citation key
+`make add-scheme`). Creates schemes/<list>/<name>.md from
+site/templates/<list>.md, with the title, today's date and the citation key
 filled in. Each section starts as a TODO line saying what to write. The page
 is published as soon as it is merged, so write at least the subtitle and the
 Overview: `make lint` fails until both are done. A section not yet written
@@ -19,7 +19,7 @@ import wiki
 
 def page_text(scheme, today):
     """The new page for a schemes.yml entry, from its list's template."""
-    text = (wiki.TEMPLATES / f"{scheme['list']}.qmd").read_text(encoding="utf-8")
+    text = (wiki.TEMPLATES / f"{scheme['list']}.md").read_text(encoding="utf-8")
     name = scheme["name"]
     title = f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'  # YAML: no escapes in '...'
     text = text.replace('title: "SHORTNAME"', f"title: {title}", 1)
@@ -41,7 +41,7 @@ def main():
     if not match:
         fail(f"'{args.name}' is not in schemes.yml; add it first with: make add-scheme")
     scheme = match[0]
-    path = wiki.ROOT / "schemes" / scheme["list"] / f"{slug}.qmd"
+    path = wiki.ROOT / "schemes" / scheme["list"] / f"{slug}.md"
     if path.exists():
         fail(f"{path.relative_to(wiki.ROOT)} already exists")
 

@@ -6,7 +6,7 @@ date: 2026-06-26
 
 ## Overview
 
-The CSURF scheme is a variant of the [CSIDH](/schemes/key-establishment/csidh.qmd) scheme, designed to operate on the "surface" of the supersingular isogeny graph rather than the "floor" [@csurf]. CSURF utilizes supersingular elliptic curves over a finite prime field $\mathbb{F}_p$ (where $p \equiv 3 \pmod 4$) whose endomorphism rings are isomorphic to the maximal order $\mathbb{Z}[(1+\sqrt{-p})/2]$. This is in contrast to original CSIDH, which relies on curves with the non-maximal endomorphism ring $\mathbb{Z}[\sqrt{-p}]$ (the floor).
+The CSURF scheme is a variant of the [CSIDH](/schemes/key-establishment/csidh.md) scheme, designed to operate on the "surface" of the supersingular isogeny graph rather than the "floor" [@csurf]. CSURF utilizes supersingular elliptic curves over a finite prime field $\mathbb{F}_p$ (where $p \equiv 3 \pmod 4$) whose endomorphism rings are isomorphic to the maximal order $\mathbb{Z}[(1+\sqrt{-p})/2]$. This is in contrast to original CSIDH, which relies on curves with the non-maximal endomorphism ring $\mathbb{Z}[\sqrt{-p}]$ (the floor).
 
 A key operational advantage of CSURF is unlocked when the prime satisfies $p \equiv 7 \pmod 8$. In this setting, horizontal 2-isogenies can be efficiently computed to evaluate the class group action. This efficiency stems from the fact that computing these 2-isogenies requires little more than a single exponentiation in the base field $\mathbb{F}_p$. Additionally, moving to the surface eliminates the redundant $\mathbb{Z}/3\mathbb{Z}$ factor present in the acting ideal-class group of standard CSIDH, which provides no extra security.
 

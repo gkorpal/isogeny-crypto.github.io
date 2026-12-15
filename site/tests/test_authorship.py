@@ -88,7 +88,7 @@ CORE = [
 ]
 
 
-def api_for(commits, files=("schemes/key-establishment/sidh.qmd",)):
+def api_for(commits, files=("schemes/key-establishment/sidh.md",)):
     def api(path):
         if "/commits" in path:
             return commits if "page=1" in path else []

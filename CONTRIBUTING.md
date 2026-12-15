@@ -1,7 +1,5 @@
 # Contributing
 
-This wiki is a reference for isogeny-based cryptography researchers. **Accuracy comes first.** These rules apply to every contributor, human or AI.
-
 See also: [README.md](README.md) (build), [MAINTAINING.md](MAINTAINING.md) (maintainers), [Code of Conduct](CODE_OF_CONDUCT.md).
 
 1. [Ways to contribute](#1-ways-to-contribute)
@@ -12,6 +10,19 @@ See also: [README.md](README.md) (build), [MAINTAINING.md](MAINTAINING.md) (main
 6. [Rules](#6-rules)
 7. [Commits and pull requests](#7-commits-and-pull-requests)
 8. [Checklist](#8-checklist)
+
+## Principles
+
+What the wiki's content stands for. The rules below put them into practice; [README.md](README.md#principles) has the principles of the system that builds the site.
+
+1. **Open to humans.** Humans interested in isogeny-based cryptography are welcome to contribute, with or without AI assistance. A free GitHub account is needed to contribute.
+2. **Humans are responsible.** Each contributor checks what they write and takes responsibility for it. Contributors' changes go through a pull request, reviewed by a maintainer before it's merged. Neither can catch everything, so readers are asked to report errors.
+3. **One paper per scheme.** A scheme is listed once its paper is published at a conference or in a journal: a baseline that screens out unsound proposals, not a proof that the paper is right. Everything on a page except *Progress* comes from that paper, which the page cites. *Progress* records what came later (attacks, fixes, errata, implementations), each with a link to its source.
+4. **Linked and compared.** Pages link to the other schemes they build on, differ from or break, and compare with them, so a reader can move through the field as in any wiki. A page links to the other scheme's page rather than citing its paper.
+5. **Useful before complete.** What is written has been checked by its contributor; what isn't written yet says `TODO`.
+6. **A faithful record.** Broken schemes stay, marked by a banner; attacks are recorded in *Progress*.
+7. **Written to be understood.** Clear, correct prose. Diagrams in TikZ, each with a text description, using the shared palette, with color never the only difference.
+8. **Free to reuse.** CC BY 4.0. Cite the wiki; each page credits its contributors from the git history.
 
 ## 1. Ways to contribute
 

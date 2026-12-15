@@ -133,6 +133,7 @@ button:hover { border-color: var(--muted); }
 
 /* Search */
 .search { position: relative; }
+@media (scripting: none) { .search { display: none; } }   /* site.js runs the search */
 .search input {
   width: 100%; padding: 0.4rem 0.6rem; font: inherit;
   border: 1px solid var(--muted); border-radius: 6px; background: var(--panel); color: var(--fg);
@@ -221,9 +222,14 @@ pre { overflow-x: auto; }
   .layout { display: block; padding: 0 1rem; }
   .sidebar-column { position: static; max-height: none; overflow: visible; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
   .brand { align-items: center; margin-bottom: 0; }
-  .nav-toggle { display: inline-block; }
-  .sidebar { display: none; padding: 0.75rem 0 0.5rem; font-size: 0.95rem; }
-  .sidebar.open { display: block; }
+  .sidebar { padding: 0.75rem 0 0.5rem; font-size: 0.95rem; }
   .sidebar li a { padding: 0.45rem 0.5rem; }   /* easy to tap */
   .title-block h1 { font-size: 1.7rem; }
+}
+/* The sidebar folds behind the Menu button only where scripts run, since site.js
+   opens it; without them the sidebar is shown and the button stays hidden. */
+@media (max-width: 760px) and (scripting: enabled) {
+  .nav-toggle { display: inline-block; }
+  .sidebar { display: none; }
+  .sidebar.open { display: block; }
 }

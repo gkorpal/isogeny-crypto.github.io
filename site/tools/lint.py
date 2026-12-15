@@ -11,7 +11,7 @@ name the guide's section to read (wiki.DOCS).
                   only scheme papers (every entry used in schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
-  index.qmd       a placeholder for each list in schemes.yml
+  index.md        a placeholder for each list in schemes.yml
   every page      no <!-- comments -->: pages are built without raw HTML, so
                   a comment would show as text
   schemes/**      filename, frontmatter (no `draft:`), section order, citations
@@ -23,7 +23,8 @@ name the guide's section to read (wiki.DOCS).
                       start with TODO ("TODO" or "TODO: what to write");
                     - the Overview is written, and cites the scheme's paper;
                     - a written Progress holds bullets only.
-  all files       no emoji (every file Git would commit)
+  all files       no emoji, and no .qmd file: pages are .md (every file Git
+                  would commit)
 
 Ends by printing, per list, how many schemes are listed and how many have pages.
 """
@@ -176,24 +177,24 @@ for key in bib:
             report(f"references.bib [{key}]", f"'{part}' is not a scheme in schemes.yml. references.bib holds only "
                    f"scheme papers; cite follow-up work with an ePrint link {see('bibliography')}")
 
-# --- index.qmd -----------------------------------------------------------
+# --- index.md ------------------------------------------------------------
 
-index_text = (ROOT / "index.qmd").read_text(encoding="utf-8")
+index_text = (ROOT / "index.md").read_text(encoding="utf-8")
 for lst in LISTS:
     if f'{{.scheme-list list="{lst}"}}' not in index_text:
-        report("index.qmd", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}')
+        report("index.md", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}')
 if "<!--" in index_text:
-    report("index.qmd", COMMENT)
+    report("index.md", COMMENT)
 
 # --- scheme pages --------------------------------------------------------
 
 pages = {lst: 0 for lst in LISTS}
-for path in sorted((ROOT / "schemes").rglob("*.qmd")):
+for path in sorted((ROOT / "schemes").rglob("*.md")):
     rel = path.relative_to(ROOT).as_posix()
     lst = path.parent.name
     text = path.read_text(encoding="utf-8")
 
-    if not re.fullmatch(r"[a-z0-9]+\.qmd", path.name):
+    if not re.fullmatch(r"[a-z0-9]+\.md", path.name):
         report(rel, "filename must be lowercase letters and digits only")
 
     meta, body_start = frontmatter(text)
@@ -208,7 +209,7 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
     if meta.get("date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta["date"]):
         report(rel, "date must be YYYY-MM-DD")
     if meta.get("title") and normalize(meta["title"]) != path.stem:
-        report(rel, f"filename should be '{normalize(meta['title'])}.qmd' to match the title")
+        report(rel, f"filename should be '{normalize(meta['title'])}.md' to match the title")
 
     if re.search(r"^>\s*Broken", text, re.M | re.I):
         report(rel, "remove the hand-written 'Broken' banner: it is added from schemes.yml ('broken: YEAR')")
@@ -273,7 +274,7 @@ for path in sorted((ROOT / "schemes").rglob("*.qmd")):
         if name in body and eprint not in body:
             report(rel, f"mentions {name} without linking https://{eprint}", warn=True)
 
-# --- emoji, in every file Git would commit ---------------------------------
+# --- every file Git would commit: emoji, .qmd files --------------------------
 
 def repo_files():
     try:
@@ -281,11 +282,12 @@ def repo_files():
                              capture_output=True, encoding="utf-8", check=True).stdout
         return [ROOT / f for f in out.splitlines()]
     except (OSError, subprocess.CalledProcessError):  # no git: walk, skipping generated dirs
-        skip = {".git", "node_modules", "docs", "_site", ".quarto", ".contributors",
-                ".tikz-cache", "papers", "__pycache__"}
+        skip = {".git", "docs", ".tikz-cache", "papers", "__pycache__"}
         return [p for p in ROOT.rglob("*") if p.is_file() and not skip & set(p.relative_to(ROOT).parts)]
 
 for path in repo_files():
+    if path.suffix == ".qmd" and path.is_file():
+        report(path.relative_to(ROOT).as_posix(), "rename it to .md: pages are Markdown files")
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (UnicodeDecodeError, OSError):

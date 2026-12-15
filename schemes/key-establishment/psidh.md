@@ -6,7 +6,7 @@ date: 2026-07-07
 
 ## Overview
 
-The pSIDH (prime-SIDH) scheme is a novel Non-Interactive Key Exchange (NIKE) scheme introduced to circumvent the catastrophic torsion-point attacks that broke smooth-degree isogeny schemes like [SIDH](/schemes/key-establishment/sidh.qmd) and [Séta](/schemes/key-establishment/seta.qmd). While SIDH utilizes secret isogenies of smooth degrees to allow for efficient evaluation via Vélu's formulas, this smooth-degree structure fundamentally enables the polynomial-time attacks. pSIDH transitions the SIDH-style commutative isogeny diagram to the setting of large prime degrees. 
+The pSIDH (prime-SIDH) scheme is a novel Non-Interactive Key Exchange (NIKE) scheme introduced to circumvent the catastrophic torsion-point attacks that broke smooth-degree isogeny schemes like [SIDH](/schemes/key-establishment/sidh.md) and [Séta](/schemes/key-establishment/seta.md). While SIDH utilizes secret isogenies of smooth degrees to allow for efficient evaluation via Vélu's formulas, this smooth-degree structure fundamentally enables the polynomial-time attacks. pSIDH transitions the SIDH-style commutative isogeny diagram to the setting of large prime degrees. 
 
 Because standard evaluation of large prime-degree isogenies is computationally infeasible, pSIDH relies on a novel cryptographic tool: the suborder representation [@psidh]. In this scheme, secret keys are represented as quaternion ideals (the ideal representation), while public keys are broadcast as suborder representations. 
 
@@ -73,10 +73,10 @@ Both parties arrive at the identical curve $E_{AB}$, allowing them to use the $j
 
 ## Security Assumptions
 
-The core security of pSIDH is tied to the SubOrder to Ideal Problem (SOIP), which relates more closely to the key recovery of [CSIDH](/schemes/key-establishment/csidh.qmd) (involving partial endomorphism ring knowledge) than that of SIDH, yet maintains an SIDH-like key agreement flow.
+The core security of pSIDH is tied to the SubOrder to Ideal Problem (SOIP), which relates more closely to the key recovery of [CSIDH](/schemes/key-establishment/csidh.md) (involving partial endomorphism ring knowledge) than that of SIDH, yet maintains an SIDH-like key agreement flow.
 
 * **SubOrder to Ideal Problem (SOIP):** This is the underlying key recovery assumption. It states that given a suborder representation $\pi$ of an isogeny $\varphi$ of prime degree $D$, it is computationally infeasible to recover the ideal representation $I_\varphi$ (the secret key). Because the degree $D$ is a large prime, the $D$-torsion points are defined over an exponentially large field extension $\mathbb{F}_{p^k}$ (where $k = O(D)$). This prevents the polynomial-time torsion point attacks that devastated SIDH from being applied to SOIP. However, there is a sub-exponential quantum attack against the SOIP.
-* **prime Supersingular Decisional Diffie-Hellman (pSSDDH):** The semantic security of the key exchange relies on this decisional assumption. pSSDDH assumes that an adversary cannot distinguish the valid shared curve $E_{AB}$ (where $\text{End}(E_{AB}) \cong \mathcal{O}_R(I_A \cap I_B)$) from a random curve $E_C$ that is merely $D_A D_B$-isogenous to $E_0$. This assumption directly borrows its structural formulation from the [SSDDH problem](/schemes/key-establishment/sidh.qmd#security-assumptions) introduced in the original SIDH proposal, but strictly limits the isogeny degrees to large primes and leverages suborder representations rather than torsion point images.
+* **prime Supersingular Decisional Diffie-Hellman (pSSDDH):** The semantic security of the key exchange relies on this decisional assumption. pSSDDH assumes that an adversary cannot distinguish the valid shared curve $E_{AB}$ (where $\text{End}(E_{AB}) \cong \mathcal{O}_R(I_A \cap I_B)$) from a random curve $E_C$ that is merely $D_A D_B$-isogenous to $E_0$. This assumption directly borrows its structural formulation from the [SSDDH problem](/schemes/key-establishment/sidh.md#security-assumptions) introduced in the original SIDH proposal, but strictly limits the isogeny degrees to large primes and leverages suborder representations rather than torsion point images.
 
 ## Progress
 

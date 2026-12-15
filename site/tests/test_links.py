@@ -9,7 +9,9 @@ message, which shows it can catch the problem:
 
   missing page      a link to a page that doesn't exist
   missing anchor    a link to a heading a page doesn't have
-  source link       a link still pointing at a page's .qmd source
+  source link       a link still pointing at a page's .md source
+  old .qmd link     a link written to a page's old .qmd name, as filters/links.lua
+                    leaves it
   stylesheet        the stylesheet the pages load is gone
   script            the script the pages load is gone
   font              the maths font the stylesheet loads is gone
@@ -55,8 +57,10 @@ CASES = [
      "missing page schemes/key-establishment/nothere.html"),
     ("missing anchor", add_to_home('<a href="schemes/key-establishment/sidh.html#nothere">x</a>'),
      "missing anchor schemes/key-establishment/sidh.html#nothere"),
-    ("source link", add_to_home('<a href="schemes/key-establishment/sidh.qmd">x</a>'),
-     "link to a source file schemes/key-establishment/sidh.qmd"),
+    ("source link", add_to_home('<a href="schemes/key-establishment/sidh.md">x</a>'),
+     "link to a source file schemes/key-establishment/sidh.md"),
+    ("old .qmd link", add_to_home('<a href="/schemes/key-establishment/sidh.qmd">x</a>'),
+     "missing file /schemes/key-establishment/sidh.qmd"),
     ("stylesheet", delete("css/style.css"), "missing file css/style.css"),
     ("script", delete("js/site.js"), "missing file js/site.js"),
     ("font", delete("fonts/*.otf"), "missing file ../fonts/"),

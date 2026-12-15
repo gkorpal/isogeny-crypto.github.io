@@ -6,7 +6,7 @@ date: 2026-06-22
 
 ## Overview
 
-QFESTA (Quaternion Fast Encapsulation from Supersingular Torsion Attacks) is a new isogeny-based public-key encryption (PKE) and key encapsulation mechanism (KEM) based on the [FESTA](/schemes/key-establishment/festa.qmd) scheme [@qfesta]. The main innovation in QFESTA's design is the sub-algorithm `RandIsogImages`, which evaluates non-smooth degree isogenies using Kani's lemma and quaternion endomorphisms. Finally, to achieve indistinguishability against chosen ciphertext attacks (IND-CCA) in the quantum random oracle model (QROM), the core One-Way Chosen Plaintext Attack (OW-CPA) secure PKE is wrapped using the Fujisaki-Okamoto ($FO^{\not\perp}$) transform.
+QFESTA (Quaternion Fast Encapsulation from Supersingular Torsion Attacks) is a new isogeny-based public-key encryption (PKE) and key encapsulation mechanism (KEM) based on the [FESTA](/schemes/key-establishment/festa.md) scheme [@qfesta]. The main innovation in QFESTA's design is the sub-algorithm `RandIsogImages`, which evaluates non-smooth degree isogenies using Kani's lemma and quaternion endomorphisms. Finally, to achieve indistinguishability against chosen ciphertext attacks (IND-CCA) in the quantum random oracle model (QROM), the core One-Way Chosen Plaintext Attack (OW-CPA) secure PKE is wrapped using the Fujisaki-Okamoto ($FO^{\not\perp}$) transform.
 
 ### The `RandIsogImages` Algorithm
 Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-invariant 1728, its known maximal order $\mathcal{O}_0 \cong \text{End}(E_0)$, and an target non-smooth isogeny degree $d$:
@@ -45,7 +45,7 @@ Given a special supersingular elliptic curve $E_0/\mathbb{F}_{p^2}$ with $j$-inv
 
 ## Scheme Design
 
-[FESTA uses the SIDH attack machinery for decryption](/schemes/key-establishment/festa.qmd#global-parameters), which natively imposes strong smoothness constraints on the degrees of the underlying isogenies ($d_A, d_1, d_2$), forcing them to be large and leading to significant data sizes and computational overhead. To circumvent these limitations, QFESTA introduces a novel technique leveraging quaternion algebras to compute the codomain and point images of non-smooth degree isogenies from a special starting curve. This eliminates the smoothness restriction for degrees $d_A$ and $d_1$, vastly shrinking parameter sizes.
+[FESTA uses the SIDH attack machinery for decryption](/schemes/key-establishment/festa.md#global-parameters), which natively imposes strong smoothness constraints on the degrees of the underlying isogenies ($d_A, d_1, d_2$), forcing them to be large and leading to significant data sizes and computational overhead. To circumvent these limitations, QFESTA introduces a novel technique leveraging quaternion algebras to compute the codomain and point images of non-smooth degree isogenies from a special starting curve. This eliminates the smoothness restriction for degrees $d_A$ and $d_1$, vastly shrinking parameter sizes.
 
 ```{.tikz fig-alt="QFESTA trapdoor. Alice's isogeny phi_A from E_0 to E_A is phi_A2 (degree 3^b) after phi_A1 (degree d_A1, to E_A1); she publishes R_A, S_A, the images of the basis P_0, Q_0 masked by the matrix A. Bob maps E_0 to E_1 by phi_1 (degree d_1) and E_A to E_2 by phi_2 (degree 3^2b), publishing the images masked by the matrix B. Dashed paths psi_1 and psi_2 run from E_A1 to E_1 via E_0 and to E_2 via E_A."}
 \usetikzlibrary{arrows.meta, bending, calc}

@@ -1,7 +1,6 @@
 ---
 title: "Isogeny-based Cryptography Wiki"
 subtitle: "A collaborative, accessible reference for isogeny-based cryptographic schemes."
-date-modified: ""
 ---
 
 Welcome to the **Isogeny-based Cryptography Wiki**. This site serves as an open-source, mathematically rigorous, and accessible repository of knowledge detailing post-quantum cryptographic schemes built on the hardness of finding isogenies between elliptic curves.
@@ -40,7 +39,7 @@ This wiki aims to cover all peer-reviewed isogeny-based key establishment scheme
 
 ## Contributing
 
-This wiki is maintained by the **isogeny-crypto** organization, and contributions are welcome:
+This wiki is maintained by the **isogeny-crypto** organization. Humans interested in isogeny-based cryptography are welcome to contribute, with or without AI assistance; a free GitHub account is all it takes to start. Each contributor checks their work and takes responsibility for it.
 
 - **Spotted an error?** Use the *Report an issue* link on any page, or fix it directly with *Edit this page*.
 - **Want to write up a scheme?** Any scheme listed above without a link is waiting for a page. The [contributing guide](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md) walks you through it step by step.

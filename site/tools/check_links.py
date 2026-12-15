@@ -5,8 +5,8 @@
 Fails if anything a page points at is missing:
   * a link to a page or #anchor that doesn't exist, e.g. a link to
     sidh.html#foundations when SIDH has no "Foundations" heading;
-  * a link still pointing at a page's source (.qmd or .md): filters/links.lua
-    turns links written from the repository root, /schemes/x/y.qmd, into links
+  * a link still pointing at a page's source (.md): filters/links.lua
+    turns links written from the repository root, /schemes/x/y.md, into links
     to the built page, so another way of writing it slipped through;
   * an asset a page loads (stylesheet, script, image) or a font the stylesheet
     loads, and search.json, which the search box loads;
@@ -21,7 +21,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-SOURCE_SUFFIXES = (".qmd", ".md")
+SOURCE_SUFFIXES = (".md",)
 URL_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)")
 CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")\s]+)")
 
@@ -78,7 +78,7 @@ def check(site):
             target = resolve(site, path, url) if url.path else path
             if target.suffix in SOURCE_SUFFIXES:
                 problems.append(f"{rel}: link to a source file {href}; link to the page from the "
-                                f"repository root, as in /schemes/key-establishment/sidh.qmd")
+                                f"repository root, as in /schemes/key-establishment/sidh.md")
             elif target.suffix == ".html":
                 if target not in pages:
                     problems.append(f"{rel}: missing page {href}")

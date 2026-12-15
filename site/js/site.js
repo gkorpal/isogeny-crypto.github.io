@@ -1,6 +1,8 @@
 // site.js: the theme switch, the menu button on small screens, search over
 // search.json, and keyboard access to wide formulas and tables. The pages work
-// without it: the theme then follows the system.
+// without it: the theme then follows the system, the search box is hidden, and
+// on small screens the sidebar is shown in full instead of behind the Menu
+// button (style.css).
 // Written from scratch for the wiki.
 "use strict";
 

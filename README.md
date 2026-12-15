@@ -6,6 +6,33 @@ Source for **[isogeny-crypto.github.io](https://isogeny-crypto.github.io)**. The
 
 **Adding content:** [CONTRIBUTING.md](CONTRIBUTING.md). **Maintaining:** [MAINTAINING.md](MAINTAINING.md). This file covers the build.
 
+## Principles
+
+The aim is information that stays available and readable for years with little upkeep. The wiki relies on tools and a host it doesn't own, so these are aims, backed by the choices it does control. The principles of the content are in [CONTRIBUTING.md](CONTRIBUTING.md#principles).
+
+1. **Stable.**
+   - The wiki is built with community-maintained free and open-source tools (Pandoc, TeX Live, Python, GNU make and Git), as packaged in Debian stable, which changes them only for security and serious bugs.
+   - CI runs in a Debian image pinned by digest, and the maths font and GitHub's actions are pinned exactly.
+   - Upgrades are planned once a year, in December, and checked by a diff of the output.
+   - A page's address comes from its scheme's name and list, and lint enforces the naming rules, so the address changes only if the name, the list or the host does.
+2. **Modular and evolving.**
+   - Each tool does one job behind a `make` command, so any part can be replaced: a tool, a filter, or the host.
+   - New versions of the tools arrive with Debian stable releases and are taken up in the yearly window, so the wiki neither gets stuck in time nor sits on the bleeding edge.
+3. **Maintainable.**
+   - Our own code is a thin layer: Lua filters, Python tools using only the standard library, an HTML template, CSS and a little JavaScript.
+   - It's plain rather than clever, every file says what it does and why, and each check is shown to fail on a broken case before it's relied on.
+   - AI helped write it, but the maintainers are responsible for making sure the site works as it should: a site made for people is the responsibility of people.
+4. **Secure.**
+   - For readers: pages run only the site's own small script, load nothing from other sites (no CDN, no tracking), and store nothing but the reader's light or dark choice, in their own browser.
+   - Pages work without JavaScript: maths is MathML, not drawn by a script.
+   - For the build: contributor input is untrusted. TeX runs sandboxed, pages can't contain raw HTML, and diagrams pass an allowlist.
+   - For CI: only GitHub's own actions, pinned, with the fewest permissions and no configured secrets.
+5. **Accessible.**
+   - The target is WCAG 2.2 AA: automated checks test part of it, and a manual checklist, run once a year, covers the rest.
+   - Maths is MathML, with each formula's TeX kept alongside it, and every diagram has a text description.
+   - Text follows the reader's size setting, nothing scrolls sideways on a phone except wide formulas, tables and diagrams, and everything works from the keyboard.
+   - The palette reaches at least 5:1 contrast and is chosen to stay distinct under the three common forms of color blindness.
+
 ## Requirements
 
 | Tool | Version | For |
@@ -63,9 +90,9 @@ Two environment variables are read by the tools: `GITHUB_TOKEN`, for `make profi
 ## Layout
 
 ```
-index.qmd                 home page: introduction, legend, the scheme lists
+index.md                  home page: introduction, legend, the scheme lists
 schemes.yml               every listed scheme: name, bib key, disc, broken year
-schemes/<list>/*.qmd      one page per scheme (key-establishment, digital-signature)
+schemes/<list>/*.md       one page per scheme (key-establishment, digital-signature)
 references.bib            the papers that introduce the schemes in schemes.yml
 site/                     the build: template, CSS, JavaScript, filters, tools, tests (site/README.md)
 .github/                  CI workflows, issue forms, PR template

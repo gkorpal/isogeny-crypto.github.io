@@ -6,7 +6,7 @@ date: 2026-06-26
 
 ## Overview
 
-SiGamal is a post-quantum public key encryption (PKE) scheme built upon the [CSIDH](/schemes/key-establishment/csidh.qmd) framework that functions as an isogeny-based analogue to traditional ElGamal encryption [@sigamal-csigamal]. Its primary breakthrough is achieving Indistinguishability under Chosen-Plaintext Attack (IND-CPA) security strictly without the reliance on entropy-smoothing hash functions, offering a notable advantage over previous isogeny-based PKEs. 
+SiGamal is a post-quantum public key encryption (PKE) scheme built upon the [CSIDH](/schemes/key-establishment/csidh.md) framework that functions as an isogeny-based analogue to traditional ElGamal encryption [@sigamal-csigamal]. Its primary breakthrough is achieving Indistinguishability under Chosen-Plaintext Attack (IND-CPA) security strictly without the reliance on entropy-smoothing hash functions, offering a notable advantage over previous isogeny-based PKEs. 
 
 ## Scheme Design
 

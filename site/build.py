@@ -170,9 +170,9 @@ def git(*args):
 
 
 def pages():
-    found = [ROOT / "index.qmd"]
+    found = [ROOT / "index.md"]
     for section, _ in SECTIONS:
-        found += sorted((ROOT / "schemes" / section).glob("*.qmd"))
+        found += sorted((ROOT / "schemes" / section).glob("*.md"))
     return found
 
 
@@ -214,7 +214,7 @@ def sidebar(all_pages, titles, current, root):
         here = ' aria-current="page"' if page == current else ""
         return f'<li><a href="{root}{out_path(page).as_posix()}"{here}>{text}</a></li>'
 
-    parts = ['<ul class="sidebar-home">', item(ROOT / "index.qmd", "Home"), "</ul>"]
+    parts = ['<ul class="sidebar-home">', item(ROOT / "index.md", "Home"), "</ul>"]
     for section, label in SECTIONS:
         entries = sorted((p for p in all_pages if p.parent.name == section), key=sort_key)
         parts += ["<details open>", f"<summary>{label}</summary>", "<ul>"]
@@ -279,7 +279,7 @@ def build_page(page, all_pages, titles, out, env, logins):
     ]
     if page == NOT_FOUND:
         args += ["-M", "toc=false"]
-    elif page.name == "index.qmd":
+    elif page.name == "index.md":
         args += ["-V", "is-home=true", "-V", f"source={source}"]
     else:
         args += ["-V", f"source={source}", "-M", "numbered=true",

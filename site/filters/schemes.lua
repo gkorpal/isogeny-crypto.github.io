@@ -1,14 +1,14 @@
 -- schemes.lua
 -- Everything the site derives from schemes.yml (rules: CONTRIBUTING.md, "Home-page lists").
 --
--- 1. Home-page lists. In index.qmd, a placeholder
+-- 1. Home-page lists. In index.md, a placeholder
 --
 --      ::: {.scheme-list list="key-establishment"}
 --      :::
 --
 --    becomes that list: one line per scheme, made of its disc, its name (linked
---    when schemes/<list>/<slug>.qmd exists) and its year from references.bib,
---    e.g. "[]{r=100} [SIDH](/schemes/key-establishment/sidh.qmd) (2011--2022)".
+--    when schemes/<list>/<slug>.md exists) and its year from references.bib,
+--    e.g. "[]{r=100} [SIDH](/schemes/key-establishment/sidh.md) (2011--2022)".
 --    Lines are sorted by year, keeping the schemes.yml order within a year.
 --
 -- 2. Broken banners. A scheme page whose schemes.yml line has "broken: YEAR"
@@ -91,7 +91,7 @@ local function build_lists()
       end
 
       local inlines = pandoc.List({ pandoc.Span({}, pandoc.Attr("", {}, attrs)), pandoc.Space() })
-      local page = "schemes/" .. list .. "/" .. slug(name) .. ".qmd"
+      local page = "schemes/" .. list .. "/" .. slug(name) .. ".md"
       if exists(page) then
         inlines:insert(pandoc.Link(e.name, "/" .. page))
       else
@@ -123,7 +123,7 @@ function Div(el)
   end
   local list = el.attributes["list"]
   if not lists[list] then
-    warn("index.qmd: no list '" .. tostring(list) .. "' in schemes.yml")
+    warn("index.md: no list '" .. tostring(list) .. "' in schemes.yml")
     return {}
   end
   return pandoc.Div({ lists[list] }, pandoc.Attr("", { "unlisted-schemes" }))
@@ -137,7 +137,7 @@ function Pandoc(doc)
   local path = pandoc.path.join({ pandoc.system.get_working_directory(), input })
   -- Relative to the root, with / as the separator on every system (Windows uses \).
   local rel = pandoc.path.make_relative(pandoc.path.normalize(path), root):gsub("\\", "/")
-  local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.qmd$")
+  local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.md$")
   if not list then return nil end
   for _, e in ipairs(load_schemes()[list] or {}) do
     if slug(stringify(e.name or "")) == page and e.broken then
