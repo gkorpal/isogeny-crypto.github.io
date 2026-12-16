@@ -64,10 +64,7 @@ def rewrite(where: str, what: str) -> str:
             "message (`git rebase -i` an older one); then push with "
             "`git push --force-with-lease`."
         )
-    return (
-        f"{what}: click Edit next to the pull request's title, or on its "
-        "description, and save. The check runs again by itself."
-    )
+    return f"edit {where} to {what}. The check runs again by itself."
 
 
 def text_problems(where: str, text: str) -> list[str]:

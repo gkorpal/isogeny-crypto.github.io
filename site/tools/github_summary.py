@@ -13,7 +13,7 @@ shows, in order:
   * the full output, folded.
 
 Each error and warning is also printed as a GitHub annotation, which shows at
-the top of the run's page and, in a pull request, on the line it names. The
+the end of the run's page and, in a pull request, on the line it names. The
 log quotes contributors' text: the Summary keeps it inside code blocks, and
 the annotations escape it, so a page can add neither Markdown to the Summary
 nor commands for GitHub (SECURITY.md).
@@ -127,12 +127,16 @@ def annotations(log: str) -> list[str]:
     where is a file of the repository points at that file, and line if given."""
     commands = []
     for m in read_messages(log):
-        props = [f"title={escape(m.kind + ': ' + m.where, True)}"]
+        # GitHub shows the file and line itself; otherwise the title says where.
         where = WHERE.match(m.where)
+        props = []
         if where and (ROOT / where.group(1)).is_file():
-            props.insert(0, f"file={escape(where.group(1), True)}")
+            props.append(f"file={escape(where.group(1), True)}")
             if where.group(2):
-                props.insert(1, f"line={where.group(2)}")
+                props.append(f"line={where.group(2)}")
+            props.append(f"title={m.kind}")
+        else:
+            props.append(f"title={escape(m.kind + ': ' + m.where, True)}")
         level = "error" if m.kind == "Error" else "warning"
         text = escape(f"{m.error}\nFix: {m.fix}")
         commands.append(f"::{level} {','.join(props)}::{text}")

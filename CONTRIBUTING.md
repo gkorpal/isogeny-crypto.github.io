@@ -63,15 +63,15 @@ Optional. It gives you your own preview site, where you see your change as the w
    If you have write access to the wiki's repository (maintainers do), GitHub would change the wiki itself instead. Open the file in your fork: in the editor's address, replace `isogeny-crypto/isogeny-crypto.github.io` with `YOUR-USERNAME/isogeny-crypto.github.io`.
 2. Make the change. The **Preview** tab shows the text roughly; the maths and the diagrams appear only on your preview site.
 3. Click **Commit changes...** (top right). Replace the message with a short one saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub offers a choice, choose **Create a new branch for this commit and start a pull request**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, named like `YOUR-USERNAME-patch-1` (any name works), and shows a page called *Comparing changes*. Don't click **Create pull request** there yet. If you did *One-time setup*, check your preview first; if not, go to *Open a pull request*.
-4. To change another file as part of the same change, open your fork, choose your branch (`YOUR-USERNAME-patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, choose **Add file → Create new file** on your branch.
+4. To change another file as part of the same change, open your fork, choose your branch (`YOUR-USERNAME-patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, click **Add file** on your branch, then **Create new file**.
 
 ### Check your preview
 
 Only if you did *One-time setup*.
 
 1. Each change starts a build in your fork. Open your fork's **Actions** tab and the newest **Build** run: a turning circle means it is running, a green tick that it passed and your preview is updated, a red cross that a check failed.
-2. If it failed, click the run. Its page says what to fix: near the top under *Annotations*, and further down under *What to fix*. Each problem says where it is (the file, and the line), the **Error** (what causes it) and the **Fix** (how to make it go away). Make the fix on the same branch, and a new build starts.
-3. When it passes, open your preview, `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/` (reload if it shows the old page), and check your change in light and dark mode. Your preview shows the branch you changed last.
+2. If it failed, click the run and scroll down to *What to fix*. Each problem there says where it is (the file, and the line), the **Error** (what causes it) and the **Fix** (how to make it go away). The same problems are listed again at the bottom, under *Annotations*. Make the fix on the same branch, and a new build starts.
+3. When it passes, open your preview, `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/` (reload if it shows the old page), and check your change in light and dark mode. Your preview shows the branch that built last: after a change on another branch, it shows that one. To see this branch again, open its newest **Build** run and click **Re-run all jobs**.
 
 If something goes wrong:
 
@@ -81,14 +81,14 @@ If something goes wrong:
 
 ### Open a pull request
 
-1. In your fork, click **Compare & pull request**, or **Contribute → Open pull request**. The page should read *base repository: isogeny-crypto/isogeny-crypto.github.io, base: main* and, on the right, your fork and your branch.
-2. **Title:** what the change does, as in the commit message.
-3. **Description:** GitHub fills it in from a form. Write the **Change** in a sentence, the **Source** (the paper, such as `ePrint 2024/760`), and, if you have one, your **Preview link**. Tick a box by writing `[x]` in place of `[ ]`, and only when it is true. When the pull request is merged, the title and description become the change's record in the wiki's history.
+1. Open your fork's main page and choose your branch in the branch menu (top left). Click **Contribute**, then **Open pull request**. Check the row at the top: it reads *base repository: isogeny-crypto/isogeny-crypto.github.io* and *base: main*, then your fork and your branch.
+2. **Title:** GitHub suggests one from your branch's name, such as *Gkorpal patch 1*. Replace it with what the change does, as in your commit message.
+3. **Description:** GitHub fills it in from a form. Write the **Change** in a sentence and the **Source** (the paper, such as `ePrint 2024/760`). Tick a box by writing `[x]` in place of `[ ]`, and only when it is true. When the pull request is merged, the title and description become the change's record in the wiki's history.
 4. Click **Create pull request**. Two checks run: **Build**, as in your fork, and **Authorship**, which checks that the change is yours. It fails on a `Co-authored-by:` line or a "Generated with" line in a commit message, the title or the description (see [AI tools](#610-ai-tools)). On your first pull request, the checks wait until a maintainer lets them run.
 
 ### Review and merge
 
-- A maintainer reads the change against the paper and may comment or ask for changes. Make them on the same branch, as in step 4 of *Make a change*: the pull request and your preview update by themselves. Reply to each comment, so the maintainer knows it's done.
+- A maintainer reads the change against the paper, builds it on their own computer to see the pages, and may comment or ask for changes. Your preview is for you: the review doesn't need it. Make them on the same branch, as in step 4 of *Make a change*: the pull request and your preview update by themselves. Reply to each comment, so the maintainer knows it's done.
 - When it's ready, the maintainer merges it (squashed into one change), and it appears on the wiki a few minutes later. GitHub then offers to delete your branch: do.
 - If you're stuck, say so in a comment on the pull request, or [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new). An unfinished pull request is fine.
 
