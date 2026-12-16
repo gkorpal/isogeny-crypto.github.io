@@ -46,8 +46,8 @@ Every change can be made in a web browser, with nothing to install. You change y
 2. Open the [wiki's repository](https://github.com/isogeny-crypto/isogeny-crypto.github.io) and click **Fork** (top right), then **Create fork**, keeping the settings as they are. Your fork is at `https://github.com/YOUR-USERNAME/isogeny-crypto.github.io`.
 3. In your fork, open the **Actions** tab and click **I understand my workflows, go ahead and enable them**. This lets your fork build the site.
 4. In your fork, open **Settings → Pages**. Under *Build and deployment*, set **Source** to **GitHub Actions**.
-5. Open **Settings → Environments → github-pages**. Under *Deployment branches and tags*, choose **No restriction**. Without this, a change on any branch but `main` builds but doesn't reach your preview.
-6. Build your preview once: **Actions → Build → Run workflow → Run workflow**. After a few minutes the run shows a green tick, and your preview is at `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/`.
+5. Build your preview once: **Actions → Build → Run workflow → Run workflow**. (A *workflow* is GitHub's word for a task that runs by itself; *Build* is the one that checks and builds the wiki.) After a few minutes the run shows a green tick, and your preview is at `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/`. If that address doesn't work, **Settings → Pages** shows the right one ("Your site is live at …"), as does the **Deploy** box on the run's page.
+6. Open **Settings → Environments → github-pages**. Under *Deployment branches and tags*, choose **No restriction**. Each change you make goes on a *branch* of its own, a named line of changes beside `main`, which holds the wiki as it is. Without this setting, a change on any branch but `main` builds but doesn't reach your preview.
 
 ### Make a change
 
@@ -55,7 +55,7 @@ Every change can be made in a web browser, with nothing to install. You change y
 
    If you have write access to the wiki's repository (maintainers do), GitHub would change the wiki itself instead. Open the file in your fork: in the editor's address, replace `isogeny-crypto/isogeny-crypto.github.io` with `YOUR-USERNAME/isogeny-crypto.github.io`.
 2. Make the change. The **Preview** tab shows the text roughly; the maths and the diagrams appear only on your preview site.
-3. Click **Commit changes…**. Write a short message saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub asks, choose **Create a new branch for this commit**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, with a name like `patch-1`, and shows a page called *Comparing changes*. Don't open the pull request yet: check your preview first.
+3. Click **Commit changes…**. Write a short message saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub asks, choose **Create a new branch for this commit**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, with a name like `patch-1` (GitHub picks it; any name works), and shows a page called *Comparing changes*, where a pull request starts. Don't open the pull request yet: check your preview first.
 4. To change another file as part of the same change, open your fork, choose your branch (`patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, choose **Add file → Create new file** on your branch.
 
 ### Check your preview
@@ -63,6 +63,12 @@ Every change can be made in a web browser, with nothing to install. You change y
 1. Each change starts a build in your fork. Open your fork's **Actions** tab and the newest **Build** run: a yellow dot means it is running, a green tick that it passed and your preview is updated, a red cross that a check failed.
 2. If it failed, the run's page (its *Summary*) says which check failed; the messages at the end of the full output say what to fix. Fix the file on the same branch, and a new build starts.
 3. When it passes, open your preview, `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/` (reload if it shows the old page), and check your change in light and dark mode. Your preview shows the branch you changed last.
+
+If something goes wrong:
+
+- **No Build run appears** in the **Actions** tab: Actions are off in your fork. Do step 3 of *One-time setup*.
+- **Build passes but Deploy fails,** and the run's page says your branch is not allowed to deploy to `github-pages`: do step 6 of *One-time setup*, then click **Re-run jobs** on the run's page.
+- **Deploy fails for another reason:** the run's Summary says what to check.
 
 ### Open a pull request
 

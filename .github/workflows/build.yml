@@ -159,3 +159,18 @@ jobs:
         id: deployment
         # yamllint disable-line rule:line-length
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+
+      # In a fork, the usual cause is the Pages source. A branch that may not
+      # deploy never gets here: GitHub stops the job and says so itself.
+      - name: Say what to check
+        if: failure() && github.event.repository.fork
+        run: |
+          guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CONTRIBUTING.md"
+          {
+            echo "## Publishing your preview failed"
+            echo
+            echo "In your fork, open **Settings → Pages** and check that"
+            echo "**Source** is **GitHub Actions**, as"
+            echo "[One-time setup]($guide#one-time-setup) says. Then click"
+            echo "**Re-run jobs** on this page."
+          } >> "$GITHUB_STEP_SUMMARY"

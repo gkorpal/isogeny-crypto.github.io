@@ -52,7 +52,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 7. CI and deployment
 - [x] 8. Portability and maintainability
 - [x] 9. Switch over
-- [ ] 10a. Threat model and code audit
+- [x] 10a. Threat model and code audit
 - [ ] 10b. Browser trial
 - [ ] 11. Documentation
 - [ ] 12. Fresh local trial
@@ -834,8 +834,9 @@ The maintainer, as these audits assume: someone with experience, who knows the p
    - **How it was done:** 11 functions split (in Python `lint.check_page` and `check_bib`, `check_links.check`, `add_scheme.main`, and the tests' `test_accessibility` parser, `test_html` checker, `test_maths` and `test_diagrams` mains; in Lua `maths.lua`'s `rewrite`, `tikz.lua`'s `check_svg`, `schemes.lua`'s `build_lists`), with the same messages; the built site, diagrams drawn again from an empty cache, was byte-for-byte unchanged. The new mypy checks and Lua 5.4 found nothing. Biome reports its complexity rule from the command line only as advice, so `make lint-extra` fails on its report (seen to fail on a crafted function). `site/tools/github_issue.py` (about 50 lines) opens the link job's issue through GitHub's API; `test_external.py` checks it against a local server that stands in for the API.
 
 **Status for the next session** (2026-12-16; update it as work goes on):
-- Done: parts 0 and 1 (`d9b4352`, `0762fc6`, `d2609ff`), part 2 (`5023727`, CI green; SECURITY.md's rows approved), parts 3 and 4 (above; keep or cut: everything kept, 2026-12-16), waiting for commit and CI. Then: delete the lint-extra tools; step 10a is done.
-- Then **10b**, in a new session: the maintainer follows the trial card above (CONTRIBUTING.md, *In the browser*), from a fresh fork, and checks the Content-Security-Policy in the browsers (below).
+- **Step 10a is done:** parts 0 and 1 (`d9b4352`, `0762fc6`, `d2609ff`), part 2 (`5023727`), parts 3 and 4 (`8fbd61c`); CI green on each; the lint-extra tools deleted; ticked in *Progress*.
+- **Step 10b**, part 1 done (2026-12-16), waiting for commit: CONTRIBUTING.md's *In the browser* (setup order, the preview's address, the four words explained, *If something goes wrong*) and the *Deploy* job's Summary step in `build.yml`, as decided below.
+- Next, part 2: the maintainer pushes part 1, then follows the trial card below, from a fresh fork, and reports each point. Still to do after the trial: quote GitHub's message for a branch that may not deploy in *If something goes wrong* (trial card, step 1), and fix the points reported, CONTRIBUTING.md's once the trial's pull request is merged.
 
 **10b. Browser trial** (maintainer)
 
@@ -881,9 +882,17 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 - **Search** (asked about 2026-12-16): two small bugs in `site/js/site.js` are fixed. The index is downloaded once, however fast someone types; only the latest search's results are shown; and if the index can't be loaded, the box says "Search is unavailable" instead of doing nothing, and the next search tries again. How search works is now in README.md (*How a build works*), and its limits in *Known issues*.
 - **The toolchain is reviewed each December** (the new permanent section *Toolchain review*), recorded after the maintainer asked whether Typst, Nix or other tools should replace TeX, TikZ and Pandoc.
 
+**Decided for step 10b, in its session** (approved 2026-12-16). The session works in three parts: (1) before the trial, it fixes what was noticed at the end of 10a; (2) the maintainer trials, and the session fixes each point reported; (3) it records the results.
+- **Known problems are fixed before the trial** (option a), so the trial tests the corrected text. Rejected: trialling first, which spends trial time on known problems and needs a second trial of the fixes.
+  - *One-time setup:* the first build, on `main`, comes before *Deployment branches → No restriction*. GitHub's own rule lets `main` deploy, so the first build works either way, and the setting is explained once a change on a branch is the next thing to do. (The old order worked too: step 7 found that GitHub creates `github-pages` as soon as the Pages source is "GitHub Actions"; the 10a note had missed that.)
+  - The guide says where the preview's address is shown (*Settings → Pages*, and the run's *Deploy* box), explains *branch*, *workflow*, `patch-1` and *Comparing changes* where they first appear, and says what to do when no build starts or *Deploy* fails. GitHub's message for a branch that may not deploy is quoted as the trial shows it.
+- **The workflow explains a failed deployment** (option b): a step in the *Deploy* job, run only when publishing fails, writes to the run's Summary which setup steps to check. A few lines of YAML, no permission and no tool. It can't explain a branch that may not deploy: GitHub stops that job before any of its steps runs, and shows its own message on the run's page; the guide covers it. Rejected: the guide alone; a Python check of the fork's Pages settings through GitHub's API (60–100 lines and a test, a further permission, and not known to be able to read the environment's rules).
+- **The trial provokes a branch that may not deploy, once,** to record GitHub's message for the guide (trial card, step 1).
+- **Fixes to CONTRIBUTING.md during the trial wait until the trial's pull request is merged,** which changes CONTRIBUTING.md too, so the two don't conflict.
+
 *Trial card.* Follow CONTRIBUTING.md's *In the browser* word for word, on `main` as pushed. Note every point where it was unclear or wrong, and how long each part took.
 
-1. *One-time setup*, from a fresh fork.
+1. *One-time setup*, from a fresh fork. Then, once: in **Settings → Environments → github-pages**, set *Deployment branches and tags* back to **Selected branches and tags** with `main` only, make any change on a new branch, and copy *Deploy*'s message from the run's page; delete that branch and set **No restriction** again.
 2. *Make a change*, in your fork (you have write access), on a new branch: in `index.md`,
    - the opening paragraph becomes:
      > Welcome to the **Isogeny-based Cryptography Wiki**. For each post-quantum cryptographic scheme built on the hardness of finding isogenies between elliptic curves, it describes how the scheme works, as its paper presents it, and what later work found.
