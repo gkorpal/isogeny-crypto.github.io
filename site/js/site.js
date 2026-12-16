@@ -60,12 +60,15 @@ sidebar.addEventListener("keydown", (e) => {
 // search.json has one entry per section: {page, subtitle, section, url, text}.
 // Matching ignores case and accents ("seta" finds "Séta"). Every term must occur;
 // terms in the page or section title rank above terms only in the text.
+// The index is downloaded once, at the first search. Only the latest search's
+// results are shown, and if the index can't be loaded the box says so.
 
 const input = document.getElementById("search");
 const results = document.getElementById("search-results");
 const searchStatus = document.getElementById("search-status");   // read out by screen readers
 const root = input.dataset.root;
-let index = null;
+let index = null;    // the download of search.json, as a promise; null until the first search
+let latest = 0;      // counts searches, so that an older one never replaces a newer one's results
 
 // Text folded for matching: lower case, accents dropped ("Séta" -> "seta").
 // Each UTF-16 unit folds to exactly one, so positions in the folded text are
@@ -74,14 +77,19 @@ function fold(text) {
   return text.split("").map((c) => c.normalize("NFD")[0].toLowerCase()[0]).join("");
 }
 
-async function loadIndex() {
+function loadIndex() {
   if (!index) {
-    const entries = await (await fetch(root + "search.json")).json();
-    index = entries.map((e) => ({
-      ...e,
-      heading: fold([e.page, e.subtitle, e.section].join(" ")),
-      body: fold(e.text),
-    }));
+    index = fetch(root + "search.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(`search.json: HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((entries) => entries.map((e) => ({
+        ...e,
+        heading: fold([e.page, e.subtitle, e.section].join(" ")),
+        body: fold(e.text),
+      })));
+    index.catch(() => { index = null; });   // the next search tries again
   }
   return index;
 }
@@ -148,15 +156,33 @@ function show(matches, terms) {
 }
 
 function clearSearch() {
+  latest++;   // a search still waiting for the index shows nothing
   results.replaceChildren();
   results.hidden = true;
   searchStatus.textContent = "";
 }
 
+function unavailable() {
+  const li = document.createElement("li");
+  li.className = "none";
+  li.textContent = "Search is unavailable: the search index could not be loaded.";
+  results.replaceChildren(li);
+  results.hidden = false;
+  searchStatus.textContent = "Search is unavailable";
+}
+
 input.addEventListener("input", async () => {
   const terms = fold(input.value).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return clearSearch();
-  const entries = await loadIndex();
+  const search = ++latest;
+  let entries;
+  try {
+    entries = await loadIndex();
+  } catch {
+    if (search === latest) unavailable();
+    return;
+  }
+  if (search !== latest) return;   // a newer search has started
   const scored = [];
   entries.forEach((e, order) => {
     if (!terms.every((t) => e.heading.includes(t) || e.body.includes(t))) return;

@@ -16,7 +16,7 @@ While there is one maintainer, they may push to `main` directly. From the second
 
 `make lint` ends with the current status: schemes listed and pages, for each list. All *Progress* sections are `TODO`.
 
-- **Until launch:** no new content, except the home-page text agreed in step 10. The new build has been live since step 9; the remaining steps finish the guides.
+- **Until launch:** no new content, except the home-page text agreed in step 10b. The new build has been live since step 9; the remaining steps finish the guides.
 - **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every contributor's change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
 
   *Why:* the lead maintainer has no time to write the remaining pages, so the wiki grows only if others can add content.
@@ -27,7 +27,7 @@ While there is one maintainer, they may push to `main` directly. From the second
 - [x] Every diagram has `fig-alt`.
 - [x] Lint shows 0 warnings.
 - [ ] Branch protection on `main` enabled ([settings](#repository-settings)).
-- [x] Labels created: `error`, `new scheme`, `good first issue` (`claimed` deleted in step 10).
+- [x] Labels created: `error`, `new scheme`, `good first issue` (`claimed` deleted in step 10b).
 - [ ] `good first issue`s opened for well-known *Progress* sections (SIDH, CSIDH).
 - [ ] `CITATION.cff` authorship policy decided.
 - [ ] Announced (Isogeny Club, Leuven Isogeny Days, …).
@@ -52,7 +52,8 @@ Temporary: the route from today's site to opening the wiki to public contributio
 - [x] 7. CI and deployment
 - [x] 8. Portability and maintainability
 - [x] 9. Switch over
-- [ ] 10. Browser trial
+- [ ] 10a. Threat model and code audit
+- [ ] 10b. Browser trial
 - [ ] 11. Documentation
 - [ ] 12. Fresh local trial
 - [ ] 13. Launch
@@ -578,7 +579,7 @@ Rewrite `.github/workflows/`:
   - `deploy-pages` runs on the host, needs `pages: write` and `id-token: write`, and the `github-pages` environment (above).
   - `gh` 2.46.0 from Debian 13 reads `GH_REPO` and `GH_TOKEN`, and has `--title`, `--label` and `--body-file`. The `error` label exists.
   - The link job can't be tried before step 9: GitHub starts a workflow by hand only once its file is on the default branch. Step 9 runs it by hand (*Actions → External links → Run workflow*) after the switch-over.
-- **Not yet confirmed:** GitHub's docs say the `pull_request` event's payload "is empty for … pull requests that come from forked repositories". `github_authorship.py` reads the PR from that payload. The first PR from a fork (step 10) shows whether it works; if not, the script must fetch the PR from the API.
+- **Not yet confirmed:** GitHub's docs say the `pull_request` event's payload "is empty for … pull requests that come from forked repositories". `github_authorship.py` reads the PR from that payload. The first PR from a fork (step 10b) shows whether it works; if not, the script must fetch the PR from the API.
 
 **8. Portability and maintainability**
 
@@ -706,7 +707,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
      - Maths is MathML, with each formula's TeX kept alongside it, and every diagram has a text description.
      - Text follows the reader's size setting, nothing scrolls sideways on a phone except wide formulas, tables and diagrams, and everything works from the keyboard.
      - The palette reaches at least 5:1 contrast and is chosen to stay distinct under the three common forms of color blindness.
-- **Checked before writing them** (2026-12-16): the built site loads nothing from other domains; its only scripts are `site.js` and the theme line in the template; pages are read without raw HTML (`READER` in `build.py`); `tikz.lua` passes the sandbox flags; the workflows use no `secrets.` and only the permissions listed in step 7; every scheme page cites only its own paper, and 24 of the 26 link to other schemes' pages. Left out because unverified or not yet true: that screen readers read MathML (step 10 tests it), Debian security fixes in CI (item 4), Dependabot (switched on in step 13).
+- **Checked before writing them** (2026-12-16): the built site loads nothing from other domains; its only scripts are `site.js` and the theme line in the template; pages are read without raw HTML (`READER` in `build.py`); `tikz.lua` passes the sandbox flags; the workflows use no `secrets.` and only the permissions listed in step 7; every scheme page cites only its own paper, and 24 of the 26 link to other schemes' pages. Left out because unverified or not yet true: that screen readers read MathML (step 10b tests it), Debian security fixes in CI (item 4), Dependabot (switched on in step 13).
 - **Pandoc counts as community-maintained.** Its creator leads it, and many contributors maintain it. *Why:* for what the wiki needs (citations, TeX maths to MathML, filters), it is the best available, as this plan's findings show.
 - **The home page changes in one sentence only.** The subtitle and opening paragraph stay. The first sentence of *Contributing* becomes:
   > This wiki is maintained by the **isogeny-crypto** organization. Humans interested in isogeny-based cryptography are welcome to contribute, with or without AI assistance; a free GitHub account is all it takes to start. Each contributor checks their work and takes responsibility for it.
@@ -728,7 +729,54 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 - **How it was done** (step 9): the rename commit (`3b98bb4`) holds 29 renames at 100% similarity; afterwards every page's history was one commit longer with the same first commit, and its credits unchanged. The live `sitemap.xml` and the new one list the same 27 URLs (checked 2026-12-16).
 - **CI's package sources** (run 49538557413, 2026-12-16): `deb.debian.org`, suites `trixie`, `trixie-updates` and `trixie-security`; the snapshot addresses in the image's sources are comments. So each run installs the tools with Debian's latest security fixes, and *Secure* in README.md says so. Packages already in the image that the tools don't pull in stay at the pinned digest: CI runs no `apt-get upgrade`.
 
-**10. Browser trial** (maintainer)
+**10a. Threat model and code audit**
+
+*Why:* contributors arrive with the trial in step 10b. The system they meet should already follow each language's current practice and fail safely, so that the trial finds problems in the route, not in the code, and nobody is caught in a loop of fixes once others contribute. The threat model comes first, so that the audit's priorities follow from what needs protecting.
+
+0. **Threat model:** `SECURITY.md` at the root says how to report a vulnerability privately, then what the wiki protects, who might attack it, and each entry point with its defenses. The maintainer switches on private vulnerability reporting (*Settings → Code security → Private vulnerability reporting*). The session drafts it; the maintainer approves it before any code changes.
+1. **Checks and style,** with the tools and pins approved below:
+   - the Makefile: `DEBIAN_PACKAGES_CODE`; `make lint-code` (run by CI; `make test` skips it with a note where the tools are missing); `make format-code` (black); `make lint-extra` (Biome, actionlint with shellcheck, zizmor; not run by CI), with each tool's version and SHA-256;
+   - `build.yml` installs `DEBIAN_PACKAGES_CODE` and runs `make lint-code`; `test_workflows.py` checks it;
+   - `.editorconfig`, and `.git-blame-ignore-revs` naming the reformat commit;
+   - Python: black at 88, flake8 at 88 (black-compatible), `mypy --strict` with type hints throughout, bandit;
+   - Lua: luacheck. JavaScript and CSS: Biome. Workflows: actionlint and zizmor;
+   - `make lint`, for everyone: hidden or bidirectional Unicode in any tracked text file is an error;
+   - `make lint-code`: trailing spaces, the final newline and LF line endings in code and configuration files; codespell, with American spelling, on code and the guides; on pages, codespell's findings are warnings for the reviewer;
+   - commits: the reformat on its own, then the type hints and the linters' fixes.
+2. **Robustness and best practices, file by file,** in the threat model's order: first the code that reads contributors' input (lint, the filters, `build.py`, the authorship check, the workflows), then the rest. Each file is checked against current guidance for its language (Python 3.13, Lua 5.4 as Pandoc 3.1 runs it, current JavaScript and CSS, GNU make, GitHub's *Security hardening for GitHub Actions*). Every failure ends with a plain message and the right exit code, never a traceback, a hang or a half-written result. Each fix gets a test where one can be written; a finding that needs a decision goes to the maintainer.
+
+   To check first, from the threat model (not yet confirmed):
+   - TeX runs without a time limit, so a diagram that never finishes would hold CI until GitHub's six-hour limit;
+   - regular expressions that read contributors' text could take very long on crafted input;
+   - the pages declare no Content-Security-Policy. GitHub Pages can't send one as a header, but the template can carry it in a `<meta>` element, a second line of defense behind the HTML check;
+   - malformed `references.bib`, `schemes.yml` and frontmatter, and very large pages, diagrams and files.
+
+**Done when:** the maintainer has approved `SECURITY.md`; `make test` and `make lint-code` pass locally and in CI; `make lint-extra` passes locally, with the tools' versions and hashes recorded; every finding of part 2 is fixed or decided; and the reformat commit is in `.git-blame-ignore-revs`.
+
+**Decided for step 10a** (approved 2026-12-16):
+- **Before the trial:** step 10 is split. The audit (10a) comes before the maintainer acts as a contributor (10b), so the system is stable before contributors arrive.
+- **The threat model is public; vulnerabilities are reported privately.** As Kerckhoffs's principle has it, a system must stay secure when everything about it but its keys is known. The repository is public, so every defense can be read in the code anyway; writing them down helps reviewers and future maintainers keep them. A weakness found and not yet fixed is reported privately and written down only once fixed.
+- **Attacks and hardening open step 13,** once everything that can be done in theory is done: independent agents, guided by `SECURITY.md`, try to break the system before the launch is announced.
+- **Code checks are for maintainers and CI, not contributors** (four groups, all in the Makefile):
+
+  | Group | Tools | Where | Why |
+  |---|---|---|---|
+  | The toolchain (unchanged) | `DEBIAN_PACKAGES`, `DEBIAN_PACKAGES_GITHUB`, the font, the actions | Contributors and CI | Builds and checks the site |
+  | `DEBIAN_PACKAGES_CODE` | black, flake8, mypy, bandit, lua-check, yamllint, codespell (about 92 MB, 63 small packages) | CI, maintainers | In Debian, so security fixes come with Debian, and they change only with the image. They check the code that reads contributors' input on every push. |
+  | `make lint-extra` | Biome (JavaScript, CSS), actionlint (workflows; it runs shellcheck, from Debian), zizmor (workflow security) | The maintainer's computer: now, in each yearly window, and whenever `site.js`, `style.css` or a workflow changes | Not in Debian. In CI they would mean downloading programs on every run, a new supply-chain risk, to check files that rarely change. Pinned by version and SHA-256. |
+  | Not used | ruff (not installable in Debian 13), Debian's eslint (version 6.4 of 2019, needs Node), markdownlint (needs Ruby), tidy (unmaintained), Stylelint and Prettier (need Node) | | |
+
+  - *Why:* contributors install only what builds the site. Every change to code is still checked, in CI.
+- **Python layout: black's default line length, 88,** with flake8 set to match. Lua, JavaScript and CSS use 88 as well.
+- **Type hints, checked by `mypy --strict`.** *Why:* current Python practice, and it catches wrong arguments and unhandled `None` before they become bugs.
+- **No new Markdown rules for contributors.** Pages keep one paragraph per line, with no width limit; the guides point to the usual references (Pandoc's manual, markdownguide.org) rather than adding rules to learn. *Why:* contributing should not start with learning a list of rules. Only hidden Unicode is an error in pages, since nobody can see it, so it can't be meant.
+- **Settings live in the Makefile** as the tools' flags. Besides it, only two standard files: `.editorconfig`, which editors read, GitHub's browser editor included, and `.git-blame-ignore-revs`, which GitHub reads so that blame skips the reformat. *Why:* simple, portable and stable: one place for every setting, and nothing that depends on one tool's configuration format.
+- **In each yearly window:**
+  - groups 1 and 2: move `DEBIAN_IMAGE` to the current digest, and run `make test` and `make lint-code`. When a new Debian stable is out (every two years; next in 2027), move to it and fix what the newer linters flag, black's style changes included;
+  - group 3: update each tool to its latest release, record its version and SHA-256, run `make lint-extra`, and fix its findings;
+  - group 4: look again, as part of *Toolchain review*.
+
+**10b. Browser trial** (maintainer)
 
 *Why:* the browser is the newcomers' main route. It must work before the docs describe it.
 
@@ -746,7 +794,7 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 
 **Done when:** the maintainer has completed the route with no help beyond the step list.
 
-**Decided for step 10** (approved 2026-12-16):
+**Decided for step 10b** (approved 2026-12-16):
 - **The step list is the guide itself:** CONTRIBUTING.md's new section *In the browser*, after *1. Ways to contribute*, unnumbered until step 11 renumbers the guide. The trial tests the text contributors will read; step 11 proofreads it and makes the guides coherent.
   - *Why:* a separate list would be written twice.
 - **What gets in the way is fixed now,** not left for step 11, which keeps the remaining documentation, proofreading and a coherence audit:
@@ -761,6 +809,7 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 - **The trial's pull request is real:** the home-page changes from step 11's brief, approved 2026-12-16, and merged, so the trial covers the merge and the live deploy too.
 - **If the authorship check can't read a pull request from a fork** (the open question of step 7), it is fixed in this step: `github_authorship.py` fetches the pull request from GitHub's API by its number, with a test.
 - **One branch, `main`** (above, *How each step is worked*). The lead maintainer pushes to it directly while they are the only maintainer; from the second maintainer on, every change goes through a pull request (*Maintainers*).
+- **Search** (asked about 2026-12-16): two small bugs in `site/js/site.js` are fixed. The index is downloaded once, however fast someone types; only the latest search's results are shown; and if the index can't be loaded, the box says "Search is unavailable" instead of doing nothing, and the next search tries again. How search works is now in README.md (*How a build works*), and its limits in *Known issues*.
 - **The toolchain is reviewed each December** (the new permanent section *Toolchain review*), recorded after the maintainer asked whether Typst, Nix or other tools should replace TeX, TikZ and Pandoc.
 
 *Trial card.* Follow CONTRIBUTING.md's *In the browser* word for word, on `main` as pushed. Note every point where it was unclear or wrong, and how long each part took.
@@ -777,7 +826,7 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
      > - **Want to write up a scheme?** Any scheme listed above without a link is waiting for a page. First open an issue saying which one you plan to write, so that work isn't duplicated. The [contributing guide](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md#in-the-browser) walks you through it step by step, in the browser or on your own computer.
 3. A second file on the same branch (*Make a change*, step 4): in CONTRIBUTING.md, *Other home-page links*, "*Getting Started*" becomes "*Background*".
 4. A failing build, once: add a line `<!-- trial -->` to `index.md`. The build must fail, and its Summary must say why in words you understand. Remove the line.
-5. *Check your preview*, in light and dark mode, and on a phone.
+5. *Check your preview*, in light and dark mode, and on a phone. Check search there by hand, as *Known issues* lists (search, Enter, Escape, offline).
 6. *Open a pull request*. Then edit its description to add a line "Generated with a tool": *Authorship* must fail. Remove the line: it must pass again.
 7. *Review and merge*: comment on the pull request as a reviewer would, make the change on the same branch, and check the pull request and the preview update. Then **Squash and merge**, check the live site within a few minutes, delete the branch, and *Sync fork*.
 8. On your computer: `git switch main && git pull`.
@@ -798,7 +847,7 @@ Record here: the links of the runs (the fork's build, the pull request's *Build*
 1. Write everything under **Documentation** above, and README's build and requirements section: Debian commands, with official download links for other systems.
    - The headings named in `DOCS` in `site/tools/wiki.py` must exist, as written there: lint's messages point to them (step 5). Add a test that checks each one, and the *Principles* headings of README.md and CONTRIBUTING.md (step 9).
 2. Rewrite MAINTAINING.md's permanent sections: *Reviewing a PR*, *Common tasks*, *Known issues*, *Citation metadata*, *Repository settings*. Add a checklist for the yearly upgrade window.
-3. ~~Update the `.github` templates~~ (done in step 10): check them for coherence with the rewritten guides.
+3. ~~Update the `.github` templates~~ (done in step 10b): check them for coherence with the rewritten guides.
 4. Update `CITATION.cff`.
 5. Check every outside link is live.
 
@@ -875,7 +924,7 @@ GitHub templates:
 
 - **PR template:** fields *Change*, *Source* and *Preview link*. Checkboxes: the checks pass; every statement was verified against the cited papers and I take responsibility for it; diagrams have meaningful `fig-alt`; I checked the preview.
 - ***Propose a scheme*:** its last checkbox becomes "I'll add it myself" or "Please add it for me".
-- ~~**Delete** `work-on-page.yml`.~~ (done in step 10)
+- ~~**Delete** `work-on-page.yml`.~~ (done in step 10b)
 - **Leave** *Report an error* as it is.
 
 
@@ -889,8 +938,9 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 
 **13. Launch** (maintainer, with the session's checklist)
 
-*Why:* these are the launch gate's remaining items, plus tidying up.
+*Why:* these are the launch gate's remaining items, plus tidying up. The attacks come first, once everything that can be done in theory is done (step 10a).
 
+0. **Attack and harden.** Independent agents, starting with no context from these sessions, try to break the system through each entry point in `SECURITY.md`. They report findings with proposed tests and change nothing; attacks run only on temporary copies, as the lint tests do. Each real finding is fixed with a test before the launch goes on, and `SECURITY.md` is updated.
 1. Branch protection on `main`: require a PR with 1 approval and the checks `build` and `authorship` (the job names in `build.yml` and `authorship.yml`), block force pushes, allow admin bypass.
 2. Turn on Dependabot security updates. (The `claimed` label was deleted in step 10.)
 3. *Settings → Environments → github-pages → Deployment branches:* check it is `main` only (GitHub's default; step 7).
@@ -903,7 +953,7 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 
 ## Accessibility checklist (manual)
 
-The checks in `make test` find only part of accessibility problems (target: WCAG 2.2, level AA). Run this in step 10 and in each yearly upgrade window, on `make preview`, in light and dark mode:
+The checks in `make test` find only part of accessibility problems (target: WCAG 2.2, level AA). Run this in step 10b and in each yearly upgrade window, on `make preview`, in light and dark mode:
 
 1. **Keyboard only:** every link, the search, the menu and the switch work with Tab, Enter and Escape, with a visible focus outline that nothing covers. A wide formula that scrolls can be reached with Tab and scrolled with the arrow keys.
 2. **Screen readers:** NVDA with Firefox, Narrator with Edge, VoiceOver with Safari, and JAWS if available, on the home page and one scheme page: headings, the discs' labels, a diagram's text, search results being announced, and a formula: record whether each reads the MathML as maths.
@@ -1020,6 +1070,7 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Pandoc links reference titles to the DOI | `site/filters/biblinks.lua` links them to the `url` field (the ePrint) instead. It would not be needed if `references.bib` kept no `doi` fields: a bibliography-policy decision. |
 | dvisvgm drops colours | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the colour of text coloured inside maths. `tikz.lua` leaves that module out; `site/tests/diagrams/good.md` fails if a colour is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
 | The palette assumes how browsers apply the dark-mode filter | Each dark palette value is computed from `invert(0.9) hue-rotate(180deg)` in sRGB, as browsers apply CSS filter functions. If diagrams and the site's colours ever look different in dark mode, check this first. |
+| Search matches words literally | A section matches when it contains every word typed, as typed (README.md, *How a build works*): no tolerance for typos and no word forms, so "isogenies" doesn't find "isogeny"; formulas are indexed as their bare symbols. The index grows by about 6 KB a page (169 KB for 27 pages in 2026), downloaded once and compressed by the host, which is fine up to a few hundred pages. The browser half (`site/js/site.js`) has no automated test, since that would need a JavaScript runtime. Check it by hand after changing it, and in each yearly window: a search finds a page and a section, Enter opens the first result, Escape clears the box, the result count is read out, and with the browser offline (DevTools → Network → Offline, then a first search after reloading) the box says "Search is unavailable". |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 
 Personal tooling (AI prompts, downloaded papers) belongs in the gitignored `papers/` directory.

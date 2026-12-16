@@ -114,6 +114,8 @@ make build → site/build.py
 
 Each page's credits and its *Modified* date come from git history. What each filter does is at the top of its file.
 
+**Search** is the wiki's own code, with no library and no server, so it works on any static host and in every fork's preview. `search_entries()` in `site/build.py` writes `search.json` from the built pages: one entry per `##` section (page, subtitle, section, link and plain text), since every scheme page has the same sections and a reader wants the right one. The *Search* part of `site/js/site.js` downloads it at the first search, once. A section matches when it contains every word typed, ignoring case and accents ("seta" finds Séta); sections with the words in their page or section title come first, and the first 8 are shown with a snippet. Without JavaScript the search box is hidden. `make test-layout` checks the index (every page has entries, every link exists, no TeX or heading numbers in the text); the browser half has no automated test, since that would need a JavaScript runtime (MAINTAINING.md, *Known issues*).
+
 ## CI
 
 Three workflows in `.github/workflows/`, each running in the pinned Debian container. Each file opens by saying what it does.
@@ -132,7 +134,7 @@ GitHub settings: [MAINTAINING.md](MAINTAINING.md#repository-settings).
 | A lint error | The message names the file, the rule, and the section of the guide to read. For `references.bib` layout: `make format`. |
 | A diagram fails | The message names the page, the diagram and the TeX error, with the line it points at. |
 | The link check fails | The message names the page and the link. Usually a heading was renamed. |
-| Search does nothing | Open the site through `make preview`, not from the files: browsers don't let a page opened from disk load `search.json`. |
+| Search says it is unavailable | Open the site through `make preview`, not from the files: browsers don't let a page opened from disk load `search.json`. |
 
 ## License and citation
 
