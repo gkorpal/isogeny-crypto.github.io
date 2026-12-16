@@ -19,7 +19,7 @@ Just like POKÉ, the PIKE scheme relies on establishing a commutative diagram be
   arr/.style={-{Stealth}, thick}
 ]
 
-  % Main square nodess
+  % Main square nodes
   \node (E0)  at (0, 0)   {$E_0$};
   \node (EA)  at (9, 0)   {${\color{purple}E_A}$};
   \node (EB)  at (0, -3)  {${\color{blue}E_B}$};
