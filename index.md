@@ -17,7 +17,7 @@ To engage with the community, consider joining activities such as the [Isogeny C
 
 This wiki aims to cover all peer-reviewed isogeny-based key establishment schemes (key exchange, PKE, KEM, etc.) and digital signature schemes.
 
-**Legend:** []{r=100} torsion points; []{b=100} quaternion algebra; []{g=100} group action.
+**Legend:** []{.disc-legend}.
 
 :::: {.columns}
 ::: {.column width="50%"}

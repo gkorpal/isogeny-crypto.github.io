@@ -8,11 +8,11 @@
   NAME   the scheme's name exactly as the paper writes it; give several names
          for a paper that introduces several schemes
   LIST   key-establishment or digital-signature
-  DISC   technique shares, e.g. "r=50 b=50" (CONTRIBUTING.md, "Home-page lists")
+  DISC   technique shares, e.g. "torsion=50 quaternion=50" (CONTRIBUTING.md, "Home-page lists")
 
 Examples:
-  make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"'
-  make add-scheme ARGS='10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH --list key-establishment --disc r=100'
+  make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "torsion=50 quaternion=50"'
+  make add-scheme ARGS='10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH --list key-establishment --disc torsion=100'
 
 The entry is built from Crossref (the published version) when the paper is in
 proceedings, otherwise from the ePrint: then also give --venue and --year
@@ -81,7 +81,8 @@ def main():
     ap.add_argument("paper", help="ePrint ID or URL, DOI, or existing references.bib key")
     ap.add_argument("names", nargs="+", metavar="name", help="scheme name(s), exactly as the paper writes them")
     ap.add_argument("--list", required=True, choices=wiki.LISTS)
-    ap.add_argument("--disc", required=True, help='e.g. "r=50 b=50" (r torsion, b quaternion, g group action)')
+    ap.add_argument("--disc", required=True, help='technique shares, e.g. "torsion=50 quaternion=50" (techniques: '
+                    + ", ".join(wiki.technique_keys()) + ")")
     ap.add_argument("--broken", help="year the scheme was broken beyond repair")
     ap.add_argument("--venue", help="short venue name (CRYPTO, PKC, ...), if not in Crossref yet")
     ap.add_argument("--year", help="conference year, if not in Crossref yet")

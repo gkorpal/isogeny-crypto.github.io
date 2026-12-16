@@ -3,6 +3,7 @@
 See also: [README.md](README.md) (build), [MAINTAINING.md](MAINTAINING.md) (maintainers), [Code of Conduct](CODE_OF_CONDUCT.md).
 
 1. [Ways to contribute](#1-ways-to-contribute)
+   - [In the browser](#in-the-browser)
 2. [Scope](#2-scope)
 3. [Setup](#3-setup)
 4. [Workflow](#4-workflow)
@@ -29,11 +30,56 @@ What the wiki's content stands for. The rules below put them into practice; [REA
 | Goal | How |
 |---|---|
 | Report an error | **Report an issue** link on the page, or [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new/choose) |
-| Fix a typo | **Edit this page** link on the page (GitHub creates the PR) |
+| Fix an error, improve a page, add a *Progress* entry | **Edit this page** link on the page, as in [In the browser](#in-the-browser) |
 | Suggest a missing scheme | *Propose a scheme* issue |
-| Write a page or a *Progress* section | Claim it with a *Work on a page* issue, then follow [§4](#4-workflow)–[§5](#5-adding-a-scheme-page) |
+| Write a page or a *Progress* section | First [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new) saying what you plan. Then follow [In the browser](#in-the-browser), or [§4](#4-workflow)–[§5](#5-adding-a-scheme-page) on your own computer |
 
 Check [open issues](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues) and [PRs](https://github.com/isogeny-crypto/isogeny-crypto.github.io/pulls) first so work isn't duplicated.
+
+## In the browser
+
+Every change can be made in a web browser, with nothing to install. You change your own copy of the wiki on GitHub (your *fork*), check the result on your own preview site, and then ask for the change to be taken into the wiki (a *pull request*). A maintainer reviews it and merges it. [GitHub's glossary](https://docs.github.com/en/get-started/learning-about-github/github-glossary) explains GitHub's words.
+
+### One-time setup
+
+1. Sign in to [GitHub](https://github.com/), or create a free account.
+2. Open the [wiki's repository](https://github.com/isogeny-crypto/isogeny-crypto.github.io) and click **Fork** (top right), then **Create fork**, keeping the settings as they are. Your fork is at `https://github.com/YOUR-USERNAME/isogeny-crypto.github.io`.
+3. In your fork, open the **Actions** tab and click **I understand my workflows, go ahead and enable them**. This lets your fork build the site.
+4. In your fork, open **Settings → Pages**. Under *Build and deployment*, set **Source** to **GitHub Actions**.
+5. Open **Settings → Environments → github-pages**. Under *Deployment branches and tags*, choose **No restriction**. Without this, a change on any branch but `main` builds but doesn't reach your preview.
+6. Build your preview once: **Actions → Build → Run workflow → Run workflow**. After a few minutes the run shows a green tick, and your preview is at `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/`.
+
+### Make a change
+
+1. On the wiki, open the page and click **Edit this page**. GitHub opens the file in its editor and says that your change will go to a new branch in your fork. That is what should happen.
+
+   If you have write access to the wiki's repository (maintainers do), GitHub would change the wiki itself instead. Open the file in your fork: in the editor's address, replace `isogeny-crypto/isogeny-crypto.github.io` with `YOUR-USERNAME/isogeny-crypto.github.io`.
+2. Make the change. The **Preview** tab shows the text roughly; the maths and the diagrams appear only on your preview site.
+3. Click **Commit changes…**. Write a short message saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub asks, choose **Create a new branch for this commit**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, with a name like `patch-1`, and shows a page called *Comparing changes*. Don't open the pull request yet: check your preview first.
+4. To change another file as part of the same change, open your fork, choose your branch (`patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, choose **Add file → Create new file** on your branch.
+
+### Check your preview
+
+1. Each change starts a build in your fork. Open your fork's **Actions** tab and the newest **Build** run: a yellow dot means it is running, a green tick that it passed and your preview is updated, a red cross that a check failed.
+2. If it failed, the run's page (its *Summary*) says which check failed; the messages at the end of the full output say what to fix. Fix the file on the same branch, and a new build starts.
+3. When it passes, open your preview, `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/` (reload if it shows the old page), and check your change in light and dark mode. Your preview shows the branch you changed last.
+
+### Open a pull request
+
+1. In your fork, click **Compare & pull request**, or **Contribute → Open pull request**. The page should read *base repository: isogeny-crypto/isogeny-crypto.github.io, base: main* and, on the right, your fork and your branch.
+2. **Title:** what the change does, as in the commit message.
+3. **Description:** GitHub fills it in from a form. Write the **Change** in a sentence, the **Source** (the paper, such as `ePrint 2024/760`), and your **Preview link** (put your username in it). Tick a box by writing `[x]` in place of `[ ]`, and only when it is true. When the pull request is merged, the title and description become the change's record in the wiki's history.
+4. Click **Create pull request**. Two checks run: **Build**, as in your fork, and **Authorship**, which checks that the change is yours. It fails on a `Co-authored-by:` line or a "Generated with" line in a commit message, the title or the description (see [AI tools](#610-ai-tools)). On your first pull request, the checks wait until a maintainer lets them run.
+
+### Review and merge
+
+- A maintainer reads the change against the paper and may comment or ask for changes. Make them on the same branch, as in step 4 of *Make a change*: the pull request and your preview update by themselves. Reply to each comment, so the maintainer knows it's done.
+- When it's ready, the maintainer merges it (squashed into one change), and it appears on the wiki a few minutes later. GitHub then offers to delete your branch: do.
+- If you're stuck, say so in a comment on the pull request, or [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new). An unfinished pull request is fine.
+
+### Before your next change
+
+Bring your fork up to date: on its main page, click **Sync fork → Update branch**. Then start again at *Make a change*.
 
 ## 2. Scope
 
@@ -72,7 +118,7 @@ git commit -m "Add SIDH UM key-establishment page"
 git push -u origin add-sidh-um                   # then open the PR from the printed link
 ```
 
-- **The PR:** fill in the template, and add `Closes #<issue>` if you claimed the work. CI lints, builds, and checks links. Download the **site-preview** artifact from the *Checks* tab to see the exact result.
+- **The PR:** fill in the template, as [In the browser](#open-a-pull-request) explains. CI lints, builds, and checks links. Each push to your fork also updates your preview site, once it is set up as in [In the browser](#one-time-setup).
 - **Review changes:** commit and push to the same branch.
 - **Conflicts:** `git fetch upstream && git rebase upstream/main`, fix the conflicts, then `git push --force-with-lease`.
 - **After merging:** `git switch main && git pull upstream main && git branch -d <branch>`.
@@ -84,7 +130,7 @@ Running example: **Updatable FESTA** ([ePrint 2026/1014](https://eprint.iacr.org
 1. **Paper:** work from the paper that introduces the scheme (the proceedings version, or the latest ePrint revision).
 2. **List it**, if the home page doesn't already: one command writes its `references.bib` entry (from Crossref, or the ePrint if the proceedings aren't out) and its `schemes.yml` line.
    ```bash
-   npm run add-scheme -- 2026/1014 "Updatable FESTA" --list key-establishment --disc "r=50 b=50"
+   make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "torsion=50 quaternion=50"'
    ```
    Use the name exactly as the paper writes it, and choose the disc as in [§6.7](#67-home-page-lists). Add `--dry-run` to see the result first. Then check the entry against the paper.
 3. **Page:** create it from the template, with the title, date and citation key filled in:
@@ -176,9 +222,9 @@ What happened after publication: attacks, security analyses, fixes, parameter ch
 
 ```yaml
 key-establishment:
-  - {name: SIDH, bib: sidh, disc: r=100, broken: 2022}
-  - {name: $k$-SIDH, bib: ksidh, disc: r=100, broken: 2022}
-  - {name: CSIDH, bib: csidh, disc: g=100}
+  - {name: SIDH, bib: sidh, disc: torsion=100, broken: 2022}
+  - {name: $k$-SIDH, bib: ksidh, disc: torsion=100, broken: 2022}
+  - {name: CSIDH, bib: csidh, disc: group-action=100}
 ```
 
 The home page shows these as `● SIDH (2011–2022)`. The year comes from the `references.bib` entry, and the name links to `schemes/<list>/<name>.qmd` once that page exists.
@@ -188,12 +234,12 @@ The home page shows these as `● SIDH (2011–2022)`. The year comes from the `
 - **`bib`:** the `references.bib` key ([§6.5](#65-bibliography)). Add the entry in the same PR.
 - **`broken`** (optional): the year of an attack that no parameter change can fix, i.e. the year it became public. It shows as a year range on the home page and as a banner on the scheme's page. Attacks that are fixable go in *Progress*, not here.
 - **Order:** the home page sorts by year and keeps the file order within a year, so append a new line at the end of its list (`npm run add-scheme` does this).
-- **`disc`:** each technique's share of the scheme, as percentages summing to 100 (e.g. `r=100`, `r=50 b=50`):
-  - `r` **torsion points:** publishes or relies on images of torsion points under secret isogenies (SIDH-style, higher-dimensional/Kani).
-  - `b` **quaternion algebra:** computes with quaternion orders and ideals via the Deuring correspondence (KLPT, ideal-to-isogeny).
-  - `g` **group action:** built on a commutative class-group action (CSIDH, CSURF, SCALLOP).
+- **`disc`:** each technique's share of the scheme, as percentages summing to 100 (e.g. `torsion=100`, `torsion=50 quaternion=50`):
+  - `torsion` **torsion points:** publishes or relies on images of torsion points under secret isogenies (SIDH-style, higher-dimensional/Kani).
+  - `quaternion` **quaternion algebra:** computes with quaternion orders and ideals via the Deuring correspondence (KLPT, ideal-to-isogeny).
+  - `group-action` **group action:** built on a commutative class-group action (CSIDH, CSURF, SCALLOP).
 
-  Write it as `r=50 b=50` (any subset of `r`, `b`, `g`). If you're unsure which techniques apply, ask in the PR; maintainers decide.
+  Write it as `torsion=50 quaternion=50`, with any of these techniques. If you're unsure which apply, ask in the PR; maintainers decide. A new technique is added by the maintainers: its list is `TECHNIQUES` in `site/filters/discs.lua`, which says what else it needs.
 
 ### 6.8 Other home-page links
 

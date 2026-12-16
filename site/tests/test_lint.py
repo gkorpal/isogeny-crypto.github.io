@@ -27,6 +27,7 @@ message; a control must pass, which shows the rule doesn't catch good pages:
   page comment      a <!-- comment --> in a scheme page fails
   home comment      a <!-- comment --> in index.md fails
   .qmd file         a page left as .qmd (from the old instructions) fails
+  old disc key      a disc written with a key that isn't a technique (r=100) fails
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -142,6 +143,8 @@ CASES = [
     ("page comment", lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
     ("home comment", lambda r: edit(r, "index.md", lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
     (".qmd file", lambda r: shutil.copy(r / PAGE, r / "schemes/key-establishment/pike.qmd"), ["rename it to .md"]),
+    ("old disc key", lambda r: edit(r, "schemes.yml", lambda t: t.replace("disc: torsion=100,", "disc: r=100,", 1)),
+     ["must be technique percentages", "the techniques are torsion, quaternion, group-action"]),
 ]
 
 

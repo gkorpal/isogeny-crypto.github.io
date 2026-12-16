@@ -4,8 +4,9 @@
 # One line per scheme:  - {name: ..., bib: ..., disc: ..., broken: ...}
 #   name    exactly as the paper writes it (Markdown and $maths$ allowed)
 #   bib     its references.bib key (schemes from one paper share the key)
-#   disc    technique shares summing to 100: r torsion points,
-#           b quaternion algebra, g group action (e.g. r=50 b=50)
+#   disc    technique shares summing to 100: torsion (points), quaternion
+#           (algebra), group-action (e.g. torsion=50 quaternion=50); the
+#           techniques are listed in site/filters/discs.lua
 #   broken  optional: year the scheme was broken beyond repair
 #
 # The year comes from references.bib. Lists are sorted by year; within a
@@ -13,81 +14,81 @@
 # list. A scheme links to its page when schemes/<list>/<name>.md exists.
 
 key-establishment:
-  - {name: SIDH, bib: sidh, disc: r=100, broken: 2022}
-  - {name: $k$-SIDH, bib: ksidh, disc: r=100, broken: 2022}
-  - {name: CSIDH, bib: csidh, disc: g=100}
-  - {name: SIDH UM, bib: sidhum, disc: r=100, broken: 2022}
-  - {name: SIAKE, bib: siake, disc: r=100, broken: 2022}
-  - {name: AGKE, bib: agke, disc: g=100}
-  - {name: OSIDH, bib: osidh, disc: g=100}
-  - {name: CSURF, bib: csurf, disc: g=100}
-  - {name: B-SIDH, bib: bsidh, disc: r=100, broken: 2022}
-  - {name: SiGamal, bib: sigamal-csigamal, disc: r=50 g=50}
-  - {name: C-SiGamal, bib: sigamal-csigamal, disc: r=50 g=50}
-  - {name: $\Pi$-SIDE, bib: piside, disc: g=100}
-  - {name: $\Pi$-CSIDH, bib: picsidh, disc: g=100}
-  - {name: SimS, bib: sims, disc: r=50 g=50}
-  - {name: CSIDH UPKE, bib: csidhupke, disc: g=100}
-  - {name: Séta, bib: seta, disc: r=50 b=50, broken: 2022}
-  - {name: HealSIDH, bib: healsidh, disc: r=100, broken: 2022}
-  - {name: GA-PAKE, bib: gapake, disc: g=100}
-  - {name: pSIDH, bib: psidh, disc: b=100, broken: 2023}
-  - {name: M-SIDH, bib: msidh-mdsidh, disc: r=100}
-  - {name: MD-SIDH, bib: msidh-mdsidh, disc: r=100}
-  - {name: FESTA, bib: festa, disc: r=100}
-  - {name: binSIDH, bib: binsidh-tersidh, disc: r=100}
-  - {name: terSIDH, bib: binsidh-tersidh, disc: r=100}
-  - {name: saPAKE, bib: sapake, disc: g=100}
-  - {name: LPKEga, bib: lpkega, disc: g=100}
-  - {name: QFESTA, bib: qfesta, disc: r=50 b=50}
-  - {name: TOGA-UE, bib: togaue, disc: r=50 g=50}
-  - {name: BIN-UE, bib: binue, disc: g=100}
-  - {name: SILBE, bib: silbe, disc: r=50 b=50}
-  - {name: POKÉ, bib: poke, disc: r=50 b=50}
-  - {name: LIT-SiGamal, bib: litsigamal, disc: r=50 b=50}
-  - {name: PIKE, bib: pike, disc: r=50 b=50}
-  - {name: Updatable FESTA, bib: updatablefesta, disc: r=50 b=50}
+  - {name: SIDH, bib: sidh, disc: torsion=100, broken: 2022}
+  - {name: $k$-SIDH, bib: ksidh, disc: torsion=100, broken: 2022}
+  - {name: CSIDH, bib: csidh, disc: group-action=100}
+  - {name: SIDH UM, bib: sidhum, disc: torsion=100, broken: 2022}
+  - {name: SIAKE, bib: siake, disc: torsion=100, broken: 2022}
+  - {name: AGKE, bib: agke, disc: group-action=100}
+  - {name: OSIDH, bib: osidh, disc: group-action=100}
+  - {name: CSURF, bib: csurf, disc: group-action=100}
+  - {name: B-SIDH, bib: bsidh, disc: torsion=100, broken: 2022}
+  - {name: SiGamal, bib: sigamal-csigamal, disc: torsion=50 group-action=50}
+  - {name: C-SiGamal, bib: sigamal-csigamal, disc: torsion=50 group-action=50}
+  - {name: $\Pi$-SIDE, bib: piside, disc: group-action=100}
+  - {name: $\Pi$-CSIDH, bib: picsidh, disc: group-action=100}
+  - {name: SimS, bib: sims, disc: torsion=50 group-action=50}
+  - {name: CSIDH UPKE, bib: csidhupke, disc: group-action=100}
+  - {name: Séta, bib: seta, disc: torsion=50 quaternion=50, broken: 2022}
+  - {name: HealSIDH, bib: healsidh, disc: torsion=100, broken: 2022}
+  - {name: GA-PAKE, bib: gapake, disc: group-action=100}
+  - {name: pSIDH, bib: psidh, disc: quaternion=100, broken: 2023}
+  - {name: M-SIDH, bib: msidh-mdsidh, disc: torsion=100}
+  - {name: MD-SIDH, bib: msidh-mdsidh, disc: torsion=100}
+  - {name: FESTA, bib: festa, disc: torsion=100}
+  - {name: binSIDH, bib: binsidh-tersidh, disc: torsion=100}
+  - {name: terSIDH, bib: binsidh-tersidh, disc: torsion=100}
+  - {name: saPAKE, bib: sapake, disc: group-action=100}
+  - {name: LPKEga, bib: lpkega, disc: group-action=100}
+  - {name: QFESTA, bib: qfesta, disc: torsion=50 quaternion=50}
+  - {name: TOGA-UE, bib: togaue, disc: torsion=50 group-action=50}
+  - {name: BIN-UE, bib: binue, disc: group-action=100}
+  - {name: SILBE, bib: silbe, disc: torsion=50 quaternion=50}
+  - {name: POKÉ, bib: poke, disc: torsion=50 quaternion=50}
+  - {name: LIT-SiGamal, bib: litsigamal, disc: torsion=50 quaternion=50}
+  - {name: PIKE, bib: pike, disc: torsion=50 quaternion=50}
+  - {name: Updatable FESTA, bib: updatablefesta, disc: torsion=50 quaternion=50}
 
 digital-signature:
-  - {name: JS, bib: js, disc: r=100}
-  - {name: YAJJS, bib: yajjs, disc: r=100}
-  - {name: GPS, bib: gps, disc: b=100}
-  - {name: SeaSign, bib: seasign, disc: g=100}
-  - {name: CSI-FiSh, bib: csifish, disc: g=100}
-  - {name: Sashimi, bib: sashimi, disc: g=100}
-  - {name: Lossy CSI-FiSh, bib: lossycsifish, disc: g=100}
-  - {name: SQISign, bib: sqisign, disc: b=100}
-  - {name: Calamari, bib: calamari, disc: g=100}
-  - {name: FSIBS, bib: fsibs, disc: g=100}
-  - {name: IAS, bib: ias, disc: g=100}
-  - {name: CSI-RAShi, bib: csirashi, disc: g=100}
-  - {name: BDKLP, bib: bdklp, disc: g=100}
-  - {name: SIDH PoK, bib: sidhpok, disc: r=100}
-  - {name: CSI-SharK, bib: csishark, disc: g=100}
-  - {name: SCALLOP, bib: scallop, disc: g=100}
-  - {name: CJSS, bib: cjss, disc: g=100}
-  - {name: CSI-Otter, bib: csiotter, disc: g=100}
-  - {name: JSD, bib: jsd, disc: g=100}
-  - {name: SCALLOP-HD, bib: scallophd, disc: g=100}
-  - {name: SQIsignHD, bib: sqisignhd, disc: r=50 b=50}
-  - {name: AprèsSQI, bib: apressqi, disc: b=100}
-  - {name: SQIsign2D-East, bib: sqisign2deast, disc: r=50 b=50}
-  - {name: SQIsign2D-West, bib: sqisign2dwest, disc: r=50 b=50}
-  - {name: SQIPrime, bib: sqiprime, disc: r=50 b=50}
-  - {name: PIsignHD, bib: pisignhd, disc: r=50 b=50}
-  - {name: Erebor, bib: erebor-durian, disc: b=100}
-  - {name: Durian, bib: erebor-durian, disc: b=100}
-  - {name: PRISM, bib: prism, disc: r=50 b=50}
-  - {name: SDVS, bib: sdvs, disc: g=100}
-  - {name: PEARL-SCALLOP, bib: pearlscallop, disc: g=100}
-  - {name: Tanuki, bib: tanuki, disc: g=100}
-  - {name: SQIsign2D$^2$, bib: sqisign2d2, disc: r=50 b=50}
-  - {name: SPIDER, bib: spider, disc: r=50 b=50}
-  - {name: ORCAS, bib: orcas, disc: g=100}
-  - {name: Wombat, bib: wombat, disc: g=100}
-  - {name: SQIsign2DPush, bib: sqisign2dpush, disc: r=50 b=50}
-  - {name: WaterSQI, bib: watersqi-prismo, disc: r=50 b=50}
-  - {name: PRISMO, bib: watersqi-prismo, disc: r=50 b=50}
-  - {name: SQInstructor, bib: sqinstructor, disc: r=50 b=50}
-  - {name: SQIAsignHD, bib: sqiasignhd, disc: r=50 b=50}
-  - {name: SPRINT, bib: sprint, disc: r=100}
+  - {name: JS, bib: js, disc: torsion=100}
+  - {name: YAJJS, bib: yajjs, disc: torsion=100}
+  - {name: GPS, bib: gps, disc: quaternion=100}
+  - {name: SeaSign, bib: seasign, disc: group-action=100}
+  - {name: CSI-FiSh, bib: csifish, disc: group-action=100}
+  - {name: Sashimi, bib: sashimi, disc: group-action=100}
+  - {name: Lossy CSI-FiSh, bib: lossycsifish, disc: group-action=100}
+  - {name: SQISign, bib: sqisign, disc: quaternion=100}
+  - {name: Calamari, bib: calamari, disc: group-action=100}
+  - {name: FSIBS, bib: fsibs, disc: group-action=100}
+  - {name: IAS, bib: ias, disc: group-action=100}
+  - {name: CSI-RAShi, bib: csirashi, disc: group-action=100}
+  - {name: BDKLP, bib: bdklp, disc: group-action=100}
+  - {name: SIDH PoK, bib: sidhpok, disc: torsion=100}
+  - {name: CSI-SharK, bib: csishark, disc: group-action=100}
+  - {name: SCALLOP, bib: scallop, disc: group-action=100}
+  - {name: CJSS, bib: cjss, disc: group-action=100}
+  - {name: CSI-Otter, bib: csiotter, disc: group-action=100}
+  - {name: JSD, bib: jsd, disc: group-action=100}
+  - {name: SCALLOP-HD, bib: scallophd, disc: group-action=100}
+  - {name: SQIsignHD, bib: sqisignhd, disc: torsion=50 quaternion=50}
+  - {name: AprèsSQI, bib: apressqi, disc: quaternion=100}
+  - {name: SQIsign2D-East, bib: sqisign2deast, disc: torsion=50 quaternion=50}
+  - {name: SQIsign2D-West, bib: sqisign2dwest, disc: torsion=50 quaternion=50}
+  - {name: SQIPrime, bib: sqiprime, disc: torsion=50 quaternion=50}
+  - {name: PIsignHD, bib: pisignhd, disc: torsion=50 quaternion=50}
+  - {name: Erebor, bib: erebor-durian, disc: quaternion=100}
+  - {name: Durian, bib: erebor-durian, disc: quaternion=100}
+  - {name: PRISM, bib: prism, disc: torsion=50 quaternion=50}
+  - {name: SDVS, bib: sdvs, disc: group-action=100}
+  - {name: PEARL-SCALLOP, bib: pearlscallop, disc: group-action=100}
+  - {name: Tanuki, bib: tanuki, disc: group-action=100}
+  - {name: SQIsign2D$^2$, bib: sqisign2d2, disc: torsion=50 quaternion=50}
+  - {name: SPIDER, bib: spider, disc: torsion=50 quaternion=50}
+  - {name: ORCAS, bib: orcas, disc: group-action=100}
+  - {name: Wombat, bib: wombat, disc: group-action=100}
+  - {name: SQIsign2DPush, bib: sqisign2dpush, disc: torsion=50 quaternion=50}
+  - {name: WaterSQI, bib: watersqi-prismo, disc: torsion=50 quaternion=50}
+  - {name: PRISMO, bib: watersqi-prismo, disc: torsion=50 quaternion=50}
+  - {name: SQInstructor, bib: sqinstructor, disc: torsion=50 quaternion=50}
+  - {name: SQIAsignHD, bib: sqiasignhd, disc: torsion=50 quaternion=50}
+  - {name: SPRINT, bib: sprint, disc: torsion=100}

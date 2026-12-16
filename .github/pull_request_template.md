@@ -1,8 +1,10 @@
-**Change:** <!-- e.g. Add PIKE key-establishment page. Closes #123 -->
+**Change:** 
 
-**Source:** <!-- paper(s), e.g. ePrint 2025/1234 -->
+**Source:** 
 
-- [ ] `npm test` passes (lint with no warnings for my files, no `diff` for my `references.bib` entries)
-- [ ] Every claim traceable to a cited paper; every symbol defined before use
-- [ ] Diagrams have meaningful `fig-alt` and match the paper
-- [ ] Checked in preview (local or the CI `site-preview` artifact)
+**Preview link:** https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/
+
+- [ ] My fork's last build passed (its *Actions* tab).
+- [ ] I checked my change on the preview link.
+- [ ] I verified every statement against the cited papers, and I take responsibility for it.
+- [ ] Every diagram I added or changed has a meaningful `fig-alt` and matches the paper.

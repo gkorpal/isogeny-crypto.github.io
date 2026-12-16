@@ -8,7 +8,7 @@ Each page must pass:
 
   alt text       each diagram is role="img" with a label that is not TODO, each
                  <img> has alt, and any other <svg> is labeled or hidden (1.1.1)
-  discs          each disc is labeled with its ingredients (1.1.1, 1.4.1)
+  discs          each disc is labeled with its techniques (1.1.1, 1.4.1)
   headings       one <h1>, first; no level skipped going down; none empty (1.3.1)
   landmarks      the page has a language and a title unique on the site; one
                  <main>, which the skip link targets; each <nav> and <aside>
@@ -171,7 +171,7 @@ def check_discs(page, labels):
         parts = [p.strip() for p in (label or "").split(",") if p.strip()]
         names = [re.sub(r"\s+[\d.]+%$", "", p) for p in parts]
         if not parts or any(n not in labels for n in names):
-            problems.append(f"disc {i} is not labeled with its ingredients ({label!r})")
+            problems.append(f"disc {i} is not labeled with its techniques ({label!r})")
     return problems
 
 
@@ -302,7 +302,7 @@ def page_breaks(pages):
         ("alt text", "img", lambda p: in_main(p, '<img src="x.png">'), "has no alt"),
         ("discs", "disc", lambda p: edit(p, "index.html", 'class="scheme-disc" viewBox="0 0 20 20" role="img" '
                                          'aria-label="', 'class="scheme-disc" viewBox="0 0 20 20" role="img" '
-                                         'aria-label="nonsense '), "not labeled with its ingredients"),
+                                         'aria-label="nonsense '), "not labeled with its techniques"),
         ("headings", "skipped level", lambda p: edit(p, scheme, "</h2>", "</h2><h4>Deep</h4>"),
          "a level is skipped"),
         ("headings", "two h1", lambda p: in_main(p, "<h1>Again</h1>"), "exactly one <h1>"),

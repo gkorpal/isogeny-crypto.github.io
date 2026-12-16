@@ -3,7 +3,7 @@
   Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
   Names       normalize(), lua_slug(): scheme name -> bib key / page filename
   Pages       frontmatter(): a page's title, subtitle, date
-  schemes.yml parse_schemes(), scheme_line(), disc_problem()
+  schemes.yml parse_schemes(), scheme_line(), technique_keys(), disc_problem()
   Text        clean(), fold(), apply_case(): comparing and fixing titles
   Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
               crossref_fields(): Crossref and IACR ePrint metadata, cached in
@@ -99,12 +99,27 @@ def value_problem(value):
         return f"'{value}': values can't be quoted or contain {{ }} [ ] , ': ' or ' #'"
     return None
 
+DISCS_LUA = ROOT / "site" / "filters" / "discs.lua"
+
+def technique_keys():
+    """The disc's technique keys, in order, from TECHNIQUES in site/filters/discs.lua,
+    the one list of techniques: ['torsion', 'quaternion', 'group-action']."""
+    text = DISCS_LUA.read_text(encoding="utf-8")
+    keys = re.findall(r'\{\s*key\s*=\s*"([a-z-]+)",', text)
+    if not keys:
+        raise SystemExit(f"wiki.py: no techniques found in {DISCS_LUA.relative_to(ROOT)}")
+    return keys
+
 def disc_problem(disc):
-    """Why disc is invalid ('r=50 b=50': r/b/g percentages summing to 100), or None."""
-    pct = re.findall(r"([rgb])=(\d+)", disc)
-    if (not re.fullmatch(r"[rgb]=\d+( [rgb]=\d+)*", disc) or len({c for c, _ in pct}) != len(pct)
-            or sum(int(p) for _, p in pct) != 100):
-        return f"disc '{disc}' must be r/b/g percentages summing to 100, e.g. 'r=50 b=50'"
+    """Why disc is invalid ('torsion=50 quaternion=50': technique percentages
+    summing to 100, each technique once), or None."""
+    keys = technique_keys()
+    parts = disc.split(" ")
+    pct = [re.fullmatch(r"([a-z-]+)=(\d+)", p) for p in parts]
+    if (not all(pct) or any(m[1] not in keys for m in pct) or len({m[1] for m in pct}) != len(pct)
+            or sum(int(m[2]) for m in pct) != 100):
+        return (f"disc '{disc}' must be technique percentages summing to 100, e.g. 'torsion=50 quaternion=50'; "
+                f"the techniques are {', '.join(keys)}")
     return None
 
 def parse_schemes(text):

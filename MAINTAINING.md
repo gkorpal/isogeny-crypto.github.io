@@ -10,11 +10,13 @@ Everything not covered by [README.md](README.md) (build) or [CONTRIBUTING.md](CO
 
 To add a maintainer: grant write access, add a row here, and add them to `CITATION.cff` if appropriate.
 
+While there is one maintainer, they may push to `main` directly. From the second maintainer on, every change, maintainers' own included, goes through a pull request from its author's fork, approved by another maintainer (agreed 2026-12-16). *Why:* with several maintainers, direct pushes would go live unreviewed and could clash, and one route for everyone is simpler to document.
+
 ## Roadmap
 
 `make lint` ends with the current status: schemes listed and pages, for each list. All *Progress* sections are `TODO`.
 
-- **Until launch:** no new content. Work goes into the new build on `pandoc-build`; `main` and the live site stay as they are.
+- **Until launch:** no new content, except the home-page text agreed in step 10. The new build has been live since step 9; the remaining steps finish the guides.
 - **Launch, 17 December 2026 (NZ time):** open to the public for every kind of contribution: new pages, new schemes, *Progress* entries and corrections. From then on, every contributor's change goes through a PR. If the new build isn't working and checked by then, the launch waits; it can be tried again later.
 
   *Why:* the lead maintainer has no time to write the remaining pages, so the wiki grows only if others can add content.
@@ -25,7 +27,7 @@ To add a maintainer: grant write access, add a row here, and add them to `CITATI
 - [x] Every diagram has `fig-alt`.
 - [x] Lint shows 0 warnings.
 - [ ] Branch protection on `main` enabled ([settings](#repository-settings)).
-- [x] Labels created: `error`, `new scheme`, `claimed`, `good first issue`.
+- [x] Labels created: `error`, `new scheme`, `good first issue` (`claimed` deleted in step 10).
 - [ ] `good first issue`s opened for well-known *Progress* sections (SIDH, CSIDH).
 - [ ] `CITATION.cff` authorship policy decided.
 - [ ] Announced (Isogeny Club, Leuven Isogeny Days, …).
@@ -36,7 +38,7 @@ Temporary: the route from today's site to opening the wiki to public contributio
 
 **Goal.** Researchers who know isogenies but not GitHub or web tooling can contribute content. The system underneath is stable in the way Debian is: few dependencies, Debian-stable tools, pinned versions, and one planned upgrade a year. After launch, the focus is content; the system changes rarely and deliberately. The principles this plan serves are in README.md and CONTRIBUTING.md (step 9).
 
-**Precedence.** Until a step updates them, other parts of this repository describe the old setup: the rest of this file, README.md, CONTRIBUTING.md and `.github/` still mention Quarto, npm, claims, the zip preview and the `gh-pages` branch. Where they disagree with this plan, the plan wins.
+**Precedence.** Until a step updates them, other parts of this repository describe the old setup: the rest of this file, README.md, CONTRIBUTING.md and `.github/` still mention Quarto, npm, the zip preview and the `gh-pages` branch. Where they disagree with this plan, the plan wins.
 
 ### Progress
 
@@ -58,9 +60,8 @@ Temporary: the route from today's site to opening the wiki to public contributio
 ### How each step is worked
 
 - **One step per work session, in order.**
-  - Work happens on the branch `pandoc-build`, created in step 1 from `prototype-pandoc`.
-  - `main` stays as it is until the switch-over in step 9, so `pandoc-build` needs no rebasing.
-  - Until step 7, CI did not run on pushes to this branch. From step 7 on, every push runs `make test` in CI; check locally with `make test` first.
+  - Work happens on `main`, the only branch in the org's repository (changed in step 10). Steps 1–9 were worked on `pandoc-build`, which `main` now contains; it is deleted, and the prototype is kept as the tag `prototype-pandoc`.
+  - Every push to `main` runs `make test` in CI and, if it passes, publishes the site; check locally with `make test` first. A change that takes several commits stays on the maintainer's computer, or goes to their fork for a preview, until it is whole.
 - **Agents plan, get approval, then work in the repository.**
   - The plan lives in this file, in Git. Agents keep it up to date here, not in an assistant's plan mode or memory.
   - Before any work, the session proposes its plan, worked out from what it knows. It runs no trials or experiments to prepare the plan. The plan says what will be done and why, which files will be created, changed, moved or deleted, which commands will be run, and which decisions the maintainer needs to make.
@@ -745,6 +746,51 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 
 **Done when:** the maintainer has completed the route with no help beyond the step list.
 
+**Decided for step 10** (approved 2026-12-16):
+- **The step list is the guide itself:** CONTRIBUTING.md's new section *In the browser*, after *1. Ways to contribute*, unnumbered until step 11 renumbers the guide. The trial tests the text contributors will read; step 11 proofreads it and makes the guides coherent.
+  - *Why:* a separate list would be written twice.
+- **What gets in the way is fixed now,** not left for step 11, which keeps the remaining documentation, proofreading and a coherence audit:
+  - the PR template: *Change*, *Source*, *Preview link* and four checkboxes, with no hidden comments, since a squash merge makes the description the commit message;
+  - **claims are gone:** `work-on-page.yml` is deleted; CONTRIBUTING.md's *Ways to contribute* says to open an issue first for a page or a *Progress* section; *Reviewing a PR* no longer mentions claims; the maintainer deletes the `claimed` label now (step 13 no longer does);
+  - *Propose a scheme* asks "Who adds it?": "I'll add it myself, in a pull request" or "Please add it for me", and names `make add-scheme`.
+- **Discs name their techniques:** `torsion`, `quaternion` and `group-action` replace `r`, `b` and `g`, which came from the old red, blue and green; the field stays `disc:`, as in `disc: torsion=50 quaternion=50`.
+  - `TECHNIQUES` in `site/filters/discs.lua` is the one list: lint and `make add-scheme` take the keys from it (`technique_keys()` in `site/tools/wiki.py`), and the home page's legend is drawn from it (`[]{.disc-legend}`).
+  - Adding a technique is a row there, a pattern, a color class in `style.css` and a checkbox in *Propose a scheme*. `make test-colors` checks all four, the form included. The palette has two colors left, `brown` and `purple`; a sixth technique would need a new palette.
+- **The maintainer trials alone** (option a), with a fresh fork (the old one was deleted). Not tested, and so recorded: the wait for a maintainer's approval before a first-time contributor's checks run; *Edit this page* as someone without write access, who GitHub sends to their fork; a review from a second account. A colleague's trial, when one is available, covers them.
+- **Found while writing the guide:** someone with write access to the org's repository, as maintainers have, would change the wiki itself through *Edit this page*. The guide tells them to open the file in their fork instead.
+- **The trial's pull request is real:** the home-page changes from step 11's brief, approved 2026-12-16, and merged, so the trial covers the merge and the live deploy too.
+- **If the authorship check can't read a pull request from a fork** (the open question of step 7), it is fixed in this step: `github_authorship.py` fetches the pull request from GitHub's API by its number, with a test.
+- **One branch, `main`** (above, *How each step is worked*). The lead maintainer pushes to it directly while they are the only maintainer; from the second maintainer on, every change goes through a pull request (*Maintainers*).
+- **The toolchain is reviewed each December** (the new permanent section *Toolchain review*), recorded after the maintainer asked whether Typst, Nix or other tools should replace TeX, TikZ and Pandoc.
+
+*Trial card.* Follow CONTRIBUTING.md's *In the browser* word for word, on `main` as pushed. Note every point where it was unclear or wrong, and how long each part took.
+
+1. *One-time setup*, from a fresh fork.
+2. *Make a change*, in your fork (you have write access), on a new branch: in `index.md`,
+   - the opening paragraph becomes:
+     > Welcome to the **Isogeny-based Cryptography Wiki**. For each post-quantum cryptographic scheme built on the hardness of finding isogenies between elliptic curves, it describes how the scheme works, as its paper presents it, and what later work found.
+   - `## Getting Started` becomes `## Background`, and its three paragraphs become the approved wording in step 11's brief (*Approved wording for Background*);
+   - the legend becomes:
+     > **Legend:** each disc shows a scheme's share of each technique: []{.disc-legend}. A name without a link has no page yet; a year range such as (2011–2022) gives the year a scheme was published and the year it was broken.
+   - in *Contributing*, the first paragraph stays and the two bullets become:
+     > - **Spotted an error?** Use the *Report an issue* link on any page, or fix it directly with *Edit this page*. Both links are in the right-hand column, or at the end of the page on a narrow screen.
+     > - **Want to write up a scheme?** Any scheme listed above without a link is waiting for a page. First open an issue saying which one you plan to write, so that work isn't duplicated. The [contributing guide](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md#in-the-browser) walks you through it step by step, in the browser or on your own computer.
+3. A second file on the same branch (*Make a change*, step 4): in CONTRIBUTING.md, *Other home-page links*, "*Getting Started*" becomes "*Background*".
+4. A failing build, once: add a line `<!-- trial -->` to `index.md`. The build must fail, and its Summary must say why in words you understand. Remove the line.
+5. *Check your preview*, in light and dark mode, and on a phone.
+6. *Open a pull request*. Then edit its description to add a line "Generated with a tool": *Authorship* must fail. Remove the line: it must pass again.
+7. *Review and merge*: comment on the pull request as a reviewer would, make the change on the same branch, and check the pull request and the preview update. Then **Squash and merge**, check the live site within a few minutes, delete the branch, and *Sync fork*.
+8. On your computer: `git switch main && git pull`.
+
+Record here: the links of the runs (the fork's build, the pull request's *Build* and *Authorship*, the failed and passed *Authorship*, the deploy from `main`), whether *Authorship* read the fork's pull request, and the points to fix. Then run the *Accessibility checklist (manual)*, and fill in:
+
+| Screen reader | Browser | Reads formulas as maths? | Notes |
+|---|---|---|---|
+| NVDA | Firefox | | |
+| Narrator | Edge | | |
+| VoiceOver | Safari | | |
+| JAWS (if available) | | | |
+
 **11. Documentation**
 
 *Why:* this was the original request, newcomer-friendly guides. They are written after the trials so they describe what actually works.
@@ -752,7 +798,7 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 1. Write everything under **Documentation** above, and README's build and requirements section: Debian commands, with official download links for other systems.
    - The headings named in `DOCS` in `site/tools/wiki.py` must exist, as written there: lint's messages point to them (step 5). Add a test that checks each one, and the *Principles* headings of README.md and CONTRIBUTING.md (step 9).
 2. Rewrite MAINTAINING.md's permanent sections: *Reviewing a PR*, *Common tasks*, *Known issues*, *Citation metadata*, *Repository settings*. Add a checklist for the yearly upgrade window.
-3. Update the `.github` templates: the PR template's preview link and responsibility checkbox, deleting *Work on a page*, and the *Propose a scheme* checkbox.
+3. ~~Update the `.github` templates~~ (done in step 10): check them for coherence with the rewritten guides.
 4. Update `CITATION.cff`.
 5. Check every outside link is live.
 
@@ -829,7 +875,7 @@ GitHub templates:
 
 - **PR template:** fields *Change*, *Source* and *Preview link*. Checkboxes: the checks pass; every statement was verified against the cited papers and I take responsibility for it; diagrams have meaningful `fig-alt`; I checked the preview.
 - ***Propose a scheme*:** its last checkbox becomes "I'll add it myself" or "Please add it for me".
-- **Delete** `work-on-page.yml`.
+- ~~**Delete** `work-on-page.yml`.~~ (done in step 10)
 - **Leave** *Report an error* as it is.
 
 
@@ -846,7 +892,7 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 *Why:* these are the launch gate's remaining items, plus tidying up.
 
 1. Branch protection on `main`: require a PR with 1 approval and the checks `build` and `authorship` (the job names in `build.yml` and `authorship.yml`), block force pushes, allow admin bypass.
-2. Delete the `claimed` label, and turn on Dependabot security updates.
+2. Turn on Dependabot security updates. (The `claimed` label was deleted in step 10.)
 3. *Settings → Environments → github-pages → Deployment branches:* check it is `main` only (GitHub's default; step 7).
 4. Delete the `gh-pages` branch once the new deployment has been confirmed.
 5. Submit a Software Heritage save request.
@@ -865,6 +911,35 @@ The checks in `make test` find only part of accessibility problems (target: WCAG
 4. **Windows contrast themes** (Settings → Accessibility → Contrast themes), in Edge: text, links, the discs and the diagrams stay visible.
 5. **Colour blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colours stay distinct.
 6. **Target sizes:** links in lists, the switch and the menu button are at least 24 × 24 px, or spaced so (WCAG 2.5.8).
+
+## Toolchain review
+
+Each December's upgrade window also asks whether a better tool has arrived. The tools below were chosen as the most stable route to the wiki's goal, information that stays available and readable for years with little upkeep (README.md, *Principles*). They are not fixed. The aim is to keep up with the technology and with accessibility, without sitting on the bleeding edge: once a better tool meets the criteria here, the wiki moves to it.
+
+**What contributors write is the contract:** Markdown with `$…$` LaTeX maths, and TikZ. The tools beneath can change. LaTeX maths is the input of every system that shows maths on the web (Wikipedia, GitHub, MathJax, KaTeX); MathML, which browsers display, is an output format nobody writes by hand. TikZ is the hard part to write, but visual editors produce it (quiver for `tikz-cd`, Mathcha), and a paper's own figures are usually written in it.
+
+| Need | Tool | Why nothing smaller |
+|---|---|---|
+| Markdown, citations, TeX maths → HTML with MathML | Pandoc | Other site generators (Hugo, Zola, Jekyll) need separate tools for maths and diagrams, so they add tools rather than remove them. |
+| TikZ diagrams → SVG | TeX Live (`latex`) and dvisvgm | TikZ is a TeX program: anything that draws TikZ runs TeX. |
+| Checks, the search index, bibliography tools | Python, standard library only | Lua inside Pandoc has no HTML parser, web requests or web server. |
+| Commands; page credits | GNU make; Git | |
+
+**TeX engines.** Diagrams use plain `latex` (pdfTeX, writing DVI), as Overleaf does by default. XeTeX and LuaTeX add Unicode text and system fonts, which diagram labels don't need; if they ever do, `dvilualatex` also writes DVI for dvisvgm, a one-line change in `tikz.lua`. ConTeXt is a different macro system from LaTeX, which contributors don't use.
+
+**Workarounds,** each with a test that fails once the tool no longer needs it (*Known issues*): the maths rewrites in `site/filters/maths.lua`, `site/filters/biblinks.lua`, and the dvisvgm optimizer setting in `site/filters/tikz.lua`.
+
+**Considered and not chosen** (checked 2026-12-16):
+- **Typst** (0.15, June 2026). One program could replace Pandoc, TeX and dvisvgm, and it can neither run commands nor read files outside the project, so the diagram sandbox would largely go. Against it, for now: its HTML and multi-page export are experimental, behind feature flags; it is before 1.0; it isn't packaged in Debian; its MathML output is new, and its own announcement says rendering varies between browsers; and contributors would write Typst maths and CeTZ or fletcher diagrams instead of the LaTeX and TikZ the field uses. One company leads it.
+  - Revisit when all of these hold: (1) HTML and multi-page export are stable; (2) version 1.0, or a promise of compatibility; (3) it is packaged in Debian stable; (4) its MathML is at least as good as Pandoc's; (5) a real share of the isogeny community writes in Typst.
+  - How a move would go: Pandoc writes Typst from the pages, maths included, so they convert mechanically. The template, CSS, search and checks work on Markdown and HTML, so most of `site/` carries over. The diagrams would be redrawn, or kept in TeX.
+- **Quarto,** which built the site until 2026: about 442 MB, not packaged in Debian, several releases a year, and the site used a small part of it.
+- **Forester** (6.0, November 2026), a tool for "forests" of small, linked mathematical notes: its own markup language, installed with OCaml's opam, not packaged in Debian, frequent major versions, two maintainers. Its diagrams go through LaTeX and dvisvgm, as ours do.
+- **MyST** (Jupyter Book 2): Markdown with LaTeX maths and citations, as here, but it runs on Node.
+- **Diagrams without TeX:** Mermaid (no commutative diagrams; Node), Graphviz (labels can't be real maths), Penrose (a research project; Node), drawing programs such as Inkscape or draw.io (not text, so a change can't be reviewed or checked), JavaScript libraries (pages must work without JavaScript).
+- **Nix:** exact versions on every system, but a stable nixpkgs release is supported for about 7 months, against 3 to 5 years for Debian stable, and contributors and maintainers would have to learn its language. At most, it could later be one more untested install route. The build depends on the versions in README.md's requirements, not on Debian: any system that supplies them can build the wiki.
+
+**Changing a tool.** A new tool is adopted only if it removes more than it adds (tools, code of our own, or what contributors must learn), keeps or improves accessibility, and is tried in a maintainer's fork with a diff of the output, as in any upgrade.
 
 ## Moving off GitHub
 
@@ -898,10 +973,8 @@ The workflow needs no secrets.
 3. Accuracy: against the paper, spot-check the parameters, one step per algorithm, and each assumption (including new or borrowed). Ask for section references where you can't verify something.
 4. Style: [CONTRIBUTING.md §6](CONTRIBUTING.md#6-rules).
 5. `schemes.yml` line: list, name and disc follow [§6.7](CONTRIBUTING.md#67-home-page-lists), and the bib `year` is right. You decide disputed discs.
-6. `site-preview` artifact: check the page in light and dark mode, and that the diagram matches the paper.
-7. **Squash and merge** with an imperative title. Make sure the claim issue closes.
-
-Stale claims: ping after 30 days of inactivity, and unassign after 2 more weeks.
+6. The preview link in the description: check the page in light and dark mode, and that the diagram matches the paper.
+7. **Squash and merge** with an imperative title.
 
 ## Common tasks
 

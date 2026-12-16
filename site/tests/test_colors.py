@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the wiki's colors: those of site/css/style.css, the palette diagrams
-use (site/filters/tikz.lua) and the discs (site/filters/discs.lua). Target:
+use (site/filters/tikz.lua) and the discs (site/filters/discs.lua), whose
+techniques the Propose a scheme form must list. Target:
 WCAG 2.2, level AA, and a palette anyone can tell apart, whatever their color
 vision.
 
@@ -29,9 +30,12 @@ What each check means:
                     and diagrams show the same colors.
   dark filter       style.css still darkens diagrams with DARK_FILTER, which
                     the palette check assumes.
-  disc ingredients  Each ingredient in discs.lua has a label, its own pattern
+  disc techniques   Each technique in discs.lua has a label, its own pattern
                     (at most one is solid) and a CSS rule giving it a palette
                     color, so a disc reads in grayscale and to screen readers.
+                    The Propose a scheme form (.github/ISSUE_TEMPLATE/
+                    propose-scheme.yml) offers each one, as its label with a
+                    capital first letter, and no other.
 
 Then each check runs on a copy broken on purpose and must fail, which shows it
 can catch the problem.
@@ -65,6 +69,7 @@ SITE = Path(__file__).resolve().parent.parent
 CSS = SITE / "css" / "style.css"
 TIKZ = SITE / "filters" / "tikz.lua"
 DISCS = SITE / "filters" / "discs.lua"
+FORM = SITE.parent / ".github" / "ISSUE_TEMPLATE" / "propose-scheme.yml"
 
 PALETTE = ["blue", "teal", "brown", "purple", "magenta"]
 MIN_PALETTE_CONTRAST = 5.0   # palette colors against the page; WCAG asks 4.5 for text
@@ -250,7 +255,7 @@ def as_hex(rgb):
 # --- the checks: each takes (css, tikz.lua, discs.lua) and returns problems --------
 
 
-def check_contrast(css, lua, discs):
+def check_contrast(css, lua, discs, form):
     v = css_vars(css)
     problems = []
     for fg, bg, minimum, what in CONTRAST:
@@ -266,14 +271,14 @@ def check_contrast(css, lua, discs):
     return problems
 
 
-def check_every_color(css, lua, discs):
+def check_every_color(css, lua, discs, form):
     listed = {n for fg, bg, _, _ in CONTRAST for n in (fg, bg)} | set(NOT_CHECKED)
     missing = sorted(used_vars(css) - listed - {"sans", "math"})
     return [f"--{n} is used as a color but is in neither CONTRAST nor NOT_CHECKED: add it to one of them in "
             f"site/tests/test_colors.py" for n in missing]
 
 
-def check_palette(css, lua, discs):
+def check_palette(css, lua, discs, form):
     v = css_vars(css)
     problems = []
     tex = lua_palette(lua)
@@ -308,7 +313,7 @@ def check_palette(css, lua, discs):
     return problems
 
 
-def check_dark_filter(css, lua, discs):
+def check_dark_filter(css, lua, discs, form):
     found = re.findall(r"\.tikz-diagram svg\s*\{\s*filter:\s*([^;]+);", css)
     if len(found) != 2 or any(f.strip() != DARK_FILTER for f in found):
         return [f"the diagrams' dark-mode filter is not {DARK_FILTER} (found {found}): the palette's dark "
@@ -316,34 +321,45 @@ def check_dark_filter(css, lua, discs):
     return []
 
 
-def check_disc_ingredients(css, lua, discs):
+def form_techniques(form):
+    """The options of the Propose a scheme form's techniques checkboxes."""
+    m = re.search(r"id: techniques\n(.*?)(?=\n  - type:|\Z)", form, re.S)
+    return re.findall(r"- label: (.+)", m.group(1)) if m else []
+
+
+def check_disc_techniques(css, lua, discs, form):
     problems = []
-    rows = re.findall(r'\{\s*key\s*=\s*"(\w)",\s*label\s*=\s*"([^"]*)",\s*class\s*=\s*"([\w-]+)",'
+    rows = re.findall(r'\{\s*key\s*=\s*"([a-z-]+)",\s*label\s*=\s*"([^"]*)",\s*class\s*=\s*"([\w-]+)",'
                       r'\s*pattern\s*=\s*(nil|"[\w-]+")\s*\}', discs)
     if not rows:
-        return ["no ingredients found in filters/discs.lua"]
+        return ["no techniques found in filters/discs.lua"]
     solid = [k for k, _, _, p in rows if p == "nil"]
     if len(solid) > 1:
-        problems.append(f"more than one ingredient is solid ({', '.join(solid)}): each needs its own pattern")
+        problems.append(f"more than one technique is solid ({', '.join(solid)}): each needs its own pattern")
     patterns = [p for *_, p in rows if p != "nil"]
     if len(set(patterns)) != len(patterns):
-        problems.append("two ingredients share a pattern")
+        problems.append("two techniques share a pattern")
     for key, label, cls, pattern in rows:
         if not label.strip():
-            problems.append(f"ingredient {key} has no label")
+            problems.append(f"technique {key} has no label")
         m = re.search(rf"\.{re.escape(cls)}\s*\{{\s*fill:\s*var\(--([\w-]+)\)", css)
         if not m:
-            problems.append(f"ingredient {key}: no CSS rule .{cls} {{ fill: var(--...) }}")
+            problems.append(f"technique {key}: no CSS rule .{cls} {{ fill: var(--...) }}")
         elif m.group(1) not in PALETTE:
-            problems.append(f"ingredient {key}: .{cls} uses --{m.group(1)}, not a palette color")
+            problems.append(f"technique {key}: .{cls} uses --{m.group(1)}, not a palette color")
         if pattern != "nil" and f'["{pattern[1:-1]}"]' not in discs:
-            problems.append(f"ingredient {key}: its pattern {pattern} is not defined in PATTERNS")
+            problems.append(f"technique {key}: its pattern {pattern} is not defined in PATTERNS")
+    wanted = [label[:1].upper() + label[1:] for _, label, _, _ in rows]
+    offered = form_techniques(form)
+    if offered != wanted:
+        problems.append(f"the Propose a scheme form offers the techniques {offered}, not those of discs.lua, "
+                        f"{wanted}: edit its techniques checkboxes")
     return problems
 
 
 CHECKS = [("contrast", check_contrast), ("every color", check_every_color),
           ("palette", check_palette), ("dark filter", check_dark_filter),
-          ("disc ingredients", check_disc_ingredients)]
+          ("disc techniques", check_disc_techniques)]
 
 # --- broken copies ---------------------------------------------------------------
 
@@ -351,16 +367,19 @@ CHECKS = [("contrast", check_contrast), ("every color", check_every_color),
 def broken_cases():
     """(check, label, change, part of the expected message): each change breaks one file's text."""
     def css_sub(old, new):
-        return lambda css, lua, discs: (sub(css, old, new), lua, discs)
+        return lambda css, lua, discs, form: (sub(css, old, new), lua, discs, form)
 
     def lua_sub(old, new):
-        return lambda css, lua, discs: (css, sub(lua, old, new), discs)
+        return lambda css, lua, discs, form: (css, sub(lua, old, new), discs, form)
 
     def both(old_css, new_css, old_lua, new_lua):
-        return lambda css, lua, discs: (sub(css, old_css, new_css), sub(lua, old_lua, new_lua), discs)
+        return lambda css, lua, discs, form: (sub(css, old_css, new_css), sub(lua, old_lua, new_lua), discs, form)
 
     def discs_sub(old, new):
-        return lambda css, lua, discs: (css, lua, sub(discs, old, new))
+        return lambda css, lua, discs, form: (css, lua, sub(discs, old, new), form)
+
+    def form_sub(old, new):
+        return lambda css, lua, discs, form: (css, lua, discs, sub(form, old, new))
 
     return [
         ("contrast", "pale muted text", css_sub("--muted: light-dark(#5b6770,", "--muted: light-dark(#a0a8b0,"),
@@ -381,11 +400,19 @@ def broken_cases():
                                                r"\definecolor{purple}{HTML}{584072}",
                                                r"\definecolor{purple}{HTML}{1010F0}"), "ΔE"),
         ("dark filter", "filter changed", css_sub("invert(0.9) hue-rotate(180deg)", "invert(1)"), "dark-mode filter"),
-        ("disc ingredients", "no CSS rule", css_sub(".disc-g { fill: var(--teal); }", ""), "no CSS rule .disc-g"),
-        ("disc ingredients", "two solid", discs_sub('pattern = "disc-dots" }', "pattern = nil }"),
-         "more than one ingredient is solid"),
-        ("disc ingredients", "not palette", css_sub(".disc-g { fill: var(--teal); }", ".disc-g { fill: var(--line); }"),
+        ("disc techniques", "no CSS rule", css_sub(".disc-group-action { fill: var(--teal); }", ""),
+         "no CSS rule .disc-group-action"),
+        ("disc techniques", "two solid", discs_sub('pattern = "disc-dots" }', "pattern = nil }"),
+         "more than one technique is solid"),
+        ("disc techniques", "not palette", css_sub(".disc-group-action { fill: var(--teal); }",
+                                                    ".disc-group-action { fill: var(--line); }"),
          "not a palette color"),
+        ("disc techniques", "form lacks one", form_sub("        - label: Group action\n", ""),
+         "the Propose a scheme form offers"),
+        ("disc techniques", "new technique", discs_sub(
+            '  { key = "group-action",',
+            '  { key = "isogeny", label = "isogeny", class = "disc-group-action", pattern = "disc-dots" },\n'
+            '  { key = "group-action",'), "the Propose a scheme form offers"),
     ]
 
 
@@ -395,7 +422,7 @@ def sub(text, old, new):
 
 
 def main():
-    css, lua, discs = (f.read_text(encoding="utf-8") for f in (CSS, TIKZ, DISCS))
+    css, lua, discs, form = (f.read_text(encoding="utf-8") for f in (CSS, TIKZ, DISCS, FORM))
     failures = 0
 
     def report(ok, label, details=()):
@@ -406,11 +433,11 @@ def main():
             print(f"        {d}")
 
     for label, check in CHECKS:
-        problems = check(css, lua, discs)
+        problems = check(css, lua, discs, form)
         report(not problems, f"{label}: the site's colors pass", problems)
     checks = dict(CHECKS)
     for key, label, change, expected in broken_cases():
-        found = checks[key](*change(css, lua, discs))
+        found = checks[key](*change(css, lua, discs, form))
         hit = any(expected in p for p in found)
         report(hit, f"broken: {key}, {label}", [] if hit else [f"expected {expected!r}; found:"] + found[:5])
 

@@ -188,7 +188,7 @@ pre { overflow-x: auto; }
 /* Scheme lists and discs */
 .unlisted-schemes ul { list-style: none; padding-left: 0; }
 .unlisted-schemes li { margin: 0.25em 0; }
-/* Discs (filters/discs.lua): each ingredient a palette color and a pattern,
+/* Discs (filters/discs.lua): each technique a palette color and a pattern,
    whose marks are the page's color. Kept in Windows contrast themes, where
    they would otherwise lose their colors. */
 .scheme-disc {
@@ -196,9 +196,9 @@ pre { overflow-x: auto; }
   forced-color-adjust: none;
 }
 .disc-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-.disc-r { fill: var(--magenta); }   /* torsion points: solid */
-.disc-b { fill: var(--blue); }      /* quaternion algebra: striped */
-.disc-g { fill: var(--teal); }      /* group action: dotted */
+.disc-torsion { fill: var(--magenta); }     /* torsion points: solid */
+.disc-quaternion { fill: var(--blue); }     /* quaternion algebra: striped */
+.disc-group-action { fill: var(--teal); }   /* group action: dotted */
 .disc-paper { fill: var(--bg); }
 .disc-ring { fill: none; stroke: var(--fg); stroke-width: 0.75; }
 

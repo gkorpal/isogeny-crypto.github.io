@@ -8,7 +8,7 @@
 --
 --    becomes that list: one line per scheme, made of its disc, its name (linked
 --    when schemes/<list>/<slug>.md exists) and its year from references.bib,
---    e.g. "[]{r=100} [SIDH](/schemes/key-establishment/sidh.md) (2011--2022)".
+--    e.g. "[]{torsion=100} [SIDH](/schemes/key-establishment/sidh.md) (2011--2022)".
 --    Lines are sorted by year, keeping the schemes.yml order within a year.
 --
 -- 2. Broken banners. A scheme page whose schemes.yml line has "broken: YEAR"
@@ -86,7 +86,7 @@ local function build_lists()
       end
 
       local attrs = {}
-      for k, v in stringify(e.disc or ""):gmatch("([rgb])=(%d+)") do
+      for k, v in stringify(e.disc or ""):gmatch("([%w-]+)=(%d+)") do
         table.insert(attrs, { k, v })
       end
 

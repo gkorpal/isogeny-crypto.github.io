@@ -40,9 +40,13 @@ body:
         - label: Torsion points
         - label: Quaternion algebra
         - label: Group action
-  - type: checkboxes
+  - type: dropdown
     id: fix
     attributes:
-      label: Contribution
+      label: Who adds it?
+      description: Adding a scheme means its schemes.yml line and its references.bib entry. `make add-scheme` writes both.
       options:
-        - label: I'll open a pull request adding it (`npm run add-scheme` writes the schemes.yml line and BibTeX entry).
+        - I'll add it myself, in a pull request
+        - Please add it for me
+    validations:
+      required: true
