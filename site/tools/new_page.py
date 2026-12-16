@@ -53,9 +53,14 @@ def main() -> None:
     if path.exists():
         fail(f"{path.relative_to(wiki.ROOT)} already exists")
 
-    path.write_text(
-        page_text(scheme, datetime.date.today().isoformat()), encoding="utf-8"
-    )
+    text = page_text(scheme, datetime.date.today().isoformat())
+    problems = wiki.parse_frontmatter(text)[2]
+    if problems:
+        fail(
+            f"can't write the title '{scheme['name']}' in the frontmatter: "
+            + problems[0]
+        )
+    path.write_text(text, encoding="utf-8")
     rel = path.relative_to(wiki.ROOT).as_posix()
     print(
         f"Created {rel}. Write the subtitle and the Overview: the page is published "

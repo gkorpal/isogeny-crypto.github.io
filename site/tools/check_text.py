@@ -20,6 +20,9 @@ assistant a reviewer uses, sees something other than what is merged: hidden
 instructions, a different link, code that runs differently ("Trojan Source").
 Nobody can see them, so a page can't mean to contain them (SECURITY.md).
 
+A file name must be valid UTF-8 too. Each file reports its first
+MAX_REPORTED problems, then how many more it has.
+
 With --code, code and configuration files must also have no trailing spaces,
 no tabs (except in the Makefile), LF line endings and a final newline, as
 .editorconfig says.
@@ -33,7 +36,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from wiki import GIT
+from wiki import GIT, MAX_FILE
 
 ROOT = Path(__file__).resolve().parents[2]  # this file is <root>/site/tools/
 BINARY = {".otf", ".pdf", ".png"}  # as .gitattributes marks them
@@ -47,6 +50,9 @@ CODE_NAMES = {
     ".git-blame-ignore-revs",
 }
 GREEK_LOOKALIKES = set("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαιονρτυχ")
+# Problems shown per file: a file full of hidden characters would otherwise
+# print one line for each.
+MAX_REPORTED = 10
 WORD = re.compile(r"\w+")
 
 
@@ -121,14 +127,24 @@ def tracked(root: Path) -> list[str]:
     )
     if git.returncode != 0:
         sys.exit(f"check_text: git ls-files failed in {root}: run it in a clone.")
-    return [p for p in git.stdout.decode("utf-8").split("\0") if p]
+    # A name that isn't UTF-8 keeps its bytes as surrogates; check() reports it.
+    names = git.stdout.decode("utf-8", errors="surrogateescape")
+    return [p for p in names.split("\0") if p]
 
 
 def check(root: Path, files: list[str], code: bool) -> list[str]:
     problems = []
     for path in files:
+        try:
+            path.encode("utf-8")
+        except UnicodeEncodeError:
+            shown = path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+            problems.append(f"{shown}: its name is not valid UTF-8: rename it")
+            continue
         if Path(path).suffix in BINARY or not (root / path).is_file():
             continue
+        if (root / path).stat().st_size > MAX_FILE:
+            continue  # lint.py reports it, over its size limit
         data = (root / path).read_bytes()
         try:
             text = data.decode("utf-8")
@@ -137,9 +153,13 @@ def check(root: Path, files: list[str], code: bool) -> list[str]:
                 f"{path}: not valid UTF-8 (byte {e.start}): save it as UTF-8"
             )
             continue
-        problems += check_characters(path, text)
+        found = check_characters(path, text)
         if code and is_code(path):
-            problems += check_layout(path, text)
+            found += check_layout(path, text)
+        if len(found) > MAX_REPORTED:
+            more = len(found) - MAX_REPORTED
+            found = found[:MAX_REPORTED] + [f"{path}: and {more} more like these"]
+        problems += found
     return problems
 
 

@@ -1,7 +1,7 @@
 Diagrams that try to read or write a file outside their own folder. Each must
 fail, refused by the setting named in `error`. Run by
 `site/tests/test_diagrams.py` (`make test-diagrams`), which replaces
-`@SECRET@` with the absolute path of a file holding a random secret, and
+`@CANARY@` with the absolute path of a file holding a random value, and
 `@MARKER@` with the absolute path of a file that must not appear.
 
 `control="read"` makes the test also compile the diagram without the
@@ -11,14 +11,14 @@ own default already refuses it.
 
 ```{.tikz fig-alt="Test: reads a file with openin." expect="reject" error="openin_any = p" control="read"}
 \newread\leak
-\immediate\openin\leak="@SECRET@"
+\immediate\openin\leak="@CANARY@"
 \immediate\read\leak to\leaked
 \typeout{LEAKED:\leaked}
 \begin{tikzpicture}\node {\leaked};\end{tikzpicture}
 ```
 
 ```{.tikz fig-alt="Test: reads a file with input." expect="reject" error="openin_any = p" control="read"}
-\begin{tikzpicture}\node {\input{"@SECRET@"}};\end{tikzpicture}
+\begin{tikzpicture}\node {\input{"@CANARY@"}};\end{tikzpicture}
 ```
 
 ```{.tikz fig-alt="Test: writes a file with openout." expect="reject" error="openout_any = p"}

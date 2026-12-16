@@ -20,7 +20,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from check_text import check, check_characters, check_layout  # noqa: E402
+from check_text import (  # noqa: E402
+    MAX_REPORTED,
+    check,
+    check_characters,
+    check_layout,
+    tracked,
+)
 from wiki import GIT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,6 +92,19 @@ def in_repository(data: bytes) -> list[str]:
         return check(root, ["page.md"], code=False)
 
 
+def name_not_utf8() -> list[str]:
+    """Problems found in a repository holding a file whose name isn't UTF-8."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        # The bytes POK\xc9.md, as Python holds a name that isn't UTF-8.
+        (root / b"POK\xc9.md".decode("utf-8", "surrogateescape")).write_text(
+            "x\n", encoding="utf-8"
+        )
+        subprocess.run([GIT, "-C", tmp, "init", "-q"], check=True, capture_output=True)
+        subprocess.run([GIT, "-C", tmp, "add", "."], check=True, capture_output=True)
+        return check(root, tracked(root), code=False)
+
+
 def main() -> None:
     failed = 0
     for label, text, expected in CHARACTERS:
@@ -101,6 +120,13 @@ def main() -> None:
     failed += not report(
         "control: a clean repository", in_repository("S\u00e9ta\n".encode()), None
     )
+    many = in_repository(("a\u200bb\n" * 100).encode())
+    failed += not report(
+        f"many hidden characters: the first {MAX_REPORTED} shown",
+        many if len(many) == MAX_REPORTED + 1 else [],
+        "page.md: and 90 more like these",
+    )
+    failed += not report("a file name not UTF-8", name_not_utf8(), "is not valid UTF-8")
     for mode in ([], ["--code"]):
         run = subprocess.run(
             [sys.executable, str(ROOT / "site" / "tools" / "check_text.py"), *mode],

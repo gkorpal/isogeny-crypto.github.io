@@ -89,7 +89,13 @@ def main() -> None:
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     found: dict[str, str] = {}
-    commits = latest_commits()
+    try:
+        commits = latest_commits()
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit(
+            f"github_profiles: git can't read the history ({e}); run it in a clone of "
+            "the repository."
+        )
     try:
         for email, sha in commits.items():
             login = login_of(sha, headers)

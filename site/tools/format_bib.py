@@ -84,7 +84,9 @@ def braced_value(text: str, i: int, key: str) -> tuple[str, int]:
 def parse(text: str) -> Iterator[Item]:
     """The file as Text chunks and BibEntry entries, in order."""
     pos = 0
-    for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s]+)\s*,", text):
+    # The key stops at a brace: otherwise text like "@x{@x{@x{..." would be
+    # read again from every "@", in time growing with the square of its length.
+    for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s{}]+)\s*,", text):
         if m.start() < pos:
             continue
         yield Text(text[pos : m.start()])

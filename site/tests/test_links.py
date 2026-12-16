@@ -17,6 +17,12 @@ message, which shows it can catch the problem:
   font              the maths font the stylesheet loads is gone
   search index      search.json is gone
   url reference     an attribute uses url(#...) for an id the page doesn't have
+  outside the site  a relative link that climbs out of the site, to a file
+                    that exists on this computer
+  link elsewhere    a link to a site site/external-links.txt doesn't allow
+  wrong page        a link listed as an exception, but on another page
+  reference elsewhere  a link in the References to a site not allowed
+  unused exception  an exception whose link is no longer on its page
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -45,6 +51,19 @@ def add_to_home(snippet: str) -> Change:
         )
 
     return change
+
+
+def replace_in(page: str, old: str, new: str) -> Change:
+    def change(site: Path) -> None:
+        path = site / page
+        text = path.read_text(encoding="utf-8")
+        assert old in text, f"{old!r} not in {page}"
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    return change
+
+
+SIDH = "schemes/key-establishment/sidh.html"
 
 
 def delete(*paths: str) -> Change:
@@ -88,6 +107,35 @@ CASES: list[tuple[str, Change, str]] = [
         "url reference",
         add_to_home('<svg><rect fill="url(#nothere)"/></svg>'),
         "url(#nothere) points at an id the page doesn't have",
+    ),
+    (
+        "outside the site",
+        add_to_home('<a href="../' + "../" * 40 + 'etc/hostname">x</a>'),
+        "points outside the site",
+    ),
+    (
+        "link elsewhere",
+        add_to_home('<a href="https://blog.example.org/attack">x</a>'),
+        "index.md: links to https://blog.example.org/attack, a site the wiki",
+    ),
+    (
+        "wrong page",
+        add_to_home('<a href="https://sike.org/">x</a>'),
+        "index.md: links to https://sike.org/",
+    ),
+    (
+        "reference elsewhere",
+        replace_in(
+            SIDH,
+            '<div id="refs"',
+            '<div id="refs"><a href="https://blog.example.org/x">x</a></div><div',
+        ),
+        "schemes/key-establishment/sidh.md: links to https://blog.example.org/x",
+    ),
+    (
+        "unused exception",
+        replace_in(SIDH, 'href="https://sike.org/"', 'href="#"'),
+        "no built page has https://sike.org/ from schemes/key-establishment/sidh.md",
     ),
 ]
 

@@ -111,6 +111,11 @@ OUT  = docs
 PORT = 8000
 ARGS =
 
+# The longest one Pandoc run may take, in seconds (site/build.py): past it, the
+# page's build is stopped, with LaTeX and dvisvgm. The largest page, with 8
+# diagrams, takes about 4 s from an empty cache. Change it when needed.
+PAGE_TIME_LIMIT = 60
+
 # The code checks' settings. Lines are at most 88 characters, black's default,
 # in every language. Files are named here, not found, so the checks see exactly
 # what the repository holds.
@@ -149,7 +154,7 @@ CODESPELL_PAGES = index.md schemes
 BIOME_FLAGS = --line-width=88 --indent-style=space --skip=style/noDescendingSpecificity
 
 # site/build.py and the diagram filter read these from the environment.
-export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
+export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE PAGE_TIME_LIMIT
 
 # --- Targets -----------------------------------------------------------------
 

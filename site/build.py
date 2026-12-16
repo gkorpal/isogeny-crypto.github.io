@@ -11,9 +11,14 @@ site/css/ and site/js/ and the fonts in site/fonts/. Maths is MathML, set in
 the shipped TeX Gyre Pagella Math font: readers need no JavaScript. Any
 warning from Pandoc stops the build.
 
-The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT) and the
-minimum versions (MIN_PANDOC, MIN_PYTHON, MIN_TEXLIVE) in the environment;
-the build checks them first and says what is missing.
+The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT), the
+minimum versions (MIN_PANDOC, MIN_PYTHON, MIN_TEXLIVE) and PAGE_TIME_LIMIT in
+the environment; the build checks them first and says what is missing.
+
+Every Pandoc run has a time limit, PAGE_TIME_LIMIT seconds: past it, Pandoc
+and every program it started (LaTeX, dvisvgm) are stopped, and the build ends
+with a message naming the page. So a diagram that never finishes can't hold
+CI or a reviewer's computer.
 """
 
 import argparse
@@ -23,8 +28,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -33,7 +40,15 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parent  # <root>/site
 ROOT = SITE.parent
 sys.path.insert(0, str(SITE / "tools"))
-from wiki import GIT, REPO_URL, SITE_URL, frontmatter, normalize  # noqa: E402
+from wiki import (  # noqa: E402
+    GIT,
+    REPO_URL,
+    SITE_URL,
+    frontmatter,
+    normalize,
+    parse_frontmatter,
+    parse_schemes,
+)
 
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
 # (folder under schemes/, label); the label's list on the home page has the
@@ -54,8 +69,10 @@ PROFILES = ROOT / ".github-profiles.json"
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 # Pages are Pandoc Markdown without raw HTML: HTML a page contains shows as text,
-# so a page cannot add scripts, styles or frames.
-READER = "markdown-raw_html-raw_attribute"
+# so a page cannot add scripts, styles or frames. Nor YAML: Pandoc would read
+# a YAML block anywhere in a page, aliases and all, so build_page reads the
+# frontmatter itself (wiki.parse_frontmatter) and gives Pandoc its fields.
+READER = "markdown-raw_html-raw_attribute-yaml_metadata_block"
 
 # --- tools -------------------------------------------------------------------
 
@@ -97,7 +114,8 @@ def reported_version(cmd: str, pattern: str) -> str | None:
 def check_tools() -> None:
     """Exit with a plain explanation if a tool is missing or too old."""
     found_need = {
-        k: os.environ.get(k) for k in ("MIN_PANDOC", "MIN_PYTHON", "MIN_TEXLIVE")
+        k: os.environ.get(k)
+        for k in ("MIN_PANDOC", "MIN_PYTHON", "MIN_TEXLIVE", "PAGE_TIME_LIMIT")
     }
     need = {k: v for k, v in found_need.items() if v}
     if len(need) != len(found_need):
@@ -107,6 +125,13 @@ def check_tools() -> None:
         )
     problems: list[str] = []
     notes: list[str] = []
+    try:
+        time_limit()
+    except ValueError:
+        problems.append(
+            f"PAGE_TIME_LIMIT is '{need['PAGE_TIME_LIMIT']}': it must be a number of "
+            "seconds above 0, such as 60."
+        )
 
     python = ".".join(map(str, sys.version_info[:3]))
     if sys.version_info[:2] < as_version(need["MIN_PYTHON"]):
@@ -162,6 +187,92 @@ def check_tools() -> None:
             "The build needs tools that are missing or too old:\n"
             + "\n".join(f"  - {p}" for p in problems)
         )
+
+
+def time_limit() -> float:
+    """PAGE_TIME_LIMIT, in seconds (ValueError if it isn't a number above 0)."""
+    limit = float(os.environ.get("PAGE_TIME_LIMIT", ""))
+    if not limit > 0:
+        raise ValueError(limit)
+    return limit
+
+
+def run_limited(
+    args: list[str],
+    limit: float,
+    input: str | None = None,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> subprocess.CompletedProcess[str] | None:
+    """Run a program, its output read as UTF-8. None if it ran longer than
+    `limit` seconds: it is then stopped, with every program it started.
+
+    On POSIX systems (Linux, macOS, WSL) the program runs in a process group
+    of its own, and the whole group is stopped. On native Windows (untested),
+    taskkill stops its process tree. A program left running would hold the
+    output open, so after stopping, the output is waited for 5 s at most."""
+    posix = os.name == "posix"
+    with subprocess.Popen(
+        args,
+        stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        cwd=cwd,
+        env=env,
+        start_new_session=posix,
+    ) as proc:
+        try:
+            out, err = proc.communicate(input, timeout=limit)
+        except subprocess.TimeoutExpired:
+            stop(proc, posix)
+            try:
+                proc.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass  # something survived and holds the output: give up on it
+            return None
+        except BaseException:
+            # Ctrl+C: the program is in its own group, so the key doesn't reach it.
+            stop(proc, posix)
+            raise
+    return subprocess.CompletedProcess(args, proc.returncode, out, err)
+
+
+def stop(proc: "subprocess.Popen[str]", posix: bool) -> None:
+    """Stop a program started by run_limited, and what it started."""
+    try:
+        if posix:
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            windows = os.environ.get("SystemRoot", r"C:\Windows")
+            subprocess.run(
+                [
+                    os.path.join(windows, "System32", "taskkill.exe"),
+                    "/F",
+                    "/T",
+                    "/PID",
+                    str(proc.pid),
+                ],
+                capture_output=True,
+                check=False,
+            )
+            proc.kill()
+    except (ProcessLookupError, OSError):
+        pass
+
+
+def too_slow(where: str, limit: float, diagrams: bool) -> str:
+    """The message for a page whose Pandoc run was stopped."""
+    cause = (
+        "The usual cause is a diagram that never finishes, such as a loop in its "
+        "TeX: check the page's diagrams."
+        if diagrams
+        else "Pandoc itself took that long on the page's text."
+    )
+    return (
+        f"{where}: building this page was stopped after {limit:g} seconds, the time "
+        f"limit (PAGE_TIME_LIMIT in the Makefile). {cause}"
+    )
 
 
 # --- output folder -----------------------------------------------------------
@@ -246,7 +357,8 @@ def titles_html(all_pages: list[Path]) -> dict[Path, str]:
     One Pandoc call for all of them: a list with one title per item.
     """
     source = "".join(f"- {title(p)}\n" for p in all_pages)
-    result = subprocess.run(
+    limit = time_limit()
+    result = run_limited(
         [
             PANDOC,
             "--from",
@@ -258,11 +370,14 @@ def titles_html(all_pages: list[Path]) -> dict[Path, str]:
             "--lua-filter",
             str(SITE / "filters" / "maths.lua"),
         ],
+        limit,
         input=source,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
     )
+    if result is None:
+        sys.exit(
+            f"build: converting the page titles for the sidebar was stopped after "
+            f"{limit:g} seconds (PAGE_TIME_LIMIT in the Makefile)."
+        )
     items = re.findall(r"<li>(.*?)</li>", result.stdout, re.S)
     if result.returncode or result.stderr.strip() or len(items) != len(all_pages):
         sys.exit(
@@ -309,13 +424,23 @@ def breadcrumb(page: Path, titles: dict[Path, str], root: str) -> str:
     )
 
 
-def profiles() -> dict[str, str]:
+def profiles(path: Path = PROFILES) -> dict[str, str]:
     """{commit email: GitHub username}, if site/tools/github_profiles.py has
     written them."""
-    if not PROFILES.exists():
+    if not path.exists():
         return {}
-    found: dict[str, str] = json.loads(PROFILES.read_text(encoding="utf-8"))
-    return {email.lower(): login for email, login in found.items()}
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(found, dict) or not all(
+            isinstance(v, str) for v in found.values()
+        ):
+            raise ValueError("not a list of emails and usernames")
+    except (OSError, ValueError) as e:
+        sys.exit(
+            f"build: {path.name} can't be read ({e}): delete it, or write it again "
+            "with `make profiles`."
+        )
+    return {str(email).lower(): login for email, login in found.items()}
 
 
 def credits(source: str, logins: dict[str, str]) -> str:
@@ -336,6 +461,43 @@ def credits(source: str, logins: dict[str, str]) -> str:
     return ", ".join(found[k] for k in sorted(found))
 
 
+def source_problems(pages: list[tuple[str, str]], schemes: str) -> list[str]:
+    """What breaks the rules that keep the pages' frontmatter ([(name, text)])
+    and schemes.yml plain text: Pandoc must never read anyone's YAML."""
+    problems = [
+        f"{name}: {p}" for name, text in pages for p in parse_frontmatter(text)[2]
+    ]
+    return problems + [f"schemes.yml:{n}: {p}" for n, p in parse_schemes(schemes)[1]]
+
+
+def check_sources(all_pages: list[Path]) -> None:
+    """Exit with lint's messages if source_problems finds any. `make lint`
+    checks the same rules and many more."""
+    problems = source_problems(
+        [
+            (p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))
+            for p in all_pages
+        ],
+        (ROOT / "schemes.yml").read_text(encoding="utf-8"),
+    )
+    if problems:
+        sys.exit(
+            "The build stopped before reading the pages: fix these first (`make lint` "
+            "says more):\n" + "\n".join(f"  {p}" for p in problems)
+        )
+
+
+def page_input(page: Path, folder: Path) -> tuple[str, Path]:
+    """The page's body for Pandoc, and a metadata file in `folder` holding its
+    frontmatter's fields. The frontmatter's lines become blank lines, so
+    Pandoc's line numbers are the page's."""
+    text = page.read_text(encoding="utf-8")
+    meta, start, _ = parse_frontmatter(text)
+    metadata = folder / "frontmatter.json"
+    metadata.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    return "\n" * text[:start].count("\n") + text[start:], metadata
+
+
 def build_page(
     page: Path,
     all_pages: list[Path],
@@ -343,8 +505,11 @@ def build_page(
     out: Path,
     env: Mapping[str, str],
     logins: dict[str, str],
+    folder: Path,
 ) -> list[str]:
-    """Render one page; return Pandoc's warnings."""
+    """Render one page; return Pandoc's warnings. `folder` holds temporary
+    files."""
+    body, metadata = page_input(page, folder)
     source: str | None
     if page == NOT_FOUND:
         # Served at any missing address, so its links start from the site root.
@@ -353,9 +518,12 @@ def build_page(
         rel = out_path(page)
         root = "../" * (len(rel.parts) - 1)
         source = page.relative_to(ROOT).as_posix()
+    # The body comes on standard input: the filters learn the page's name from
+    # PAGE_SOURCE.
     args = [
         PANDOC,
-        str(page),
+        "--metadata-file",
+        str(metadata),
         "--from",
         READER,
         "--to",
@@ -416,16 +584,23 @@ def build_page(
         if authors:
             args += ["-V", f"contributors={authors}"]
     (out / rel).parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
+    where = source or page.relative_to(ROOT).as_posix()
+    limit = time_limit()
+    result = run_limited(
         args,
+        limit,
+        input=body,
         cwd=page.parent,
-        env={**env, "PAGE_ROOT": root},
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
+        env={
+            **env,
+            "PAGE_ROOT": root,
+            "PAGE_SOURCE": page.relative_to(ROOT).as_posix(),
+        },
     )
+    if result is None:
+        diagrams = "{.tikz" in page.read_text(encoding="utf-8")
+        sys.exit(too_slow(where, limit, diagrams))
     if result.returncode:
-        where = source or page.relative_to(ROOT).as_posix()
         sys.exit(f"{where}: pandoc failed\n{result.stderr}")
     built = (out / rel).read_text(encoding="utf-8")
     fixed = tex_as_written(built)
@@ -493,14 +668,15 @@ def as_written(lines: list[str]) -> list[str]:
         m = MATH_WARNING.match("\n".join(block) + "\n")
         if m:
             formula = undo_rewrites(m.group(1))
-            again = subprocess.run(
+            again = run_limited(
                 [PANDOC, "--from", READER, "--to", "html5", "--mathml"],
+                time_limit(),
                 input=f"$${formula}$$",
-                capture_output=True,
-                encoding="utf-8",
-                check=False,
-            ).stderr
-            block = [line for line in again.splitlines() if line.strip()] or [
+            )
+            if again is None:  # out of time: keep Pandoc's first warning
+                result += block
+                continue
+            block = [line for line in again.stderr.splitlines() if line.strip()] or [
                 f"[WARNING] The formula {formula} converts as written, but not after "
                 "site/filters/maths.lua rewrote its brackets: a bug in that filter."
             ]
@@ -676,13 +852,15 @@ def main() -> None:
         "TIKZ_CACHE": str(ROOT / ".tikz-cache"),
     }
     all_pages = pages()
+    check_sources(all_pages + [NOT_FOUND])
     titles = titles_html(all_pages)
     logins = profiles()
     warnings: dict[str, list[str]] = {}
-    for page in all_pages + [NOT_FOUND]:
-        w = build_page(page, all_pages, titles, out, env, logins)
-        if w:
-            warnings[page.relative_to(ROOT).as_posix()] = w
+    with tempfile.TemporaryDirectory() as tmp:
+        for page in all_pages + [NOT_FOUND]:
+            w = build_page(page, all_pages, titles, out, env, logins, Path(tmp))
+            if w:
+                warnings[page.relative_to(ROOT).as_posix()] = w
     stop_on_warnings(warnings)
     index = [
         e

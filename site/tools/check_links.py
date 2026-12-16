@@ -10,10 +10,18 @@ Fails if anything a page points at is missing:
     to the built page, so another way of writing it slipped through;
   * an asset a page loads (stylesheet, script, image) or a font the stylesheet
     loads, and search.json, which the search box loads;
+  * a relative link that climbs out of the site (../../..);
   * a reference to an id on the same page: href="#..." on any element, and
     url(#...) in an attribute (the patterns of the discs).
-External (http, https, mailto) links are not checked here: see
-check_external.py. Python standard library only. Written for the wiki.
+Links that leave the wiki (http, https) are not visited here (see
+check_external.py), but each one in a page's content must be allowed by
+site/external-links.txt: to one of its sites, the wiki's own site or
+repository, or listed there for that page. A link in the References counts
+as references.bib's (lint.py checks those urls too). The template's own
+links (Edit this page, the credits, the footer) are not the content. And each
+exception listed must still be on its page.
+
+Python standard library only. Written for the wiki.
 """
 
 import re
@@ -22,9 +30,15 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import SplitResult, unquote, urlsplit
 
+import wiki
+
 SOURCE_SUFFIXES = (".md",)
 URL_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)")
 CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")\s]+)")
+
+
+# Parts of <main> the template writes, not the page: (element, class).
+TEMPLATE_PARTS = {("ul", "page-actions"), ("footer", "contributors")}
 
 
 class Page(HTMLParser):
@@ -33,8 +47,32 @@ class Page(HTMLParser):
         self.ids: set[str] = set()
         self.links: list[str] = []
         self.refs: list[str] = []
+        # http(s) links in the page's content: (url, in the References)
+        self.outside: list[tuple[str, bool]] = []
+        self.in_main = False
+        # (element, depth) of a template part, and of the References' <div>
+        self.skipping: tuple[str, int] | None = None
+        self.references = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        given = dict(attrs)
+        classes = (given.get("class") or "").split()
+        if tag == "main":
+            self.in_main = True
+        if self.skipping and tag == self.skipping[0]:
+            self.skipping = (tag, self.skipping[1] + 1)
+        elif self.in_main and any(tag == t and c in classes for t, c in TEMPLATE_PARTS):
+            self.skipping = (tag, 1)
+        if tag == "div" and (self.references or given.get("id") == "refs"):
+            self.references += 1
+        href = given.get("href") or ""
+        if (
+            tag == "a"
+            and self.in_main
+            and not self.skipping
+            and re.match(r"https?://", href, re.I)
+        ):
+            self.outside.append((href, self.references > 0))
         for name, value in attrs:
             if value is None:
                 continue
@@ -48,6 +86,42 @@ class Page(HTMLParser):
                 self.refs += URL_REF.findall(value)
 
     handle_startendtag = handle_starttag
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "main":
+            self.in_main = False
+        if self.skipping and tag == self.skipping[0]:
+            depth = self.skipping[1] - 1
+            self.skipping = (tag, depth) if depth else None
+        if tag == "div" and self.references:
+            self.references -= 1
+
+
+def source_of(rel: str) -> str:
+    """The source of a built page: 'schemes/x/y.html' -> 'schemes/x/y.md'."""
+    return "site/404.md" if rel == "404.html" else rel.removesuffix(".html") + ".md"
+
+
+def check_outside(pages: dict[str, Page], policy: wiki.LinkPolicy) -> list[str]:
+    """Links in the pages' content that leave the wiki without being allowed,
+    and exceptions that no page uses."""
+    problems = []
+    used: set[tuple[str, str]] = set()
+    for rel, page in sorted(pages.items()):
+        source = source_of(rel)
+        for url, in_references in dict.fromkeys(page.outside):
+            where = "references.bib" if in_references else source
+            used.add((url, where))
+            if not wiki.link_allowed(policy, url, where):
+                problems.append(
+                    f"{source}: links to {url}, a site the wiki doesn't link to. "
+                    + wiki.LINK_ADVICE
+                )
+    links = wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT).as_posix()
+    for (url, where), n in policy.exceptions.items():
+        if (url, where) not in used:
+            problems.append(f"{links}:{n}: no built page has {url} from {where}")
+    return problems
 
 
 def resolve(site: Path, page: Path, url: SplitResult) -> Path:
@@ -68,6 +142,11 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
         pages[path.resolve()] = parser
     if not pages:
         return 0, [f"no pages found in {site}; run `make build` first"]
+    policy = wiki.link_policy(wiki.EXTERNAL_LINKS.read_text(encoding="utf-8"))
+    problems += check_outside(
+        {path.relative_to(site).as_posix(): page for path, page in pages.items()},
+        policy,
+    )
     if not (site / "search.json").exists():
         problems.append("search.json is missing: the search box loads it")
 
@@ -83,7 +162,9 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
             if url.scheme or url.netloc:
                 continue  # external, or mailto:
             target = resolve(site, path, url) if url.path else path
-            if target.suffix in SOURCE_SUFFIXES:
+            if not target.is_relative_to(site):
+                problems.append(f"{rel}: link {href} points outside the site")
+            elif target.suffix in SOURCE_SUFFIXES:
                 problems.append(
                     f"{rel}: link to a source file {href}; link to the page from the "
                     f"repository root, as in /schemes/key-establishment/sidh.md"
@@ -109,9 +190,7 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
 
 
 def main() -> None:
-    from wiki import ROOT
-
-    site = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs"
+    site = Path(sys.argv[1]) if len(sys.argv) > 1 else wiki.ROOT / "docs"
     count, problems = check(site)
     for p in problems:
         print(p)

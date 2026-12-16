@@ -12,10 +12,15 @@ name the guide's section to read (wiki.DOCS).
                   schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
+  site/external-links.txt   its lines, each exception's page, and that
+                  every url in references.bib is allowed by it (check_links.py
+                  checks the built pages' links against it)
   index.md        a placeholder for each list in schemes.yml
   every page      no <!-- comments -->: pages are built without raw HTML, so
                   a comment would show as text
-  schemes/**      filename, frontmatter (no `draft:`), section order, citations
+  index.md, schemes/**  the frontmatter's layout: only title, subtitle and
+                  date, one line each (wiki.parse_frontmatter)
+  schemes/**      filename, frontmatter fields, section order, citations
                   that exist, no template leftovers or hand-written "Broken"
                   banner (generated from schemes.yml), page listed in
                   schemes.yml, Couveignes / Rostovtsev-Stolbunov linked to
@@ -26,6 +31,8 @@ name the guide's section to read (wiki.DOCS).
                     - a written Progress holds bullets only.
   all files       no emoji, and no .qmd file: pages are .md (every file Git
                   would commit)
+  sizes           a page, references.bib, schemes.yml and any file under its
+                  size limit (wiki.py); a file over it gets no other check
 
 Ends by printing, per list, how many schemes are listed and how many have pages.
 """
@@ -43,9 +50,9 @@ from wiki import (
     LISTS,
     Entry,
     disc_problem,
-    frontmatter,
     lua_slug,
     normalize,
+    parse_frontmatter,
     parse_schemes,
 )
 
@@ -99,9 +106,35 @@ class Report:
         (self.warnings if warn else self.errors).append(f"{where}: {msg}")
 
 
+# The patterns here read contributors' text, so each runs in time linear in
+# its length: no two parts of a pattern may match the same text, and nothing
+# is searched for again from every position (site/tests/test_lint.py, "slow").
+
+
+def strip_comments(text: str) -> str:
+    """text without its <!-- comments -->; one never closed is kept."""
+    out, pos = [], 0
+    while (start := text.find("<!--", pos)) >= 0:
+        end = text.find("-->", start + 4)
+        if end < 0:
+            break
+        out.append(text[pos:start])
+        pos = end + 3
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def strip_code_and_comments(text: str) -> str:
     text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
-    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    return strip_comments(text)
+
+
+def heading_text(heading: str) -> str:
+    """A heading without its attributes: 'Overview {#intro}' -> 'Overview'."""
+    heading = heading.strip()
+    if heading.endswith("}") and "{" in heading:
+        heading = heading[: heading.rindex("{")]
+    return heading.strip()
 
 
 def see(doc: str) -> str:
@@ -125,7 +158,9 @@ def unwritten(text: str) -> bool:
 
 def citation_keys(text: str) -> set[str]:
     keys = set()
-    for group in re.findall(r"\[[^\[\]]*@[^\[\]]*\]", text):
+    for group in re.findall(r"\[[^\[\]]*\]", text):
+        if "@" not in group:
+            continue
         for key in re.findall(r"(?<![\w\\])@([\w][\w:.#$%&\-+?<>~/]*)", group):
             keys.add(key.rstrip(".,;:"))
     return keys
@@ -159,7 +194,9 @@ def check_bib_layout(bib_text: str, report: Report) -> None:
         )
 
 
-def check_bib(bib_text: str, report: Report) -> dict[str, dict[str, str]]:
+def check_bib(
+    bib_text: str, policy: wiki.LinkPolicy, report: Report
+) -> dict[str, dict[str, str]]:
     """Check each entry; return {key: {field: value}}, in file order."""
     check_bib_layout(bib_text, report)
     bib: dict[str, dict[str, str]] = {}
@@ -198,6 +235,15 @@ def check_bib(bib_text: str, report: Report) -> dict[str, dict[str, str]]:
             if u in urls:
                 report(where, f"same url or doi as [{urls[u]}]: duplicate entry?")
             urls[u] = key
+
+    for key, fields in bib.items():
+        url = fields.get("url", "")
+        if url and not wiki.link_allowed(policy, url, "references.bib"):
+            report(
+                f"references.bib [{key}]",
+                f"url {url} leaves the wiki for a site it doesn't link to. "
+                + wiki.LINK_ADVICE,
+            )
 
     keys = list(bib)
     for prev, key in zip(keys, keys[1:]):
@@ -269,10 +315,30 @@ def check_schemes(
     return schemes, listed
 
 
+# --- site/external-links.txt ---------------------------------------------------
+
+
+def read_or_empty(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def check_link_policy(root: Path, policy: wiki.LinkPolicy, report: Report) -> None:
+    rel = wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT).as_posix()
+    for n, msg in policy.problems:
+        report(f"{rel}:{n}", msg)
+    for (url, page), n in policy.exceptions.items():
+        if not (root / page).is_file():
+            report(f"{rel}:{n}", f"the page {page} doesn't exist")
+        elif url not in (root / page).read_text(encoding="utf-8"):
+            report(f"{rel}:{n}", f"{page} doesn't link to {url}: remove the line")
+
+
 # --- index.md ------------------------------------------------------------------
 
 
 def check_index(text: str, report: Report) -> None:
+    for problem in parse_frontmatter(text)[2]:
+        report("index.md", problem)
     for lst in LISTS:
         if f'{{.scheme-list list="{lst}"}}' not in text:
             report(
@@ -332,7 +398,8 @@ def check_sections(rel: str, body: str, report: Report) -> None:
 
 def check_diagrams(rel: str, raw_body: str, report: Report) -> None:
     """Diagrams, also those indented in a list: each needs a text alternative."""
-    blocks = re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"]|"[^"]*")*)\}', raw_body, re.M)
+    # Pandoc's attributes are on the fence's own line.
+    blocks = re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"\n]|"[^"\n]*")*)\}', raw_body, re.M)
     for n, block in enumerate(blocks, 1):
         alt = re.search(r'fig-alt="([^"]*)"', block)
         if not alt or not alt.group(1).strip():
@@ -359,13 +426,16 @@ def check_page(
     if not re.fullmatch(r"[a-z0-9]+\.md", path.name):
         report(rel, "filename must be lowercase letters and digits only")
 
-    meta, body_start = frontmatter(text)
-    if "draft" in meta:
+    meta, body_start, layout = parse_frontmatter(text)
+    if re.search(r"^draft:", text[:body_start], re.M):
         report(
             rel,
             "remove `draft:` from the frontmatter: every page is published as it "
             f"stands, and a section not yet written reads TODO {see('page structure')}",
         )
+    else:
+        for problem in layout:
+            report(rel, f"{problem} {see('page structure')}")
     for field in ("title", "subtitle", "date"):
         if not meta.get(field):
             report(rel, f"frontmatter is missing '{field}'")
@@ -394,10 +464,7 @@ def check_page(
 
     if re.search(r"^# ", body, re.M):
         report(rel, "don't use '#' headings; the title comes from the frontmatter")
-    h2 = [
-        re.sub(r"\s*\{.*\}\s*$", "", h).strip()
-        for h in re.findall(r"^## (.*)$", body, re.M)
-    ]
+    h2 = [heading_text(h) for h in re.findall(r"^## (.*)$", body, re.M)]
     if "References" in h2:
         report(rel, "remove the 'References' section; it is added automatically")
     if h2 != SECTIONS:
@@ -431,14 +498,16 @@ def check_page(
 
 def repo_files(root: Path) -> list[Path]:
     try:
+        # -z: names as they are; without it, git quotes unusual ones ("\303\251.qmd").
         out = subprocess.run(
-            [GIT, "ls-files", "-co", "--exclude-standard"],
+            [GIT, "ls-files", "-z", "-co", "--exclude-standard"],
             cwd=root,
             capture_output=True,
             encoding="utf-8",
+            errors="surrogateescape",
             check=True,
         ).stdout
-        return [root / f for f in out.splitlines()]
+        return [root / f for f in out.split("\0") if f]
     except (OSError, subprocess.CalledProcessError):
         # No git: walk the folder, skipping what is generated.
         skip = {".git", "docs", ".tikz-cache", "papers", "__pycache__"}
@@ -454,6 +523,10 @@ def check_files(root: Path, report: Report) -> None:
         rel = path.relative_to(root).as_posix()
         if path.suffix == ".qmd" and path.is_file():
             report(rel, "rename it to .md: pages are Markdown files")
+        too_big = path.is_file() and wiki.size_problem(path, wiki.MAX_FILE)
+        if too_big:
+            report(rel, too_big)
+            continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except (UnicodeDecodeError, OSError):
@@ -472,23 +545,51 @@ def check_files(root: Path, report: Report) -> None:
 def main() -> None:
     root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else wiki.ROOT
     report = Report()
-    bib = check_bib((root / "references.bib").read_text(encoding="utf-8"), report)
+    sources = [
+        ("references.bib", wiki.MAX_BIB),
+        ("schemes.yml", wiki.MAX_SCHEMES),
+        ("index.md", wiki.MAX_PAGE),
+    ]
+    too_big = [(rel, wiki.size_problem(root / rel, limit)) for rel, limit in sources]
+    if any(problem for _, problem in too_big):
+        # The other checks read all three together: nothing else is checked.
+        for rel, problem in too_big:
+            if problem:
+                report(rel, problem)
+        check_files(root, report)
+        finish(report, {}, {})
+    links = root / wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT)
+    policy = wiki.link_policy(read_or_empty(links))
+    bib = check_bib(
+        (root / "references.bib").read_text(encoding="utf-8"), policy, report
+    )
     schemes, listed = check_schemes(
         (root / "schemes.yml").read_text(encoding="utf-8"), bib, report
     )
     check_index((root / "index.md").read_text(encoding="utf-8"), report)
+    check_link_policy(root, policy, report)
     pages = {lst: 0 for lst in LISTS}
     for path in sorted((root / "schemes").rglob("*.md")):
         if path.parent.name in pages:
             pages[path.parent.name] += 1
+        page_too_big = wiki.size_problem(path, wiki.MAX_PAGE)
+        if page_too_big:
+            report(path.relative_to(root).as_posix(), page_too_big)
+            continue
         check_page(root, path, bib, listed, report)
     check_files(root, report)
+    finish(report, schemes, pages)
 
+
+def finish(
+    report: Report, schemes: dict[str, list[Entry]], pages: dict[str, int]
+) -> None:
+    """Print what was found and exit: 1 if there are errors."""
     for w in report.warnings:
         print(f"warning: {w}")
     for e in report.errors:
         print(f"error:   {e}")
-    for lst in LISTS:
+    for lst in LISTS if schemes else []:
         n, plural = pages[lst], "" if pages[lst] == 1 else "s"
         print(f"{lst}: {len(schemes[lst])} schemes listed, {n} page{plural}")
     print(f"lint: {len(report.errors)} error(s), {len(report.warnings)} warning(s).")

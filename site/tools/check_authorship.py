@@ -15,7 +15,10 @@ but a person is responsible for every statement. So this fails on:
     Prose such as "the figure was generated with Sage" is fine;
   * a commit whose author is a bot: a name or email containing "[bot]".
     Dependabot is the one exception, and only for a change confined to
-    .github/ (its security updates of the workflows' actions).
+    .github/ (its security updates of the workflows' actions);
+  * an invisible character (check_text.py's definition: zero-width spaces,
+    bidirectional controls, ...) in a commit message or a text given with
+    --text: it can make the text read differently from what it says.
 
 This is the portable core: it reads git and plain text, nothing else. On
 GitHub, github_authorship.py adds the pull request's title and description,
@@ -33,6 +36,7 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
+from check_text import describe, hidden
 from wiki import GIT, ROOT
 
 DEFAULT_RANGE = "origin/main..HEAD"
@@ -50,6 +54,19 @@ Commit = dict[str, str]
 def text_problems(where: str, text: str) -> list[str]:
     """Problems in one commit message, title or description."""
     problems = []
+    invisible = [
+        (n, ch)
+        for n, line in enumerate(text.splitlines(), 1)
+        for ch in line
+        if hidden(ch) and ch != "\r"
+    ]
+    if invisible:
+        n, ch = invisible[0]
+        more = f", and {len(invisible) - 1} more" if len(invisible) > 1 else ""
+        problems.append(
+            f"{where}: line {n} has an invisible character, {describe(ch)}{more}. "
+            "It can make the text read differently from what it says: delete it."
+        )
     for line in text.splitlines():
         quoted = repr(line.strip()[:70])
         if CO_AUTHOR.match(line):
@@ -110,21 +127,18 @@ def git(*args: str, cwd: Path = ROOT) -> str:
 
 
 def commits_in(revision_range: str, cwd: Path = ROOT) -> tuple[list[Commit], set[str]]:
-    """The commits in a git range, oldest first, and every path they touch."""
-    out = git(
-        "log",
-        "--reverse",
-        "--format=%H%x00%aN%x00%aE%x00%B%x1e",
-        revision_range,
-        cwd=cwd,
-    )
+    """The commits in a git range, oldest first, and every path they touch.
+
+    Each commit is read on its own: its message may hold any character, but
+    git allows no NUL in a name or an email, so NUL separates them safely."""
     commits: list[Commit] = []
-    for record in out.split("\x1e"):
-        record = record.strip("\n")
-        if not record:
-            continue
-        sha, name, email, message = record.split("\x00", 3)
-        commits.append({"sha": sha, "name": name, "email": email, "message": message})
+    for sha in git("rev-list", "--reverse", revision_range, cwd=cwd).split():
+        name, email, message = git(
+            "show", "-s", "--format=%aN%x00%aE%x00%B", sha, cwd=cwd
+        ).split("\x00", 2)
+        commits.append(
+            {"sha": sha, "name": name, "email": email, "message": message.rstrip("\n")}
+        )
     files: set[str] = set()
     for c in commits:
         files |= {
@@ -137,14 +151,24 @@ def commits_in(revision_range: str, cwd: Path = ROOT) -> tuple[list[Commit], set
     return commits, files
 
 
+USAGE = "usage: check_authorship.py [RANGE] [--text LABEL FILE] ..."
+
+
 def main() -> None:
     args = sys.argv[1:]
     texts: list[tuple[str, str]] = []
     while "--text" in args:
         i = args.index("--text")
+        if i + 2 >= len(args):
+            sys.exit(f"check_authorship: --text needs a label and a file. {USAGE}")
         label, path = args[i + 1], args[i + 2]
-        texts.append((label, Path(path).read_text(encoding="utf-8")))
+        try:
+            texts.append((label, Path(path).read_text(encoding="utf-8")))
+        except (OSError, UnicodeDecodeError) as e:
+            sys.exit(f"check_authorship: can't read {path}: {e}")
         del args[i : i + 3]
+    if len(args) > 1:
+        sys.exit(f"check_authorship: one range at most. {USAGE}")
     revision_range = args[0] if args else DEFAULT_RANGE
     base = revision_range.split("..")[0] if ".." in revision_range else None
     if (
@@ -162,7 +186,13 @@ def main() -> None:
         commits: list[Commit] = []
         files: set[str] | None = None
     else:
-        commits, files = commits_in(revision_range)
+        try:
+            commits, files = commits_in(revision_range)
+        except subprocess.CalledProcessError as e:
+            sys.exit(
+                f"check_authorship: git can't read the commits {revision_range}: "
+                f"{(e.stderr or '').strip()}"
+            )
     problems = check(commits, texts, files)
     for p in problems:
         print(p)

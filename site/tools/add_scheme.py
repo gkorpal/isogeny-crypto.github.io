@@ -38,6 +38,13 @@ def fail(msg: str) -> NoReturn:
     sys.exit(f"add_scheme: {msg}")
 
 
+def year_arg(text: str) -> str:
+    """A four-digit year, for argparse (which reports anything else plainly)."""
+    if not re.fullmatch(r"(?:19|20)\d\d", text):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a four-digit year")
+    return text
+
+
 def paper_fields(
     paper: str, venue: str | None, year: str | None
 ) -> tuple[str, dict[str, str], list[str]]:
@@ -128,11 +135,15 @@ def main() -> None:
         + ", ".join(wiki.technique_keys())
         + ")",
     )
-    ap.add_argument("--broken", help="year the scheme was broken beyond repair")
+    ap.add_argument(
+        "--broken", type=year_arg, help="year the scheme was broken beyond repair"
+    )
     ap.add_argument(
         "--venue", help="short venue name (CRYPTO, PKC, ...), if not in Crossref yet"
     )
-    ap.add_argument("--year", help="conference year, if not in Crossref yet")
+    ap.add_argument(
+        "--year", type=year_arg, help="conference year, if not in Crossref yet"
+    )
     ap.add_argument(
         "--dry-run", action="store_true", help="print the changes without writing them"
     )

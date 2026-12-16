@@ -16,17 +16,27 @@ Each page must pass:
   event handlers no on... attribute anywhere
   link schemes   href and src are http, https, mailto, relative or #...;
                  never javascript:, data: and the like
+  own files      what a page loads (src, and <link href>) is the site's own:
+                 nothing from another site, not even an image
+  policy         the template's Content-Security-Policy, in <head> before any
+                 script; its hash for the theme script matches the script
   style          no style attribute, except what Pandoc writes itself: widths of
                  table columns and of ::: {.column width="50%"}, and the
                  alignment of table and MathML cells
 
 Then each check runs on a page broken on purpose and must fail, which shows it
 can catch the problem. Last, the build's reader is tested: HTML written in a
-page must come out as text (pages are built without raw HTML), and a control
-shows that plain Markdown would pass it through.
+page must come out as text (pages are built without raw HTML), and so must
+HTML in the frontmatter's fields, which the build gives Pandoc in a metadata
+file; a YAML block in a page must set nothing (Pandoc reads no YAML from
+pages); and the build must refuse a frontmatter or schemes.yml that breaks
+the rules keeping them plain text. Controls show that plain Markdown would
+pass the HTML through and read the YAML.
 
 Python standard library only. Written from scratch for the wiki.
 """
+import base64
+import hashlib
 import os
 import re
 import subprocess
@@ -37,7 +47,10 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent))
-from build import READER, ROOT  # noqa: E402
+import json  # noqa: E402
+import tempfile  # noqa: E402
+
+from build import READER, ROOT, source_problems  # noqa: E402
 
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 PANDOC = os.environ.get("PANDOC", "pandoc")
@@ -46,6 +59,12 @@ THEME = re.search(r"<head>.*?<script>(.*?)</script>", TEMPLATE, re.S)
 if not THEME:
     sys.exit("test_html: site/template.html has no <script> in its <head>")
 THEME_SCRIPT = THEME.group(1)
+POLICY = re.search(
+    r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', TEMPLATE
+)
+if not POLICY:
+    sys.exit("test_html: site/template.html has no Content-Security-Policy")
+TEMPLATE_POLICY = POLICY.group(1)
 # {page's path in the site: its HTML}
 Pages = dict[str, str]
 # What a script element is: (in <head>, its src, its text)
@@ -146,6 +165,8 @@ ELEMENTS = {
     "math",
 }
 FORMS = {"form", "input", "button"}
+# What a page loads: (element, attribute).
+LOADS = {("img", "src"), ("script", "src"), ("link", "href")}
 SAFE_URL = re.compile(r"^(https?:|mailto:|#|/|\.|[\w%~-][^:]*$)", re.I)
 PANDOC_STYLE = re.compile(
     r"^\s*(width:\s*[\d.]+%|text-align:\s*(left|right|center));?\s*$"
@@ -161,6 +182,8 @@ class Checker(HTMLParser):
         self.scripts: list[Script] = []
         self.in_head = False
         self.in_script: Script | None = None  # the script being read
+        # Each Content-Security-Policy <meta>: (its content, a script came before)
+        self.policies: list[tuple[str, bool]] = []
 
     def where(self) -> str:
         return f"line {self.getpos()[0]}"
@@ -186,6 +209,11 @@ class Checker(HTMLParser):
                 self.problems.append(
                     f"{self.where()}: <{tag}> has an event handler, {name}"
                 )
+            if (tag, name) in LOADS and not own_file(value):
+                self.problems.append(
+                    f"{self.where()}: <{tag}> {name}={value[:60]!r} loads from "
+                    "another site: pages load only the wiki's own files"
+                )
             if (
                 name in ("href", "src", "xlink:href", "action", "formaction")
                 and value
@@ -200,8 +228,15 @@ class Checker(HTMLParser):
             )
             if name == "style" and not (pandoc_style and PANDOC_STYLE.match(value)):
                 self.problems.append(f"{self.where()}: <{tag}> has a style attribute")
+        given = dict(attrs)
+        if tag == "meta" and (given.get("http-equiv") or "").lower() == (
+            "content-security-policy"
+        ):
+            if not self.in_head:
+                self.problems.append(f"{self.where()}: a policy outside <head>")
+            self.policies.append((given.get("content") or "", bool(self.scripts)))
         if tag == "script":
-            self.in_script = (self.in_head, dict(attrs).get("src"), "")
+            self.in_script = (self.in_head, given.get("src"), "")
         if tag == "head":
             self.in_head = True
         if tag in ("svg", "math"):
@@ -248,6 +283,30 @@ class Checker(HTMLParser):
             self.in_script = None
 
 
+def own_file(url: str) -> bool:
+    """Whether url is a file of the site: relative, or from its root."""
+    url = url.strip()
+    return not re.match(r"[a-z][a-z0-9+.-]*:|[/\\]{2}|/\\", url, re.I)
+
+
+def script_hash(script: str) -> str:
+    """The policy's source expression for an inline script."""
+    digest = hashlib.sha256(script.encode("utf-8")).digest()
+    return f"'sha256-{base64.b64encode(digest).decode()}'"
+
+
+def check_policy(policy: str, script: str) -> list[str]:
+    """Problems with the template's policy for its inline theme script."""
+    want = script_hash(script)
+    if want in re.split(r"[\s;]+", policy):
+        return []
+    return [
+        "site/template.html: the Content-Security-Policy's hash is not the theme "
+        f"script's, so browsers would block the script: write {want} in "
+        "script-src, in place of the old hash"
+    ]
+
+
 def check_page(text: str) -> list[str]:
     if not text.lstrip().lower().startswith("<!doctype html>"):
         problems = ["it does not start with <!DOCTYPE html>"]
@@ -257,6 +316,13 @@ def check_page(text: str) -> list[str]:
     c.feed(text)
     c.close()
     problems += c.problems
+    if [p for p, _ in c.policies] != [TEMPLATE_POLICY]:
+        problems.append(
+            "its Content-Security-Policy is not exactly the template's one "
+            f"(found {len(c.policies)})"
+        )
+    elif c.policies[0][1]:
+        problems.append("its Content-Security-Policy comes after a script")
     if c.stack:
         problems.append(
             f"elements never closed: {', '.join('<' + t + '>' for t in c.stack)}"
@@ -325,6 +391,42 @@ CASES: list[tuple[str, Callable[[Pages], Pages], str]] = [
         "is not a safe link",
     ),
     ("data link", in_main('<a href="data:text/html,x">x</a>'), "is not a safe link"),
+    (
+        "image from another site",
+        in_main('<img src="https://example.com/x.png" alt="">'),
+        "loads from another site",
+    ),
+    (
+        "image from another site, no scheme",
+        in_main('<img src="//example.com/x.png" alt="">'),
+        "loads from another site",
+    ),
+    (
+        "stylesheet from another site",
+        lambda p: broken(
+            p, "</head>", '<link rel="stylesheet" href="https://x.y/s.css">' "</head>"
+        ),
+        "loads from another site",
+    ),
+    (
+        "no policy",
+        lambda p: broken(p, '<meta http-equiv="Content-Security-Policy"', "<meta x"),
+        "not exactly the template's one (found 0)",
+    ),
+    (
+        "policy changed",
+        lambda p: broken(p, "img-src 'self'", "img-src *"),
+        "not exactly the template's one",
+    ),
+    (
+        "policy after a script",
+        lambda p: broken(
+            p,
+            "<head>",
+            '<head><script src="js/site.js" defer></script>',
+        ),
+        "comes after a script",
+    ),
     ("style", in_main('<span style="color: red">x</span>'), "has a style attribute"),
     (
         "column style",
@@ -336,15 +438,45 @@ CASES: list[tuple[str, Callable[[Pages], Pages], str]] = [
 RAW = "Text.\n\n<script>alert(1)</script>\n\n<b>bold</b> and `<i>raw</i>`{=html}\n"
 
 
-def convert(reader: str) -> str:
+def convert(reader: str, text: str = RAW, *args: str) -> str:
     r = subprocess.run(
-        [PANDOC, "--from", reader, "--to", "html5"],
-        input=RAW,
+        [PANDOC, "--from", reader, *args],
+        input=text,
         capture_output=True,
         encoding="utf-8",
         check=False,
     )
     return r.stdout
+
+
+def title_html(reader: str) -> str:
+    """The <h1> Pandoc writes for a title holding HTML, given in a metadata
+    file as build.py gives it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        meta = Path(tmp) / "frontmatter.json"
+        meta.write_text(json.dumps({"title": "<b>bold</b>"}), encoding="utf-8")
+        template = Path(tmp) / "t.html"
+        template.write_text("<h1>$title$</h1>\n$body$\n", encoding="utf-8")
+        return convert(
+            reader,
+            "Text.\n",
+            "--to",
+            "html5",
+            "--standalone",
+            "--template",
+            str(template),
+            "--metadata-file",
+            str(meta),
+        )
+
+
+# A YAML block in the middle of a page, as a contributor might hide one.
+YAML_BLOCK = "Text.\n\n---\ncontributors: Fake Person\n---\n\nMore.\n"
+
+
+def yaml_meta(reader: str) -> object:
+    """The metadata Pandoc reads from YAML_BLOCK."""
+    return json.loads(convert(reader, YAML_BLOCK, "--to", "json") or "{}").get("meta")
 
 
 def main() -> None:
@@ -363,6 +495,14 @@ def main() -> None:
         for d in details:
             print(f"        {d}")
 
+    problems = check_policy(TEMPLATE_POLICY, THEME_SCRIPT)
+    report(not problems, "the policy's hash matches the theme script", problems)
+    changed = check_policy(TEMPLATE_POLICY, THEME_SCRIPT + " ")
+    report(
+        bool(changed) and script_hash(THEME_SCRIPT + " ") in changed[0],
+        "broken: theme script changed, policy not",
+        [] if changed else ["a changed script still matched the policy"],
+    )
     problems = check_site(pages)
     report(not problems, f"every built page passes ({len(pages)} pages)", problems[:20])
     for label, change, expected in CASES:
@@ -377,14 +517,14 @@ def main() -> None:
             ),
         )
 
-    out = convert(READER)
+    out = convert(READER, RAW, "--to", "html5")
     leaked = [t for t in ("<script", "<b>", "<i>") if t in out]
     report(
         not leaked,
         "the build's reader shows HTML in a page as text",
         [f"passed through: {leaked}"] if leaked else [],
     )
-    plain = convert("markdown")
+    plain = convert("markdown", RAW, "--to", "html5")
     report(
         "<script" in plain and "<i>" in plain,
         "control: plain Markdown passes raw HTML through",
@@ -393,6 +533,40 @@ def main() -> None:
             if "<script" in plain
             else ["plain Markdown escaped it too, so the test above proves nothing"]
         ),
+    )
+
+    built, control = title_html(READER), title_html("markdown")
+    ok = "&lt;b&gt;" in built and "<b>" in control
+    report(
+        ok,
+        "HTML in the frontmatter's title shows as text (control: Markdown passes it)",
+        (
+            []
+            if ok
+            else [f"the build's reader wrote {built!r}; Markdown wrote {control!r}"]
+        ),
+    )
+    read, control_meta = yaml_meta(READER), yaml_meta("markdown")
+    ok = read == {} and bool(control_meta)
+    report(
+        ok,
+        "a YAML block in a page sets nothing (control: Markdown reads it)",
+        (
+            []
+            if ok
+            else [f"the build's reader read {read!r}; Markdown read {control_meta!r}"]
+        ),
+    )
+    found = source_problems(
+        [("a.md", "---\ntitle: A\nb: &b [*a, *a]\n---\n"), ("b.md", "Text.\n")],
+        "key-establishment:\n  - {name: &x Y, bib: y, disc: torsion=100}\n",
+    )
+    wanted = ["a.md: frontmatter line 3", "b.md: the page must start", "schemes.yml:2:"]
+    missing = [w for w in wanted if not any(f.startswith(w) for f in found)]
+    report(
+        not missing,
+        "the build refuses YAML syntax in a frontmatter or schemes.yml",
+        [f"not refused: {missing}; found: {found}"] if missing else [],
     )
 
     if failures:

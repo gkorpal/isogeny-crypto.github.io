@@ -1,0 +1,39 @@
+# Links that leave the wiki (MAINTAINING.md, step 10a, "Links that leave the wiki").
+#
+# External links and content are discouraged: link a paper's archived copy.
+# Every page, and every url in references.bib, may link only to the sites
+# below (each with its subdomains), to the wiki's own site and repository, and
+# to the exceptions listed after them. Pages load nothing from other sites,
+# with no exception (site/tests/test_html.py).
+#
+# Checked by site/tools/lint.py (this file, and the urls in references.bib)
+# and site/tools/check_links.py (the links in the built pages, `make check`).
+# Each change here is a reviewer's decision.
+
+# site HOST
+site eprint.iacr.org
+site hal.science
+site arxiv.org
+site doi.org
+
+# link URL PAGE REASON: one link on one page (or in references.bib), with why
+# it is needed. The URL is written exactly as the page has it.
+link https://joyofcryptography.com/ index.md Learning: Mike Rosulek's book on cryptography
+link https://www.math.auckland.ac.nz/~sgal018/crypto-book/crypto-book.html index.md Learning: Steven Galbraith's book on public-key cryptography
+link https://github.com/GiacomoPope/maths-theses index.md Learning: a list of theses
+link https://isogenyschool2020.co.uk/schedule/ index.md Learning: the Bristol 2020 school
+link https://www.youtube.com/@ANTSSummerSchool/videos index.md Learning: the ANTS 2020 school's talks
+link https://www.youtube.com/playlist?list=PLldN_DpkXL3amFV76Dmimhbrm0MYa4d32 index.md Learning: the PCMI 2022 school's talks
+link https://www.youtube.com/playlist?list=PLHyI3Fbmv0SdibCMJcJFBZPARwec6fPnQ index.md Learning: the IPAM 2022 school's talks
+link https://www.youtube.com/playlist?list=PLo3uxbU5v05z8XnaEeNYI_xbn_IrvgLvJ index.md Learning: the VaNTAGe 2022 seminar's talks
+link https://www.youtube.com/playlist?list=PLLxG_np9o-2fSsZcOq0woYWBxbiSFy1qI index.md Learning: the CIMPA 2024 school's talks
+link https://www.slmath.org/summer-schools/1068#schedule_notes index.md Learning: the SLMath 2024 school
+link https://www.youtube.com/playlist?list=PLiHaXFHjrqYcvzIxFEo118XCzxI-KSctT index.md Learning: the PQCSA 2025 school's talks
+link https://swc-math.github.io/aws/2026/index.html index.md Learning: the Arizona Winter School 2026
+link https://isogeny.club/ index.md Community: the Isogeny Club
+link https://www.esat.kuleuven.be/cosic/projects/isocrypt/workshops/ index.md Community: the Leuven Isogeny Days
+link https://www.birs.ca/events/2025/5-day-workshops/25w5500 index.md Community: a BIRS workshop
+link https://brisons.github.io/ index.md Community: BRISONS
+link https://swissogeny.github.io/ index.md Community: the Swissogeny Day
+link https://sike.org/ schemes/key-establishment/sidh.md SIKE's own site, for its NIST submission
+link https://velusqrt.isogeny.org/ schemes/key-establishment/bsidh.md The √élu algorithm's own site

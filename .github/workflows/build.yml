@@ -35,6 +35,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    # A run takes a few minutes; a page's build has its own limit (PAGE_TIME_LIMIT).
+    timeout-minutes: 30
     container:
       image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     env:
@@ -84,6 +86,13 @@ jobs:
         env:
           OUTCOME: ${{ steps.test.outcome }}
         run: |
+          # The log quotes contributors' text, so a line of ``` in a page could
+          # end a code block below and show the rest as Markdown: each block's
+          # fence is longer than any run of backticks in the log.
+          fence='```'
+          while [ -f test.log ] && grep -qF -- "$fence" test.log; do
+            fence="$fence\`"
+          done
           {
             if [ "$OUTCOME" = success ]; then
               echo "## All checks passed"
@@ -104,17 +113,17 @@ jobs:
               echo
               echo "For the reviewer: these never fail the checks."
               echo
-              echo '```text'
+              echo "${fence}text"
               grep -E '(^|: )warning:' test.log
-              echo '```'
+              echo "$fence"
             fi
             if [ -f test.log ]; then
               echo
               echo "<details><summary>Full output</summary>"
               echo
-              echo '```text'
+              echo "${fence}text"
               cat test.log
-              echo '```'
+              echo "$fence"
               echo
               echo "</details>"
             fi
@@ -136,6 +145,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (github.event.repository.fork || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write     # publishes the site
       id-token: write  # proves to GitHub Pages that this workflow is publishing

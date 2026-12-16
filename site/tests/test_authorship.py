@@ -18,6 +18,11 @@ message; each control must pass:
     dependabot       Dependabot changing only .github/ passes
     dependabot page  Dependabot changing a page fails
     text             a description with a Co-authored-by line fails
+    invisible        a commit message with a zero-width space fails
+    separator        a commit message holding git log's old record separator
+                     (0x1E) is read as one commit, and passes
+    bad range        a range git can't read ends with a plain message
+    --text alone     --text without its label and file ends with usage
   GitHub layer
     one person       a pull request whose commits are all the opener's passes,
                      also from two emails of one account
@@ -27,6 +32,10 @@ message; each control must pass:
     title            a title with "Generated with" fails
     dependabot PR    Dependabot's pull request confined to .github/ passes
     push             a push whose commit has a Co-authored-by line fails
+    hidden in text   a description with a bidirectional control fails
+    many commits     more commits than the API lists fails
+    many files       more files than the API lists fails
+    API error        an API that can't be read fails, with a plain message
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -34,6 +43,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.error
+from email.message import Message
 from collections.abc import Callable
 from pathlib import Path
 
@@ -41,7 +52,9 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_authorship import check, commits_in  # noqa: E402
 from github_authorship import Api, Json, run  # noqa: E402
-from wiki import GIT  # noqa: E402
+from wiki import GIT, ROOT  # noqa: E402
+
+CHECK = TESTS.parent / "tools" / "check_authorship.py"
 
 PERSON = ("Ada Researcher", "ada@example.org")
 # (label, the case: it returns the problems found, part of the expected message
@@ -91,6 +104,40 @@ def commit_case(
 
 BOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
 
+
+def run_check(*args: str) -> list[str]:
+    """The output of check_authorship.py run on the wiki with args, as problems
+    when it fails; a traceback is a problem in itself."""
+    r = subprocess.run(
+        [sys.executable, str(CHECK), *args],
+        cwd=ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    out = (r.stdout + r.stderr).strip()
+    if "Traceback" in out:
+        return [f"a traceback: {out}"]
+    return [out] if r.returncode else []
+
+
+def one_commit(message: str) -> list[str]:
+    """commit_case, and a problem if it didn't read exactly one commit."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        git(repo, "init", "-q", "-b", "main")
+        (repo / "a.md").write_text("a\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "Base")
+        base = git(repo, "rev-parse", "HEAD").strip()
+        (repo / "a.md").write_text("b\n", encoding="utf-8")
+        git(repo, "commit", "-q", "-am", message)
+        commits, files = commits_in(f"{base}..HEAD", cwd=repo)
+    if len(commits) != 1 or commits[0]["message"] != message:
+        return [f"read as {commits}"]
+    return check(commits, (), files)
+
+
 CORE: list[Case] = [
     ("human", lambda: commit_case("Fix a typo in SIDH\n\nThe degree was wrong."), None),
     (
@@ -135,6 +182,22 @@ CORE: list[Case] = [
         ),
         "the pull request's description: it names a co-author",
     ),
+    (
+        "invisible",
+        lambda: commit_case("Fix a typo\u200b in SIDH"),
+        "line 1 has an invisible character, U+200B ZERO WIDTH SPACE",
+    ),
+    (
+        "separator",
+        lambda: one_commit("Fix a typo\x1e\nin SIDH"),
+        None,
+    ),
+    (
+        "bad range",
+        lambda: run_check("HEAD..no-such-branch"),
+        "git can't read the commits",
+    ),
+    ("--text alone", lambda: run_check("--text"), "--text needs a label and a file"),
 ]
 
 
@@ -176,6 +239,10 @@ def pr_event(
             "user": {"login": opener, "type": type_},
         }
     }
+
+
+def broken_api(path: str) -> Json:
+    raise urllib.error.HTTPError(path, 403, "rate limit exceeded", Message(), None)
 
 
 def no_api(path: str) -> Json:
@@ -283,6 +350,38 @@ GITHUB: list[Case] = [
             },
         ),
         "it names a co-author",
+    ),
+    (
+        "hidden in text",
+        lambda: layer(
+            "pull_request",
+            pr_event(body="Fixes the degree.\u202e"),
+            api_for([gh_commit("a", "ada", "ada@example.org")]),
+        ),
+        "the pull request's description: line 1 has an invisible character, U+202E",
+    ),
+    (
+        "many commits",
+        lambda: layer(
+            "pull_request",
+            {"pull_request": {**pr_event()["pull_request"], "commits": 300}},
+            api_for([gh_commit("a", "ada", "ada@example.org")]),
+        ),
+        "the pull request has 300 commits, but GitHub's API lists only 1",
+    ),
+    (
+        "many files",
+        lambda: layer(
+            "pull_request",
+            {"pull_request": {**pr_event()["pull_request"], "changed_files": 3500}},
+            api_for([gh_commit("a", "ada", "ada@example.org")]),
+        ),
+        "the pull request changes 3500 files, but GitHub's API lists only 1",
+    ),
+    (
+        "API error",
+        lambda: layer("pull_request", pr_event(), broken_api),
+        "could not read the pull request from GitHub's API",
     ),
 ]
 

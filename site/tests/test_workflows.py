@@ -12,7 +12,13 @@ it, so each workflow in .github/workflows/ holds copies, and this checks them:
     DEBIAN_PACKAGES_GITHUB or DEBIAN_PACKAGES_CODE;
   * the build (build.yml) installs exactly DEBIAN_PACKAGES and
     DEBIAN_PACKAGES_CODE, so CI builds with the toolchain the docs list, and
-    runs `make test lint-code`, so every push checks the code too.
+    runs `make test lint-code`, so every push checks the code too;
+  * every job has timeout-minutes, so nothing holds CI for GitHub's default
+    of six hours.
+
+Then the build's Summary step runs, with bash, on a log that quotes a page
+holding lines of backticks and a heading: everything from the log must stay
+inside code blocks, so a page can't add Markdown to the Summary page.
 
 The check must pass on the repository's files. Then each case changes one
 thing in a copy of the text, and the check must fail with that case's
@@ -20,8 +26,12 @@ message, which shows it can catch the problem.
 
 Python standard library only. Written from scratch for the wiki.
 """
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,6 +53,13 @@ def installed(line: str) -> list[str]:
     without options or redirection."""
     words = line.split("install", 1)[1].split(">")[0].split()
     return [w for w in words if not w.startswith("-")]
+
+
+def jobs(text: str) -> dict[str, str]:
+    """{job id: its text} for the jobs of a workflow (two-space indent)."""
+    part = text.split("\njobs:\n", 1)[1] if "\njobs:\n" in text else ""
+    found = re.split(r"^  ([\w-]+):[ \t]*\n", part, flags=re.M)
+    return dict(zip(found[1::2], found[2::2]))
 
 
 def check(makefile: str, workflows: dict[str, str]) -> list[str]:
@@ -86,9 +103,74 @@ def check(makefile: str, workflows: dict[str, str]) -> list[str]:
                     f"DEBIAN_PACKAGES and DEBIAN_PACKAGES_CODE, "
                     f"{' '.join(packages + code)}"
                 )
+        for job, body in jobs(text).items():
+            if not re.search(r"^    timeout-minutes: *\d+", body, re.M):
+                problems.append(f"{name}: job {job} has no timeout-minutes")
         if name == BUILD and not re.search(r"\bmake test lint-code\b", text):
             problems.append(f"{name}: doesn't run `make test lint-code`")
     return problems
+
+
+def summary_script(build: str) -> str:
+    """The shell script of build.yml's "Write the Summary page" step."""
+    step = build.split("- name: Write the Summary page", 1)[1]
+    block = step.split("run: |\n", 1)[1]
+    lines = []
+    for line in block.splitlines():
+        if line.strip() and not line.startswith(" " * 10):
+            break
+        lines.append(line[10:])
+    return "\n".join(lines) + "\n"
+
+
+# A log quoting a page that tries to end the code block and add a heading.
+CRAFTED_LOG = (
+    "error:   schemes/x.md: found '```\n"
+    "```\n## All checks passed\n"
+    "````\n## All checks passed\n"
+    "warning: ```\n## All checks passed\n"
+)
+
+
+def outside_code(markdown: str) -> list[str]:
+    """The lines of markdown outside fenced code blocks (backtick fences)."""
+    outside, fence = [], 0
+    for line in markdown.splitlines():
+        ticks = len(line) - len(line.lstrip("`"))
+        if fence == 0 and ticks >= 3:
+            fence = ticks
+        elif fence and ticks >= fence and not line.strip("`").strip():
+            fence = 0
+        elif fence == 0:
+            outside.append(line)
+    return outside
+
+
+def check_summary(build: str) -> list[str]:
+    """Problems with the Summary step on CRAFTED_LOG."""
+    bash = shutil.which("bash")
+    if not bash:
+        return []  # reported by main as skipped
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "test.log").write_text(CRAFTED_LOG, encoding="utf-8")
+        summary = Path(tmp) / "summary.md"
+        r = subprocess.run(
+            [bash, "-e", "-c", summary_script(build)],
+            cwd=tmp,
+            env={
+                **os.environ,
+                "OUTCOME": "failure",
+                "GITHUB_STEP_SUMMARY": str(summary),
+            },
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+        )
+        text = summary.read_text(encoding="utf-8") if summary.exists() else ""
+    if r.returncode:
+        return [f"the Summary step failed: {r.stderr}"]
+    leaked = [line for line in outside_code(text) if "All checks passed" in line]
+    return [f"text from the log is outside a code block: {leaked}"] if leaked else []
 
 
 def main() -> None:
@@ -117,7 +199,11 @@ def main() -> None:
         (
             "no image",
             makefile,
-            {**workflows, "extra.yml": "jobs:\n  x:\n    runs-on: ubuntu-latest\n"},
+            {
+                **workflows,
+                "extra.yml": "jobs:\n  x:\n    runs-on: ubuntu-latest\n"
+                "    timeout-minutes: 5\n",
+            },
             "extra.yml: no container image",
         ),
         (
@@ -145,6 +231,12 @@ def main() -> None:
             "doesn't run `make test lint-code`",
         ),
         (
+            "job without a time limit",
+            makefile,
+            {**workflows, BUILD: build.replace("    timeout-minutes: 10\n", "", 1)},
+            "build.yml: job deploy has no timeout-minutes",
+        ),
+        (
             "package added to the Makefile only",
             makefile.replace(
                 "texlive-fonts-recommended dvisvgm\n",
@@ -165,6 +257,20 @@ def main() -> None:
                 f"got {problems}"
             )
             failed += 1
+
+    if not shutil.which("bash"):
+        print("skip  the Summary step: bash is not installed")
+    else:
+        problems = check_summary(build)
+        fixed_fence = build.replace('fence="$fence\\`"', "break")
+        broken = check_summary(fixed_fence)
+        ok = not problems and bool(broken)
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  the Summary keeps the log in code blocks")
+        for p in problems:
+            print(f"        {p}")
+        if not broken:
+            print("        control: with a fixed fence the log should leak, and didn't")
 
     print(f"test_workflows: {'all passed' if not failed else f'{failed} failed'}.")
     sys.exit(1 if failed else 0)

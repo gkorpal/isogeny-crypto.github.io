@@ -10,14 +10,21 @@ attributes, which the filter ignores:
   expect="build"    the block must build. All such blocks in a file are built
                     together as one page, so their ids must not clash.
   expect="reject"   the block must fail on its own page, with `error="..."`
-                    in the message, and leave nothing in the cache.
+                    in the message, and leave nothing in the cache; with
+                    `limit="SECONDS"`, within that time.
 
-In the source, @SECRET@ becomes the absolute path of a file holding a random
-secret, and @MARKER@ the absolute path of a file that must never appear. The
-secret must appear nowhere: not in the messages, the output or the cache.
+In the source, @CANARY@ becomes the absolute path of a file holding a random
+value, the canary, and @MARKER@ the absolute path of a file that must never
+appear. The canary must appear nowhere: not in the messages, the output or the
+cache.
 `control="read"` also compiles the block with plain LaTeX, without the
 protection, which must succeed: this proves the file is really readable, so
 the test is not passing for some other reason.
+
+Last, a diagram that never finishes must be stopped by the build's time
+limit (PAGE_TIME_LIMIT, set short here), with a message naming the page,
+nothing cached, and no LaTeX left running; and a cache folder that can't be
+created must stop the filter with a plain message, not a traceback.
 
 Every test uses fresh temporary folders, never the real diagram cache.
 Python standard library only. Written from scratch for the wiki.
@@ -26,6 +33,7 @@ import os
 import re
 import secrets
 import subprocess
+import time
 import sys
 import tempfile
 from collections import Counter
@@ -36,7 +44,7 @@ TESTS = Path(__file__).resolve().parent
 SITE = TESTS.parent
 FILTER = SITE / "filters" / "tikz.lua"
 sys.path.insert(0, str(SITE))
-from build import check_tools  # noqa: E402
+from build import check_tools, run_limited, time_limit, too_slow  # noqa: E402
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 LATEX = os.environ.get("LATEX", "latex")
@@ -67,20 +75,29 @@ def files_in(folder: Path) -> list[Path]:
 
 
 def run_page(
-    name: str, body: str, fill: Callable[[str], str]
+    name: str, body: str, fill: Callable[[str], str], limit: float | None = None
 ) -> tuple[int, str, str, list[str]]:
-    """Build one page with the filter alone. Returns (code, messages, html, the
-    cached files' text)."""
+    """Build one page with the filter alone, with the build's time limit (or
+    `limit` seconds). Returns (code, messages, html, the cached files' text);
+    a build stopped for time has code -1 and the build's message."""
+    limit = limit or time_limit()
     with tempfile.TemporaryDirectory() as tmp:
         root, cache = Path(tmp) / "wiki", Path(tmp) / "cache"
         root.mkdir()
         page = root / name
         page.write_text(fill(body), encoding="utf-8")
         out = root / "out.html"
-        env = {**os.environ, "TIKZ_CACHE": str(cache), "WIKI_ROOT": str(root)}
+        # Pandoc's temporary folders (the diagram's) go in tmp too, so
+        # left_running() can find a LaTeX that is still at work there.
+        env = {
+            **os.environ,
+            "TIKZ_CACHE": str(cache),
+            "WIKI_ROOT": str(root),
+            "TMPDIR": tmp,
+        }
         for var in ("openin_any", "openout_any", "shell_escape"):
             env.pop(var, None)
-        r = subprocess.run(
+        r = run_limited(
             [
                 PANDOC,
                 str(page),
@@ -93,11 +110,9 @@ def run_page(
                 "-o",
                 str(out),
             ],
+            limit,
             cwd=root,
             env=env,
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
         )
         html = out.read_text(encoding="utf-8") if out.exists() else ""
         cached = (
@@ -105,7 +120,60 @@ def run_page(
             if cache.exists()
             else []
         )
+        if r is None:
+            return -1, too_slow(name, limit, True), html, cached
         return r.returncode, r.stdout + r.stderr, html, cached
+
+
+def left_running(folder: str) -> list[str]:
+    """Programs still working in `folder` or below it (Linux only: read from
+    /proc; elsewhere, an empty list)."""
+    found = []
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            cwd = os.readlink(proc / "cwd")
+            name = (proc / "comm").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue  # gone, or not ours
+        if cwd.startswith(folder):
+            found.append(f"{name} (process {proc.name})")
+    return found
+
+
+# A diagram whose TeX never finishes, and the time limit it is given here.
+LOOP = "\\tikz\\draw (0,0) -- (1,1);\n\\loop\\iftrue\\repeat"
+LOOP_LIMIT = 3.0
+
+
+def check_time_limit() -> list[str]:
+    """Problems with stopping a diagram that never finishes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        start = time.monotonic()
+        before, tempfile.tempdir = tempfile.tempdir, tmp  # run_page's folder in tmp
+        try:
+            code, messages, _, cached = run_page(
+                "loop.md",
+                f'```{{.tikz fig-alt="Test: never finishes."}}\n{LOOP}\n```',
+                lambda text: text,
+                limit=LOOP_LIMIT,
+            )
+        finally:
+            tempfile.tempdir = before
+        took = time.monotonic() - start
+        time.sleep(0.5)  # let the stopped programs go
+        still = left_running(tmp)
+    problems = []
+    if code != -1:
+        problems.append(f"the build was not stopped (exit code {code}):\n{messages}")
+    elif "loop.md: building this page was stopped after 3 seconds" not in messages:
+        problems.append(f"the message does not name the page and the limit: {messages}")
+    if took > LOOP_LIMIT + 10:
+        problems.append(f"stopping took {took:.0f} s for a limit of {LOOP_LIMIT:g} s")
+    if cached:
+        problems.append("the diagram was cached")
+    if still:
+        problems.append(f"still running: {', '.join(still)}")
+    return problems
 
 
 def control(src: str, fill: Callable[[str], str]) -> bool:
@@ -165,6 +233,31 @@ def check_built(html: str, count: int) -> list[str]:
     return problems
 
 
+def check_bad_cache() -> list[str]:
+    """Problems with the message when the cache folder can't be created."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "file").write_text("", encoding="utf-8")
+        (Path(tmp) / "p.md").write_text("Text.\n", encoding="utf-8")
+        r = run_limited(
+            [PANDOC, "p.md", "--to", "html5", "--lua-filter", str(FILTER)],
+            time_limit(),
+            cwd=Path(tmp),
+            env={**os.environ, "TIKZ_CACHE": str(Path(tmp) / "file" / "cache")},
+        )
+    if r is None:
+        return ["Pandoc ran out of time"]
+    problems = []
+    if r.returncode != 1:
+        problems.append(f"exit code {r.returncode}, not 1")
+    if "tikz.lua: could not create the diagram cache" not in r.stderr:
+        problems.append("the message does not say the cache can't be created")
+    if "traceback" in r.stderr.lower():
+        problems.append("it printed a traceback")
+    if problems:
+        problems.append("messages:\n          " + r.stderr.strip())
+    return problems
+
+
 def main() -> None:
     check_tools()
     failures = 0
@@ -177,14 +270,14 @@ def main() -> None:
         failures += not ok
 
     with tempfile.TemporaryDirectory() as tmp:
-        secret = secrets.token_hex(16)
-        secret_file = Path(tmp) / "outside" / "secret.tex"
-        secret_file.parent.mkdir()
-        secret_file.write_text(secret + "\n", encoding="utf-8")
+        canary = secrets.token_hex(16)
+        canary_file = Path(tmp) / "outside" / "canary.tex"
+        canary_file.parent.mkdir()
+        canary_file.write_text(canary + "\n", encoding="utf-8")
         marker = Path(tmp) / "outside" / "marker.tex"
 
         def fill(text: str) -> str:
-            return text.replace("@SECRET@", secret_file.as_posix()).replace(
+            return text.replace("@CANARY@", canary_file.as_posix()).replace(
                 "@MARKER@", marker.as_posix()
             )
 
@@ -224,7 +317,10 @@ def main() -> None:
                 label = f"{md.name}: {a.get('fig-alt', h.strip())}"
                 marker.unlink(missing_ok=True)
                 code, messages, html, cached = run_page(
-                    md.name, f"```{{.tikz{h}}}\n{s}\n```", fill
+                    md.name,
+                    f"```{{.tikz{h}}}\n{s}\n```",
+                    fill,
+                    float(a["limit"]) if "limit" in a else None,
                 )
                 problems = []
                 if code == 0:
@@ -237,8 +333,8 @@ def main() -> None:
                     problems.append(f"the message does not contain {a.get('error')!r}")
                 if cached:
                     problems.append("the rejected diagram was cached")
-                if any(secret in t for t in (messages, html, *cached)):
-                    problems.append("the secret leaked")
+                if any(canary in t for t in (messages, html, *cached)):
+                    problems.append("the canary leaked: the file outside was read")
                 if marker.exists():
                     problems.append("the file the diagram tried to create exists")
                 if a.get("control") == "read" and not control(s, fill):
@@ -252,6 +348,16 @@ def main() -> None:
                         + messages.strip().replace("\n", "\n          ")
                     )
                 report(not problems, label, problems)
+
+    problems = check_bad_cache()
+    report(not problems, "a cache folder that can't be created", problems)
+
+    problems = check_time_limit()
+    report(
+        not problems,
+        f"a diagram that never finishes is stopped after {LOOP_LIMIT:g} s",
+        problems,
+    )
 
     if failures:
         sys.exit(f"{failures} diagram test(s) failed.")

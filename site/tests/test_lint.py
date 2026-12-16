@@ -28,9 +28,30 @@ message; a control must pass, which shows the rule doesn't catch good pages:
   home comment      a <!-- comment --> in index.md fails
   .qmd file         a page left as .qmd (from the old instructions) fails
   old disc key      a disc written with a key that isn't a technique (r=100) fails
+  page too large    a page over its size limit fails, with nothing else checked
+  bib too large     references.bib over its size limit fails
+  file too large    any file over the limit for one file fails
+  unusual name      in a git repository, a .qmd file with an accented name
+                    fails (git lists it unquoted)
+  frontmatter field a frontmatter field other than title, subtitle, date fails
+  frontmatter alias a frontmatter value written as a YAML alias (*a) fails
+  bib url elsewhere a references.bib url to a site not allowed fails
+  bib url listed    the same url passes once listed as an exception
+  stale exception   an exception for a link no page has fails
+  exception line    a line of site/external-links.txt without a reason fails
+
+Then the tools that share lint's helpers must fail with a plain message, never
+a traceback: on an answer from Crossref or IACR ePrint that can't be read, a
+corrupt .github-profiles.json, and a git that fails.
+
+Then crafted input, each under the page's size limit, on which a careless
+regular expression takes time growing with the square of its length (minutes
+at 100 KB): lint, and the helpers it shares with the other tools, must finish
+within SLOW_SECONDS, without a traceback.
 
 Python standard library only. Written from scratch for the wiki.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -47,7 +68,13 @@ from new_page import page_text  # noqa: E402
 
 ROOT = wiki.ROOT
 LINT = TESTS.parent / "tools" / "lint.py"
-SOURCES = ["references.bib", "schemes.yml", "index.md", "schemes"]
+SOURCES = [
+    "references.bib",
+    "schemes.yml",
+    "index.md",
+    "schemes",
+    "site/external-links.txt",
+]
 PAGE = "schemes/key-establishment/sidh.md"  # a page with every section written
 
 
@@ -63,17 +90,37 @@ def copy_sources(dest: Path) -> None:
         if src.is_dir():
             shutil.copytree(src, dest / name)
         else:
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(src, dest / name)
 
 
-def lint(root: Path) -> tuple[int, str]:
-    result = subprocess.run(
-        [sys.executable, str(LINT), str(root)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+# Lint takes about 0.1 s on the crafted input below; each careless pattern
+# took 4 to 30 s on it.
+SLOW_SECONDS = 3
+
+
+def run_python(
+    args: list[str], env: dict[str, str] | None = None, cwd: Path | None = None
+) -> tuple[int, str]:
+    """(exit code, output) of Python running args; code -1 if it took longer
+    than SLOW_SECONDS."""
+    try:
+        result = subprocess.run(
+            [sys.executable, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=SLOW_SECONDS,
+            env=env,
+            cwd=cwd,
+        )
+    except subprocess.TimeoutExpired:
+        return -1, f"took longer than {SLOW_SECONDS} s"
     return result.returncode, result.stdout + result.stderr
+
+
+def lint(root: Path) -> tuple[int, str]:
+    return run_python([str(LINT), str(root)])
 
 
 def edit(root: Path, rel: str, change: Edit) -> None:
@@ -158,6 +205,37 @@ def indented_diagram(alt: str | None) -> Edit:
     )
 
 
+LINKS = "site/external-links.txt"
+OTHER_URL = "https://blog.example.org/attack"
+
+
+def append(rel: str, text: str) -> Change:
+    """A change that adds text at the end of a file."""
+    return lambda r: edit(r, rel, lambda t: t + text)
+
+
+def big_file(root: Path) -> None:
+    (root / "big.txt").write_text("x" * (wiki.MAX_FILE + 1), encoding="utf-8")
+
+
+def unusual_name(root: Path) -> None:
+    subprocess.run([wiki.GIT, "init", "-q"], cwd=root, check=True)
+    shutil.copy(root / PAGE, root / "schemes/key-establishment/pok\u00e9.qmd")
+
+
+def bib_url_elsewhere(root: Path) -> None:
+    edit(
+        root,
+        "references.bib",
+        lambda t: re.sub(r"url = \{[^}]*\}", f"url = {{{OTHER_URL}}}", t, count=1),
+    )
+
+
+def bib_url_listed(root: Path) -> None:
+    bib_url_elsewhere(root)
+    edit(root, LINKS, lambda t: t + f"link {OTHER_URL} references.bib A test.\n")
+
+
 # (label, change to the copy, messages the output must hold; none: lint must
 # pass; None: the messages the change returns)
 CASES: list[tuple[str, Change, list[str] | None]] = [
@@ -217,7 +295,8 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
             PAGE,
             section(
                 "Progress",
-                "- **2022**: a result,\n  wrapped.\n\n  More on it.\n\n"
+                "- **2022**: a [result](https://sike.org/),\n  wrapped.\n\n"
+                "  More on it.\n\n"
                 "* **2023**: another.\n    - a detail.",
             ),
         ),
@@ -269,11 +348,192 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
             "the techniques are torsion, quaternion, group-action",
         ],
     ),
+    (
+        "page too large",
+        append(PAGE, "\n" + "word " * (wiki.MAX_PAGE // 5)),
+        ["over its size limit of 100 KB"],
+    ),
+    (
+        "bib too large",
+        append("references.bib", "\n% " + "x" * wiki.MAX_BIB + "\n"),
+        ["references.bib: the file is", "over its size limit of 500 KB"],
+    ),
+    (
+        "file too large",
+        big_file,
+        ["big.txt: the file is 1024 KB, over its size limit of 1024 KB"],
+    ),
+    (
+        "unusual name",
+        unusual_name,
+        ["schemes/key-establishment/pok\u00e9.qmd: rename it"],
+    ),
+    (
+        "frontmatter field",
+        lambda r: edit(
+            r, PAGE, lambda t: t.replace("\n---\n", "\ncontributors: Someone\n---\n", 1)
+        ),
+        ["frontmatter line 5: only title, subtitle, date may be set"],
+    ),
+    (
+        "frontmatter alias",
+        lambda r: edit(
+            r,
+            PAGE,
+            lambda t: re.sub(r"^subtitle: .*$", "subtitle: *a", t, count=1, flags=re.M),
+        ),
+        ["subtitle: put the value in double quotes"],
+    ),
+    (
+        "bib url elsewhere",
+        bib_url_elsewhere,
+        [f"url {OTHER_URL} leaves the wiki", "site/external-links.txt"],
+    ),
+    (
+        "bib url listed",
+        bib_url_listed,
+        [],
+    ),
+    (
+        "stale exception",
+        lambda r: edit(r, LINKS, lambda t: t + f"link {OTHER_URL} index.md A test.\n"),
+        [f"index.md doesn't link to {OTHER_URL}: remove the line"],
+    ),
+    (
+        "exception line",
+        lambda r: edit(r, LINKS, lambda t: t + f"link {OTHER_URL} index.md\n"),
+        ["write 'site HOST' or 'link URL PAGE REASON', with the reason"],
+    ),
 ]
 
 
-def main() -> None:
+# (label, change to the copy): lint must finish in time, without a traceback.
+# Each adds 85 KB, which keeps the page under its size limit (100 KB).
+SLOW: list[tuple[str, Change]] = [
+    ("citation without ]", append(PAGE, "\n[" + "@" * 85000 + "\n")),
+    ("comments never closed", append(PAGE, "\n" + "<!--" * 21000 + "\n")),
+    (
+        "heading with spaces",
+        lambda r: edit(
+            r,
+            PAGE,
+            lambda t: t.replace("## Progress", "## Progress" + " " * 85000 + "x"),
+        ),
+    ),
+    ("diagram fences without }", append(PAGE, "\n" + "```{.tikz\n" * 8500)),
+    (
+        "frontmatter value with spaces",
+        lambda r: edit(
+            r,
+            PAGE,
+            lambda t: re.sub(
+                r"^subtitle: .*$",
+                'subtitle: "A' + " " * 85000 + 'B"',
+                t,
+                count=1,
+                flags=re.M,
+            ),
+        ),
+    ),
+    ("bib entries never keyed", append("references.bib", "\n" + "@x{" * 28000 + "\n")),
+]
+# (label, Python code run in site/tools/): must finish in time. 200 KB: a
+# title may be as long as references.bib's size limit.
+SLOW_CODE: list[tuple[str, str]] = [
+    ("wiki.clean, many <", "import wiki; wiki.clean('<' * 200000)"),
+    ("wiki.apply_case, many <", "import wiki; wiki.apply_case('a', '<' * 200000)"),
+]
+
+
+SITE = TESTS.parent
+# (label, Python code run with site/ and site/tools/ on the path, extra
+# environment, text the message must contain): each must fail plainly.
+PLAIN: list[tuple[str, str, dict[str, str], str]] = [
+    (
+        "Crossref answer not JSON",
+        "import wiki; wiki.USE_CACHE = False; wiki.fetch = lambda url: '<html>'; "
+        "wiki.crossref_work('10.1/x')",
+        {},
+        "URLError: <urlopen error Crossref's answer could not be read",
+    ),
+    (
+        "ePrint answer not XML",
+        "import wiki; wiki.fetch = lambda url: '<oai'; wiki.eprint_record('2026', '1')",
+        {},
+        "URLError: <urlopen error IACR ePrint's answer could not be read",
+    ),
+    (
+        "corrupt profiles",
+        "import pathlib, tempfile, build; p = pathlib.Path(tempfile.mkdtemp()) / "
+        "'.github-profiles.json'; p.write_text('{'); build.profiles(p)",
+        {},
+        ".github-profiles.json can't be read",
+    ),
+    (
+        "profiles without git",
+        "import runpy; runpy.run_path('github_profiles.py', run_name='__main__')",
+        {"GIT": "false"},
+        "github_profiles: git can't read the history",
+    ),
+    (
+        "add-scheme, a year that isn't one",
+        "import runpy, sys; sys.argv = ['add_scheme.py', '2026/1', 'X', '--list', "
+        "'key-establishment', '--disc', 'torsion=100', '--year', '20x6']; "
+        "runpy.run_path('add_scheme.py', run_name='__main__')",
+        {},
+        "'20x6' is not a four-digit year",
+    ),
+]
+
+
+def check_plain() -> int:
     failures = 0
+    paths = f"import sys; sys.path[:0] = [{str(SITE)!r}, {str(SITE / 'tools')!r}]; "
+    for label, code_text, env, expected in PLAIN:
+        code, out = run_python(
+            ["-c", paths + code_text], {**os.environ, **env}, cwd=SITE / "tools"
+        )
+        # The first two raise URLError, which their callers report as a network
+        # error: that traceback is the test's own.
+        own = "URLError" in expected
+        ok = code not in (0, -1) and expected in out and (own or "Traceback" not in out)
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  plain: {label}")
+        if not ok:
+            print(f"        expected {expected!r}; got (exit {code}):\n{out}")
+    return failures
+
+
+def check_slow() -> int:
+    failures = 0
+    for label, change in SLOW:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy_sources(root)
+            change(root)
+            code, out = lint(root)
+        ok = code != -1 and "Traceback" not in out
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  slow: {label}")
+        if not ok:
+            print("        lint " + (out if code == -1 else "crashed:\n" + out))
+    for label, code_text in SLOW_CODE:
+        tools = str(TESTS.parent / "tools")
+        code, out = run_python(
+            ["-c", f"import sys; sys.path.insert(0, {tools!r}); {code_text}"]
+        )
+        ok = code == 0
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  slow: {label}")
+        if not ok:
+            print(f"        {out}")
+    return failures
+
+
+def main() -> None:
+    failures = check_slow() if "--slow-only" in sys.argv else 0
+    if "--slow-only" in sys.argv:
+        sys.exit(1 if failures else 0)
     for label, change, wanted in CASES:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -295,6 +555,8 @@ def main() -> None:
                 f"        expected lint {want}; it said:\n"
                 + "\n".join("        " + line for line in out.splitlines())
             )
+    failures += check_plain()
+    failures += check_slow()
     if failures:
         sys.exit(f"{failures} lint test(s) failed.")
     print("all lint tests passed")

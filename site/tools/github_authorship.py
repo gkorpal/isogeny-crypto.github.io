@@ -14,17 +14,21 @@ check_authorship.py's checks on it, adding what only GitHub knows:
                 commit's email. That copes with one person using several
                 emails.
                 A commit from an email linked to no account fails, saying how
-                to link it. So no pull request is co-authored.
+                to link it. So no pull request is co-authored. GitHub's API
+                lists at most 250 commits and 3,000 files of a pull request:
+                one with more fails, since not all of it could be checked.
   push          the pushed commits (from the event, or from git when GitHub
                 lists only some of them), as check_authorship.py checks them.
 
-Uses GITHUB_REPOSITORY and GITHUB_TOKEN. Python standard library only.
+If GitHub's API can't be read, the check fails, saying so. Uses
+GITHUB_REPOSITORY and GITHUB_TOKEN. Python standard library only.
 Written from scratch for the wiki.
 """
 
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -100,6 +104,20 @@ def check_pull_request(event: Json, repo: str, api: Api) -> tuple[int, list[str]
         ("the pull request's description", pr.get("body") or ""),
     ]
     problems = check(commits, texts, files)
+    # The event says how many there are; the API lists 250 commits and 3,000
+    # files at most.
+    if (pr.get("commits") or 0) > len(raw):
+        problems.append(
+            f"the pull request has {pr['commits']} commits, but GitHub's API lists "
+            f"only {len(raw)}, so not all could be checked: combine them into fewer "
+            f"commits {SEE}."
+        )
+    if (pr.get("changed_files") or 0) > len(files):
+        problems.append(
+            f"the pull request changes {pr['changed_files']} files, but GitHub's API "
+            f"lists only {len(files)}, so not all could be checked: split it into "
+            "smaller pull requests."
+        )
     exempt = is_exempt_bot(opener, "") and only_exempt_paths(files)
     if pr["user"].get("type") == "Bot" and not exempt:
         problems.append(
@@ -163,7 +181,14 @@ def check_push(event: Json) -> tuple[int, list[str]]:
 
 def run(event_name: str, event: Json, repo: str, api: Api) -> tuple[int, list[str]]:
     if event_name in ("pull_request", "pull_request_target"):
-        return check_pull_request(event, repo, api)
+        try:
+            return check_pull_request(event, repo, api)
+        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
+            return 0, [
+                f"could not read the pull request from GitHub's API ({e!r}), so "
+                "nothing was checked. Run the job again; if it keeps failing, see "
+                "https://www.githubstatus.com."
+            ]
     if event_name == "push":
         return check_push(event)
     return 0, []
@@ -176,8 +201,11 @@ def main() -> None:
             "github_authorship: GITHUB_EVENT_PATH is not set; this runs in GitHub "
             "Actions. Locally, run `make check-authorship`."
         )
-    with open(path, encoding="utf-8") as f:
-        event = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            event = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit(f"github_authorship: can't read the event in {path}: {e}")
     count, problems = run(
         os.environ.get("GITHUB_EVENT_NAME", ""),
         event,

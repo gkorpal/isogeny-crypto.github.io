@@ -6,6 +6,7 @@
 --     read and write files only there (openin_any=p, openout_any=p). A diagram
 --     that tries to run a command (\write18) is rejected.
 --   * dvisvgm draws glyphs as paths (--no-fonts), so the SVG needs no CSS.
+--   * An SVG over MAX_SVG bytes is rejected before it is read further.
 --   * The SVG may use only the elements, attributes and values in ALLOWED
 --     below. Anything else (scripts, styles, event handlers, links that point
 --     outside the diagram) is rejected, before it is cached.
@@ -26,7 +27,11 @@ local ROOT = os.getenv("WIKI_ROOT")
 -- Tool paths, set by the Makefile (make LATEX=... DVISVGM=...).
 local LATEX = os.getenv("LATEX") or "latex"
 local DVISVGM = os.getenv("DVISVGM") or "dvisvgm"
-pandoc.system.make_directory(cache, true)
+if not pcall(pandoc.system.make_directory, cache, true) then
+  io.stderr:write("tikz.lua: could not create the diagram cache, " .. cache
+    .. ": check that its parent folder exists and can be written.\n")
+  os.exit(1)
+end
 
 -- max_print_line: no line wrapping in the log, so errors are quoted whole.
 local LATEX_ARGS = {
@@ -67,6 +72,10 @@ end
 local MAX_TINT = 20
 local PREAMBLE_LINES = select(2, PREAMBLE:gsub("\n", ""))
 
+-- The largest SVG one diagram may draw: about 14 times today's largest (71 KB).
+-- Change it when needed.
+local MAX_SVG = 1024 * 1024
+
 -- TeX's 10 pt in PostScript points (bp), the unit of dvisvgm's width and height.
 local EM_IN_BP = 10 * 72 / 72.27
 
@@ -80,10 +89,14 @@ local function read(path)
   return s
 end
 
+-- true, or nil and why the file can't be written.
 local function write(path, s)
-  local f = assert(io.open(path, "wb"))
-  f:write(s)
+  local f, err = io.open(path, "wb")
+  if not f then return nil, err end
+  local ok, werr = f:write(s)
   f:close()
+  if not ok then return nil, werr end
+  return true
 end
 
 local function lines(s)
@@ -100,8 +113,12 @@ end
 
 -- "schemes/key-establishment/sidh.md, diagram 1 ("SIDH key exchange. Alice's…")"
 local function describe(n, alt)
-  local page = tostring(PANDOC_STATE.input_files[1] or "(standard input)")
-  if ROOT then page = pandoc.path.make_relative(page, ROOT) end
+  -- site/build.py gives the page on standard input, and its name in PAGE_SOURCE.
+  local page = os.getenv("PAGE_SOURCE")
+  if not page then
+    page = tostring(PANDOC_STATE.input_files[1] or "(standard input)")
+    if ROOT then page = pandoc.path.make_relative(page, ROOT) end
+  end
   page = page:gsub("\\", "/")
   alt = (alt or ""):gsub("%s+", " ")
   if alt == "" then
@@ -350,10 +367,14 @@ end
 local function render(src)
   return pandoc.system.with_temporary_directory("tikz", function(dir)
     return pandoc.system.with_working_directory(dir, function()
-      write("d.tex", PREAMBLE .. src .. "\n\\end{document}\n")
+      local written, err = write("d.tex", PREAMBLE .. src .. "\n\\end{document}\n")
+      if not written then
+        return nil, "could not write the diagram to a temporary folder: " .. err
+      end
       local args = { table.unpack(LATEX_ARGS) }
       args[#args + 1] = "d.tex"
-      local ok, err = pcall(pandoc.pipe, LATEX, args, "")
+      local ok
+      ok, err = pcall(pandoc.pipe, LATEX, args, "")
       local log = read("d.log") or ""
       if not ok then
         return nil, tex_error(log, src) or ("LaTeX did not run: " .. tostring(err))
@@ -407,6 +428,11 @@ function CodeBlock(el)
     svg, problem = render(el.text)
     if not svg then fail(where, problem) end
   end
+  if #svg > MAX_SVG then
+    fail(where, string.format("its SVG is larger than %d MB (%d KB), the limit for one "
+      .. "diagram: draw it with fewer elements, or split it into several diagrams.",
+      MAX_SVG // (1024 * 1024), #svg // 1024))
+  end
   local problem = check_svg(svg)
   if problem then
     fail(where, "the SVG drawn from this diagram is not allowed: " .. problem .. ".\n"
@@ -414,7 +440,13 @@ function CodeBlock(el)
   end
   problem = check_colors(svg, el.text)
   if problem then fail(where, problem .. ".") end
-  if not cached then write(path, svg) end
+  if not cached then
+    local written, err = write(path, svg)
+    if not written then
+      fail(where, "could not save the drawing in the diagram cache, " .. cache
+        .. ": " .. err .. ".\nCheck that the folder can be written, or delete it.")
+    end
+  end
   local attrs = 'class="tikz-diagram"'
   if alt ~= "" then
     local label = alt:gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")

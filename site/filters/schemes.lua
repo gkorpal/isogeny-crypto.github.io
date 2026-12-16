@@ -143,12 +143,10 @@ end
 -- 2. Broken banners ----------------------------------------------------------
 
 function Pandoc(doc)
-  local input = PANDOC_STATE.input_files[1]
-  if not input or input == "" then return nil end
-  local path = pandoc.path.join({ pandoc.system.get_working_directory(), input })
-  -- Relative to the root, with / as the separator on every system (Windows uses \).
-  local rel = pandoc.path.make_relative(pandoc.path.normalize(path), root)
-    :gsub("\\", "/")
+  -- The page, relative to the root with / as the separator: site/build.py
+  -- gives the page on standard input, and its name in PAGE_SOURCE.
+  local rel = os.getenv("PAGE_SOURCE")
+  if not rel then return nil end
   local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.md$")
   if not list then return nil end
   for _, e in ipairs(load_schemes()[list] or {}) do
