@@ -1,0 +1,29 @@
+# How editors should save the wiki's files (https://editorconfig.org). Most
+# editors read this file, GitHub's browser editor included. make lint-code
+# checks the code and configuration files against it (site/tools/check_text.py).
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+max_line_length = 88
+
+[*.py]
+indent_size = 4
+
+[Makefile]
+indent_style = tab
+
+# Pages and guides: one paragraph per line, so no line limit.
+[*.md]
+max_line_length = off
+
+# Not ours: kept as its authors wrote it.
+[site/alpha.csl]
+trim_trailing_whitespace = false
+max_line_length = off

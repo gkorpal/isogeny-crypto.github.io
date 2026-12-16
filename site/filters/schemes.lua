@@ -1,5 +1,6 @@
 -- schemes.lua
--- Everything the site derives from schemes.yml (rules: CONTRIBUTING.md, "Home-page lists").
+-- Everything the site derives from schemes.yml (rules: CONTRIBUTING.md,
+-- "Home-page lists").
 --
 -- 1. Home-page lists. In index.md, a placeholder
 --
@@ -23,7 +24,8 @@ local stringify = pandoc.utils.stringify
 local root = os.getenv("WIKI_ROOT")
 
 local function read(rel)
-  local f = assert(io.open(pandoc.path.join({ root, rel }), "r"), "schemes.lua: can't read " .. rel)
+  local f = assert(io.open(pandoc.path.join({ root, rel }), "r"),
+    "schemes.lua: can't read " .. rel)
   local text = f:read("a")
   f:close()
   return text
@@ -41,18 +43,22 @@ local function warn(msg)
   io.stderr:write("[schemes.lua] WARNING: " .. msg .. "\n")
 end
 
--- Page slug, as normalize() in site/tools/wiki.py: 'POKÉ' -> 'poke', '$\Pi$-SIDE' -> 'piside'.
--- Accented letters are folded with this table; keep it in sync with FOLD in site/tools/wiki.py.
+-- Page slug, as normalize() in site/tools/wiki.py: 'POKÉ' -> 'poke',
+-- '$\Pi$-SIDE' -> 'piside'. Accented letters are folded with this table; keep
+-- it in sync with FOLD in site/tools/wiki.py.
 local FOLD = {}
-for base, chars in pairs({ a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "èéêëÈÉÊË", i = "ìíîïÌÍÎÏ",
-                           n = "ñÑ", o = "òóôõöÒÓÔÕÖ", u = "ùúûüÙÚÛÜ", y = "ýÿÝ" }) do
+for base, chars in pairs({
+  a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "èéêëÈÉÊË", i = "ìíîïÌÍÎÏ",
+  n = "ñÑ", o = "òóôõöÒÓÔÕÖ", u = "ùúûüÙÚÛÜ", y = "ýÿÝ",
+}) do
   for _, cp in utf8.codes(chars) do
     FOLD[utf8.char(cp)] = base
   end
 end
 
 local function slug(name)
-  local s = name:gsub("\\Pi", "pi"):gsub(utf8.charpattern, function(c) return FOLD[c] end)
+  local s = name:gsub("\\Pi", "pi")
+    :gsub(utf8.charpattern, function(c) return FOLD[c] end)
   return (s:lower():gsub("[^a-z0-9]", ""))
 end
 
@@ -71,7 +77,8 @@ local lists -- list name -> pandoc.BulletList, built on first use
 
 local function build_lists()
   local years = {}
-  for _, ref in ipairs(pandoc.read(read("references.bib"), "bibtex").meta.references or {}) do
+  local bib = pandoc.read(read("references.bib"), "bibtex")
+  for _, ref in ipairs(bib.meta.references or {}) do
     years[stringify(ref.id)] = stringify(ref.issued or ""):match("%d%d%d%d")
   end
 
@@ -82,7 +89,8 @@ local function build_lists()
       local name, key = stringify(e.name or ""), stringify(e.bib or "")
       local year = years[key]
       if not year then
-        warn("schemes.yml: '" .. name .. "' has no year (bib key '" .. key .. "' not in references.bib)")
+        warn("schemes.yml: '" .. name .. "' has no year (bib key '" .. key
+          .. "' not in references.bib)")
       end
 
       local attrs = {}
@@ -90,17 +98,20 @@ local function build_lists()
         table.insert(attrs, { k, v })
       end
 
-      local inlines = pandoc.List({ pandoc.Span({}, pandoc.Attr("", {}, attrs)), pandoc.Space() })
+      local disc = pandoc.Span({}, pandoc.Attr("", {}, attrs))
+      local inlines = pandoc.List({ disc, pandoc.Space() })
       local page = "schemes/" .. list .. "/" .. slug(name) .. ".md"
       if exists(page) then
         inlines:insert(pandoc.Link(e.name, "/" .. page))
       else
         inlines:extend(e.name)
       end
-      local span = (year or "?") .. (e.broken and ("\u{2013}" .. stringify(e.broken)) or "")
+      local broken = e.broken and ("\u{2013}" .. stringify(e.broken)) or ""
+      local span = (year or "?") .. broken
       inlines:extend({ pandoc.Space(), pandoc.Str("(" .. span .. ")") })
 
-      table.insert(rows, { year = tonumber(year) or 0, i = i, item = { pandoc.Plain(inlines) } })
+      table.insert(rows,
+        { year = tonumber(year) or 0, i = i, item = { pandoc.Plain(inlines) } })
     end
     table.sort(rows, function(a, b)
       if a.year ~= b.year then return a.year < b.year end
@@ -136,14 +147,16 @@ function Pandoc(doc)
   if not input or input == "" then return nil end
   local path = pandoc.path.join({ pandoc.system.get_working_directory(), input })
   -- Relative to the root, with / as the separator on every system (Windows uses \).
-  local rel = pandoc.path.make_relative(pandoc.path.normalize(path), root):gsub("\\", "/")
+  local rel = pandoc.path.make_relative(pandoc.path.normalize(path), root)
+    :gsub("\\", "/")
   local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.md$")
   if not list then return nil end
   for _, e in ipairs(load_schemes()[list] or {}) do
     if slug(stringify(e.name or "")) == page and e.broken then
       doc.blocks:insert(1, pandoc.BlockQuote({ pandoc.Para({
         pandoc.Str("Broken"), pandoc.Space(), pandoc.Str("in"), pandoc.Space(),
-        pandoc.Str(stringify(e.broken) .. ":"), pandoc.Space(), pandoc.Str("see"), pandoc.Space(),
+        pandoc.Str(stringify(e.broken) .. ":"), pandoc.Space(),
+        pandoc.Str("see"), pandoc.Space(),
         pandoc.Link("Progress", "#progress"), pandoc.Str("."),
       }) }))
       return doc

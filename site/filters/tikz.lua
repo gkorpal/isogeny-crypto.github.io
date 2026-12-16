@@ -29,13 +29,17 @@ local DVISVGM = os.getenv("DVISVGM") or "dvisvgm"
 pandoc.system.make_directory(cache, true)
 
 -- max_print_line: no line wrapping in the log, so errors are quoted whole.
-local LATEX_ARGS = { "-no-shell-escape", "-cnf-line=openin_any=p", "-cnf-line=openout_any=p",
-                     "-cnf-line=max_print_line=10000", "-interaction=nonstopmode", "-halt-on-error" }
+local LATEX_ARGS = {
+  "-no-shell-escape", "-cnf-line=openin_any=p", "-cnf-line=openout_any=p",
+  "-cnf-line=max_print_line=10000", "-interaction=nonstopmode", "-halt-on-error",
+}
 -- --verbosity=3: errors and warnings only. The optimizer's collapse-groups
 -- module is left out: with --no-fonts it drops the color of text colored
 -- inside maths ({\color{teal} E_A}) in dvisvgm 3.4.4 (Debian 13).
-local DVISVGM_ARGS = { "--no-fonts", "--bbox=min", "--exact-bbox", "--optimize=all,-collapse-groups",
-                       "--verbosity=3" }
+local DVISVGM_ARGS = {
+  "--no-fonts", "--bbox=min", "--exact-bbox", "--optimize=all,-collapse-groups",
+  "--verbosity=3",
+}
 
 -- The preamble of every diagram. Its \definecolor lines are the wiki's
 -- palette: the same colors as --blue and the others in site/css/style.css,
@@ -135,11 +139,13 @@ local function tex_error(log, src)
       msg[#msg + 1] = line:gsub("%s+$", "")
     end
   end
-  local text = "TeX error: " .. table.concat(msg, "\n"):gsub("input line (%d+)", diagram_line)
+  local quoted = table.concat(msg, "\n"):gsub("input line (%d+)", diagram_line)
+  local text = "TeX error: " .. quoted
   if lnum then
     local k = lnum - PREAMBLE_LINES
     if k >= 1 and k <= #src_lines then
-      text = text .. string.format("\nat line %d of the diagram:\n  %s", k, src_lines[k])
+      text = text
+        .. string.format("\nat line %d of the diagram:\n  %s", k, src_lines[k])
     elseif k > #src_lines then
       text = text .. "\nafter the diagram's last line"
     end
@@ -170,8 +176,9 @@ local function transform(v)
 end
 
 local PAINT = {
-  fill = plain, stroke = plain, ["stroke-width"] = plain, ["stroke-dasharray"] = plain,
-  ["stroke-dashoffset"] = plain, ["stroke-linejoin"] = plain, ["stroke-linecap"] = plain,
+  fill = plain, stroke = plain, ["stroke-width"] = plain,
+  ["stroke-dasharray"] = plain, ["stroke-dashoffset"] = plain,
+  ["stroke-linejoin"] = plain, ["stroke-linecap"] = plain,
   ["stroke-miterlimit"] = plain, ["fill-rule"] = plain, opacity = plain,
   ["fill-opacity"] = plain, ["stroke-opacity"] = plain, transform = transform,
 }
@@ -188,12 +195,15 @@ local ALLOWED = {
     ["xmlns:xlink"] = equals("http://www.w3.org/1999/xlink"),
     width = matches("^[%d%.]+pt$"),
     height = matches("^[%d%.]+pt$"),
-    viewBox = matches("^" .. NUMBER .. "%s+" .. NUMBER .. "%s+" .. NUMBER .. "%s+" .. NUMBER .. "$"),
+    viewBox = matches(
+      "^" .. NUMBER .. "%s+" .. NUMBER .. "%s+" .. NUMBER .. "%s+" .. NUMBER .. "$"),
   },
   g = with_paint({ id = name }),
   defs = { id = name },
   path = with_paint({ id = name, d = plain }),
-  use = with_paint({ id = name, x = plain, y = plain, ["xlink:href"] = internal, href = internal }),
+  use = with_paint({
+    id = name, x = plain, y = plain, ["xlink:href"] = internal, href = internal,
+  }),
 }
 
 local function shorten(s)
@@ -222,11 +232,15 @@ local function check_svg(svg)
       done = #stack == 0
     else
       local el, rest = tag:match("^([%w:%-]+)(.-)$")
-      if not el then return "it contains markup diagrams may not use: <" .. shorten(tag) .. ">" end
+      if not el then
+        return "it contains markup diagrams may not use: <" .. shorten(tag) .. ">"
+      end
       if #stack == 0 and el ~= "svg" then return "it does not start with <svg>" end
       if #stack > 0 and el == "svg" then return "it contains a nested <svg> element" end
       local allowed = ALLOWED[el]
-      if not allowed then return "it contains a <" .. el .. "> element, which diagrams may not use" end
+      if not allowed then
+        return "it contains a <" .. el .. "> element, which diagrams may not use"
+      end
       local self_closing = rest:match("/%s*$") ~= nil
       rest = rest:gsub("/%s*$", "")
       local seen = {}
@@ -234,15 +248,19 @@ local function check_svg(svg)
         seen[#seen + 1] = { attr, value }
         return ""
       end)
-      if rest:find("%S") then return "it has a malformed <" .. el .. "> tag: <" .. shorten(tag) .. ">" end
+      if rest:find("%S") then
+        return "it has a malformed <" .. el .. "> tag: <" .. shorten(tag) .. ">"
+      end
       for _, av in ipairs(seen) do
         local attr, value = av[1], av[2]
         local test = allowed[attr]
         if not test then
-          return "it has a " .. attr .. " attribute on <" .. el .. ">, which diagrams may not use"
+          return "it has a " .. attr .. " attribute on <" .. el
+            .. ">, which diagrams may not use"
         end
         if not test(value) then
-          return "it has " .. attr .. "='" .. shorten(value) .. "' on <" .. el .. ">, which diagrams may not use"
+          return "it has " .. attr .. "='" .. shorten(value) .. "' on <" .. el
+            .. ">, which diagrams may not use"
         end
       end
       if not self_closing then stack[#stack + 1] = el end
@@ -257,7 +275,11 @@ end
 
 local function rgb(hex)
   if #hex == 3 then hex = hex:gsub(".", "%0%0") end
-  return { tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16) }
+  return {
+    tonumber(hex:sub(1, 2), 16),
+    tonumber(hex:sub(3, 4), 16),
+    tonumber(hex:sub(5, 6), 16),
+  }
 end
 
 -- Is c (r, g, b) p% of base and the rest white, for some p up to MAX_TINT?
@@ -275,10 +297,13 @@ end
 
 local function allowed_color(hex)
   local c = rgb(hex)
-  if is_tint(c, { 0, 0, 0 }) or (c[1] == 0 and c[2] == 0 and c[3] == 0) then return true end
+  if is_tint(c, { 0, 0, 0 }) or (c[1] == 0 and c[2] == 0 and c[3] == 0) then
+    return true
+  end
   for _, p in ipairs(PALETTE) do
     local base = rgb(p[2])
-    if (c[1] == base[1] and c[2] == base[2] and c[3] == base[3]) or is_tint(c, base) then return true end
+    local same = c[1] == base[1] and c[2] == base[2] and c[3] == base[3]
+    if same or is_tint(c, base) then return true end
   end
   return false
 end
@@ -299,9 +324,9 @@ local function check_colors(svg, src)
       found[hex] = true
       if not allowed_color(hex) then
         return "it uses the color #" .. hex .. ", which is not in the wiki's palette.\n"
-               .. "Diagrams may use " .. palette_names() .. ", black and white, and light tints of them "
-               .. "for areas (at most " .. MAX_TINT .. "%, as in teal!15). TeX's own colors, "
-               .. "such as red and green, are not available"
+          .. "Diagrams may use " .. palette_names() .. ", black and white, and light "
+          .. "tints of them for areas (at most " .. MAX_TINT .. "%, as in teal!15). "
+          .. "TeX's own colors, such as red and green, are not available"
       end
     end
   end
@@ -311,8 +336,8 @@ local function check_colors(svg, src)
   for _, p in ipairs(PALETTE) do
     for after in code:gmatch("%f[%a]" .. p[1] .. "%f[%A](.?)") do
       if after ~= "!" and not found[p[2]] then
-        return "it asks for " .. p[1] .. ", but the drawing has no " .. p[1] .. " in it: the color was "
-               .. "lost on the way to SVG, a bug in the diagram filter"
+        return "it asks for " .. p[1] .. ", but the drawing has no " .. p[1]
+          .. " in it: the color was lost on the way to SVG, a bug in the diagram filter"
       end
     end
   end
@@ -334,14 +359,16 @@ local function render(src)
         return nil, tex_error(log, src) or ("LaTeX did not run: " .. tostring(err))
       end
       if log:find("runsystem(", 1, true) then
-        return nil, "the diagram tries to run a command (\\write18), which diagrams may not do."
+        return nil,
+          "the diagram tries to run a command (\\write18), which diagrams may not do."
       end
       args = { table.unpack(DVISVGM_ARGS) }
       for _, a in ipairs({ "-o", "d.svg", "d.dvi" }) do args[#args + 1] = a end
-      ok, err = pcall(pandoc.pipe, DVISVGM, args, "")
+      ok = pcall(pandoc.pipe, DVISVGM, args, "")
       local svg = read("d.svg")
       if not ok or not svg then
-        return nil, "dvisvgm could not convert the diagram to SVG (its message is printed above)."
+        return nil,
+          "dvisvgm could not convert the diagram to SVG (its message is printed above)."
       end
       return svg
     end)
@@ -370,8 +397,8 @@ function CodeBlock(el)
   count = count + 1
   local alt = el.attributes["fig-alt"] or ""
   local where = describe(count, alt)
-  local key = table.concat(LATEX_ARGS, " ") .. "\n" .. table.concat(DVISVGM_ARGS, " ") .. "\n"
-              .. PREAMBLE .. el.text
+  local key = table.concat(LATEX_ARGS, " ") .. "\n"
+    .. table.concat(DVISVGM_ARGS, " ") .. "\n" .. PREAMBLE .. el.text
   local path = pandoc.path.join({ cache, pandoc.sha1(key) .. ".svg" })
   local svg = read(path)
   local cached = svg ~= nil
@@ -383,14 +410,16 @@ function CodeBlock(el)
   local problem = check_svg(svg)
   if problem then
     fail(where, "the SVG drawn from this diagram is not allowed: " .. problem .. ".\n"
-                .. "Diagrams may only draw with TikZ; raw SVG (\\special) is not allowed.")
+      .. "Diagrams may only draw with TikZ; raw SVG (\\special) is not allowed.")
   end
   problem = check_colors(svg, el.text)
   if problem then fail(where, problem .. ".") end
   if not cached then write(path, svg) end
   local attrs = 'class="tikz-diagram"'
   if alt ~= "" then
-    attrs = attrs .. ' role="img" aria-label="' .. alt:gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;") .. '"'
+    local label = alt:gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;")
+    attrs = attrs .. ' role="img" aria-label="' .. label .. '"'
   end
-  return pandoc.RawBlock("html", "<figure " .. attrs .. ">" .. place(svg, count) .. "</figure>")
+  local figure = "<figure " .. attrs .. ">" .. place(svg, count) .. "</figure>"
+  return pandoc.RawBlock("html", figure)
 end

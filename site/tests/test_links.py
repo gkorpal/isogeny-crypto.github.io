@@ -23,6 +23,7 @@ Python standard library only. Written from scratch for the wiki.
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -31,10 +32,12 @@ from check_links import check  # noqa: E402
 from wiki import ROOT  # noqa: E402
 
 SITE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
+# A change made to a copy of the built site.
+Change = Callable[[Path], None]
 
 
-def add_to_home(snippet):
-    def change(site):
+def add_to_home(snippet: str) -> Change:
+    def change(site: Path) -> None:
         home = site / "index.html"
         home.write_text(
             home.read_text(encoding="utf-8").replace("</main>", snippet + "</main>", 1),
@@ -44,8 +47,8 @@ def add_to_home(snippet):
     return change
 
 
-def delete(*paths):
-    def change(site):
+def delete(*paths: str) -> Change:
+    def change(site: Path) -> None:
         for pattern in paths:
             matches = list(site.glob(pattern))
             assert matches, f"nothing to delete at {pattern}"
@@ -56,7 +59,7 @@ def delete(*paths):
 
 
 # (label, change to the copy, text the check's message must contain)
-CASES = [
+CASES: list[tuple[str, Change, str]] = [
     (
         "missing page",
         add_to_home('<a href="schemes/key-establishment/nothere.html">x</a>'),
@@ -89,7 +92,7 @@ CASES = [
 ]
 
 
-def main():
+def main() -> None:
     if not (SITE / "index.html").exists():
         sys.exit(f"test_links: no built site in {SITE}; run `make build` first.")
     failures = 0

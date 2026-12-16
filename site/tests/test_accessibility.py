@@ -2,7 +2,8 @@
 """Accessibility checks of the built pages (docs/, or the folder given).
 Target: WCAG 2.2, level AA. The colors are checked by test_colors.py.
 
-  make test-accessibility   (runs: python3 site/tests/test_accessibility.py docs, after make build)
+  make test-accessibility
+      (runs: python3 site/tests/test_accessibility.py docs, after make build)
 
 Each page must pass:
 
@@ -16,7 +17,8 @@ Each page must pass:
   names          every link, button and input has a name (2.4.4, 4.1.2)
   link text      no link says only "here", "click here", "link", "more" (2.4.4)
   tables         each table has header cells (1.3.1)
-  search status  the search box's result count is in a role="status" element (4.1.3)
+  search status  the search box's result count is in a role="status" element
+                 (4.1.3)
   diagram colors each color in a built diagram is black, white, a palette
                  color or a light tint of one (as filters/tikz.lua allows)
 
@@ -28,6 +30,8 @@ Python standard library only. Written from scratch for the wiki.
 """
 import re
 import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -49,9 +53,21 @@ GENERIC_LINK_TEXT = {
     "read more",
     "this",
 }
-MAX_TINT = (
-    20  # a tint holds at most this % of its color, as MAX_TINT in filters/tikz.lua
-)
+# A tint holds at most this % of its color, as MAX_TINT in filters/tikz.lua.
+MAX_TINT = 20
+# {page's path in the site: its HTML}
+Pages = dict[str, str]
+Attrs = dict[str, str | None]
+
+
+@dataclass
+class Naming:
+    """An element whose name is being collected from the text inside it."""
+
+    kind: str  # a, button or h1 ... h6
+    text: str
+    href: str | None = None
+
 
 # --- the page checks -----------------------------------------------------------
 
@@ -59,39 +75,39 @@ MAX_TINT = (
 class Page(HTMLParser):
     """What the checks need from one page."""
 
-    def __init__(self, text):
+    def __init__(self, text: str) -> None:
         super().__init__(convert_charrefs=True)
-        self.lang = None
+        self.lang: str | None = None
         self.title = ""
-        self.headings = []  # (level, text)
-        self.mains = []  # ids
-        self.landmarks = []  # (tag, aria-label)
-        self.skip = None
-        self.links = []  # (href, name)
-        self.buttons = []  # names
-        self.inputs = []  # labels
-        self.svgs = []  # problems found while reading svgs
-        self.discs = []  # aria-labels
-        self.figures = []  # (role, aria-label)
-        self.imgs = []  # alt
-        self.tables = []  # number of th
+        self.headings: list[tuple[int, str]] = []  # (level, text)
+        self.mains: list[str | None] = []  # ids
+        self.landmarks: list[tuple[str, str | None]] = []  # (tag, aria-label)
+        self.skip: str | None = None
+        self.links: list[tuple[str | None, str]] = []  # (href, name)
+        self.buttons: list[str] = []  # names
+        self.inputs: list[str | None] = []  # labels
+        self.svgs: list[str] = []  # problems found while reading svgs
+        self.discs: list[str | None] = []  # aria-labels
+        self.figures: list[tuple[str | None, str | None]] = []  # (role, aria-label)
+        self.imgs: list[str | None] = []  # alt
+        self.tables: list[int] = []  # number of th
         self.status = False
-        self.stack = []  # (tag, attrs)
-        self.open = []  # [kind, text] collecting a name
+        self.stack: list[tuple[str, Attrs]] = []
+        self.open: list[Naming] = []
         self.in_title = False
         self.feed(text)
 
-    def inside(self, test):
+    def inside(self, test: Callable[[str, Attrs], bool]) -> bool:
         return any(test(t, a) for t, a in self.stack)
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = dict(attrs)
         if tag == "html":
             self.lang = a.get("lang")
         if tag == "title":
             self.in_title = True
         if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
-            self.open.append([tag, ""])
+            self.open.append(Naming(tag, ""))
         if tag == "main":
             self.mains.append(a.get("id"))
         if tag in ("nav", "aside"):
@@ -99,15 +115,15 @@ class Page(HTMLParser):
         if tag == "a":
             if "skip" in (a.get("class") or "").split() and self.skip is None:
                 self.skip = a.get("href")
-            self.open.append(["a", a.get("aria-label") or "", a.get("href")])
+            self.open.append(Naming("a", a.get("aria-label") or "", a.get("href")))
         if tag == "button":
-            self.open.append(["button", a.get("aria-label") or ""])
+            self.open.append(Naming("button", a.get("aria-label") or ""))
         if tag == "input":
             self.inputs.append(a.get("aria-label") or a.get("title"))
         if tag == "img":
             self.imgs.append(a.get("alt"))
             for item in self.open:
-                item[1] += a.get("alt") or ""
+                item.text += a.get("alt") or ""
         if tag == "figure" and "tikz-diagram" in (a.get("class") or ""):
             self.figures.append((a.get("role"), a.get("aria-label")))
         if tag == "svg":
@@ -123,7 +139,7 @@ class Page(HTMLParser):
                 )
             if labeled:
                 for item in self.open:
-                    item[1] += a.get("aria-label")
+                    item.text += a.get("aria-label") or ""
         if tag == "table":
             self.tables.append(0)
         if tag == "th" and self.tables:
@@ -145,31 +161,31 @@ class Page(HTMLParser):
         ):
             self.stack.append((tag, a))
 
-    def handle_startendtag(self, tag, attrs):
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
         if self.stack and self.stack[-1][0] == tag:
             self.stack.pop()
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self.in_title = False
-        if self.open and self.open[-1][0] == tag:
+        if self.open and self.open[-1].kind == tag:
             item = self.open.pop()
-            name = " ".join(item[1].split())
+            name = " ".join(item.text.split())
             if tag == "a":
-                self.links.append((item[2], name))
+                self.links.append((item.href, name))
             elif tag == "button":
                 self.buttons.append(name)
             else:
                 self.headings.append((int(tag[1]), name))
             for outer in self.open:
-                outer[1] += " " + name
+                outer.text += " " + name
         while self.stack:
             t, _ = self.stack.pop()
             if t == tag:
                 break
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self.in_title:
             self.title += data
         hidden = self.inside(
@@ -177,23 +193,23 @@ class Page(HTMLParser):
         )
         if not hidden:
             for item in self.open:
-                item[1] += data
+                item.text += data
 
 
-def check_alt(page):
+def check_alt(page: Page) -> list[str]:
     problems = list(page.svgs)
     for i, (role, label) in enumerate(page.figures, 1):
         if role != "img" or not (label or "").strip():
             problems.append(
                 f'diagram {i} has no text alternative (role="img" and an aria-label)'
             )
-        elif re.match(r"\s*TODO\b", label):
+        elif re.match(r"\s*TODO\b", label or ""):
             problems.append(f"diagram {i}'s text alternative is still TODO")
-    problems += [f"an <img> has no alt" for alt in page.imgs if alt is None]
+    problems += ["an <img> has no alt" for alt in page.imgs if alt is None]
     return problems
 
 
-def check_discs(page, labels):
+def check_discs(page: Page, labels: set[str]) -> list[str]:
     problems = []
     for i, label in enumerate(page.discs, 1):
         parts = [p.strip() for p in (label or "").split(",") if p.strip()]
@@ -203,7 +219,7 @@ def check_discs(page, labels):
     return problems
 
 
-def check_headings(page):
+def check_headings(page: Page) -> list[str]:
     h = page.headings
     if not h:
         return ["the page has no headings"]
@@ -219,7 +235,7 @@ def check_headings(page):
     return problems
 
 
-def check_landmarks(page, titles):
+def check_landmarks(page: Page, titles: list[str]) -> list[str]:
     problems = []
     if not (page.lang or "").strip():
         problems.append("<html> has no lang")
@@ -236,13 +252,13 @@ def check_landmarks(page, titles):
     for tag, label in page.landmarks:
         if not (label or "").strip():
             problems.append(f"a <{tag}> has no aria-label")
-    dup = sorted({l for l in labels if l and labels.count(l) > 1})
+    dup = sorted({x for x in labels if x and labels.count(x) > 1})
     if dup:
         problems.append(f"landmarks share a label: {dup}")
     return problems
 
 
-def check_names(page):
+def check_names(page: Page) -> list[str]:
     problems = [
         f"a link to {href} has no name" for href, name in page.links if not name
     ]
@@ -253,7 +269,7 @@ def check_names(page):
     return problems
 
 
-def check_link_text(page):
+def check_link_text(page: Page) -> list[str]:
     return [
         f"a link to {href} says only {name!r}"
         for href, name in page.links
@@ -261,13 +277,13 @@ def check_link_text(page):
     ]
 
 
-def check_tables(page):
+def check_tables(page: Page) -> list[str]:
     return [
         f"table {i} has no header cells" for i, n in enumerate(page.tables, 1) if n == 0
     ]
 
 
-def check_status(page):
+def check_status(page: Page) -> list[str]:
     return (
         []
         if page.status
@@ -275,17 +291,17 @@ def check_status(page):
     )
 
 
-def disc_labels(discs):
+def disc_labels(discs: str) -> set[str]:
     return {label for label in re.findall(r'label\s*=\s*"([^"]*)"', discs)}
 
 
-def check_diagram_colors(pages, lua):
+def check_diagram_colors(pages: Pages, lua: str) -> list[str]:
     allowed = {hex_rgb(h) for h in lua_palette(lua).values()} | {
         (0, 0, 0),
         (255, 255, 255),
     }
 
-    def ok(c):
+    def ok(c: tuple[int, int, int]) -> bool:
         if c in allowed:
             return True
         return any(
@@ -302,16 +318,17 @@ def check_diagram_colors(pages, lua):
             ):
                 if not ok(hex_rgb(h)):
                     problems.append(
-                        f"{name}: a diagram uses {h}, not a palette color or a light tint of one"
+                        f"{name}: a diagram uses {h}, not a palette color or a light "
+                        "tint of one"
                     )
     return problems
 
 
-def check_pages(pages, discs, lua):
+def check_pages(pages: Pages, discs: str, lua: str) -> dict[str, list[str]]:
     parsed = {name: Page(text) for name, text in pages.items()}
     titles = [" ".join(p.title.split()) for p in parsed.values()]
     labels = disc_labels(discs)
-    results = {
+    results: dict[str, list[str]] = {
         k: []
         for k in (
             "alt text",
@@ -344,24 +361,33 @@ def check_pages(pages, discs, lua):
 # --- broken copies -------------------------------------------------------------
 
 
-def edit(pages, name, old, new):
+def edit(pages: Pages, name: str, old: str, new: str) -> Pages:
     assert old in pages[name], f"{old!r} not in {name}"
     return {**pages, name: pages[name].replace(old, new, 1)}
 
 
-def first_with(pages, needle):
+def first_with(pages: Pages, needle: str) -> str:
     return next(n for n, t in sorted(pages.items()) if needle in t)
 
 
-def in_main(pages, snippet, name="index.html"):
+def in_main(pages: Pages, snippet: str, name: str = "index.html") -> Pages:
     return edit(pages, name, "</main>", snippet + "</main>")
 
 
-def page_breaks(pages):
+def title_of(text: str) -> str:
+    m = re.search(r"<title>(.*?)</title>", text)
+    assert m, "test_accessibility: a page has no <title>"
+    return m.group(1)
+
+
+def page_breaks(
+    pages: Pages,
+) -> list[tuple[str, str, Callable[[Pages], Pages], str]]:
+    """(check, label, a change it must catch, part of the expected message)."""
     diagram = first_with(pages, 'class="tikz-diagram"')
     scheme = first_with(pages, "<h2 data-number=")
     other = next(n for n in sorted(pages) if n not in ("index.html", scheme))
-    title = re.search(r"<title>(.*?)</title>", pages["index.html"]).group(1)
+    title = title_of(pages["index.html"])
     return [
         (
             "alt text",
@@ -429,7 +455,7 @@ def page_breaks(pages):
             lambda p: edit(
                 p,
                 other,
-                re.search(r"<title>.*?</title>", p[other]).group(0),
+                f"<title>{title_of(p[other])}</title>",
                 f"<title>{title}</title>",
             ),
             "used by another page",
@@ -502,7 +528,7 @@ def page_breaks(pages):
     ]
 
 
-def main():
+def main() -> None:
     pages = {
         p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8")
         for p in OUT.rglob("*.html")
@@ -512,7 +538,7 @@ def main():
     lua, discs = (f.read_text(encoding="utf-8") for f in (TIKZ, DISCS))
     failures = 0
 
-    def report(ok, label, details=()):
+    def report(ok: bool, label: str, details: Iterable[str] = ()) -> None:
         nonlocal failures
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

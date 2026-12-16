@@ -36,12 +36,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 import wiki  # noqa: E402
-from format_bib import format_entry, parse  # noqa: E402
+from format_bib import BibEntry, format_entry, parse  # noqa: E402
 from new_page import page_text  # noqa: E402
 
 ROOT = wiki.ROOT
@@ -50,31 +51,46 @@ SOURCES = ["references.bib", "schemes.yml", "index.md", "schemes"]
 PAGE = "schemes/key-establishment/sidh.md"  # a page with every section written
 
 
-def copy_sources(dest):
+# A change to the copy of the sources; it may return the messages lint must give.
+Change = Callable[[Path], list[str] | None]
+# A change to one file's text.
+Edit = Callable[[str], str]
+
+
+def copy_sources(dest: Path) -> None:
     for name in SOURCES:
         src = ROOT / name
-        (shutil.copytree if src.is_dir() else shutil.copy)(src, dest / name)
+        if src.is_dir():
+            shutil.copytree(src, dest / name)
+        else:
+            shutil.copy(src, dest / name)
 
 
-def lint(root):
+def lint(root: Path) -> tuple[int, str]:
     result = subprocess.run(
-        [sys.executable, str(LINT), str(root)], capture_output=True, text=True
+        [sys.executable, str(LINT), str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return result.returncode, result.stdout + result.stderr
 
 
-def edit(root, rel, change):
+def edit(root: Path, rel: str, change: Edit) -> None:
     path = root / rel
     path.write_text(change(path.read_text(encoding="utf-8")), encoding="utf-8")
 
 
-def section(name, body):
+def section(name: str, body: str) -> Edit:
     """A change that replaces the body of a page's `## name` section."""
 
-    def change(text):
+    def put(m: re.Match[str]) -> str:
+        return m.group(1) + "\n" + body + "\n\n"
+
+    def change(text: str) -> str:
         new, n = re.subn(
             rf"(^## {name}[^\n]*\n).*?(?=^## |\Z)",
-            lambda m: m.group(1) + "\n" + body + "\n\n",
+            put,
             text,
             count=1,
             flags=re.S | re.M,
@@ -85,7 +101,7 @@ def section(name, body):
     return change
 
 
-def misformat_first_entry(root):
+def misformat_first_entry(root: Path) -> str:
     edit(
         root,
         "references.bib",
@@ -94,12 +110,12 @@ def misformat_first_entry(root):
     entry = next(
         item
         for item in parse((ROOT / "references.bib").read_text(encoding="utf-8"))
-        if item[0] == "entry"
+        if isinstance(item, BibEntry)
     )
-    return format_entry(*entry[1:])
+    return format_entry(entry)
 
 
-def new_page(root, written=False):
+def new_page(root: Path, written: bool = False) -> None:
     entries, _ = wiki.parse_schemes((ROOT / "schemes.yml").read_text(encoding="utf-8"))
     scheme = next(
         e
@@ -120,19 +136,19 @@ def new_page(root, written=False):
     path.write_text(text, encoding="utf-8")
 
 
-def drop_alt(text):
+def drop_alt(text: str) -> str:
     new, n = re.subn(r'(```\{\.tikz) fig-alt="[^"]*"', r"\1", text, count=1)
     assert n == 1, "no diagram with fig-alt"
     return new
 
 
-def todo_alt(text):
+def todo_alt(text: str) -> str:
     new, n = re.subn(r'(```\{\.tikz fig-alt=")[^"]*"', r'\1TODO"', text, count=1)
     assert n == 1, "no diagram with fig-alt"
     return new
 
 
-def indented_diagram(alt):
+def indented_diagram(alt: str | None) -> Edit:
     header = f'{{.tikz fig-alt="{alt}"}}' if alt else "{.tikz}"
     return section(
         "Scheme Design",
@@ -142,8 +158,9 @@ def indented_diagram(alt):
     )
 
 
-# (label, change to the copy, messages the output must hold; none: lint must pass)
-CASES = [
+# (label, change to the copy, messages the output must hold; none: lint must
+# pass; None: the messages the change returns)
+CASES: list[tuple[str, Change, list[str] | None]] = [
     ("control", lambda r: None, []),
     (
         "draft",
@@ -200,7 +217,8 @@ CASES = [
             PAGE,
             section(
                 "Progress",
-                "- **2022**: a result,\n  wrapped.\n\n  More on it.\n\n* **2023**: another.\n    - a detail.",
+                "- **2022**: a result,\n  wrapped.\n\n  More on it.\n\n"
+                "* **2023**: another.\n    - a detail.",
             ),
         ),
         [],
@@ -254,15 +272,14 @@ CASES = [
 ]
 
 
-def main():
+def main() -> None:
     failures = 0
-    for label, change, expected in CASES:
+    for label, change, wanted in CASES:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             copy_sources(root)
             returned = change(root)
-            if expected is None:
-                expected = returned
+            expected = (returned if wanted is None else wanted) or []
             code, out = lint(root)
         missing = [m for m in expected if m not in out]
         ok = (code == 0) if not expected else (code == 1 and not missing)
@@ -276,7 +293,7 @@ def main():
             )
             print(
                 f"        expected lint {want}; it said:\n"
-                + "\n".join("        " + l for l in out.splitlines())
+                + "\n".join("        " + line for line in out.splitlines())
             )
     if failures:
         sys.exit(f"{failures} lint test(s) failed.")

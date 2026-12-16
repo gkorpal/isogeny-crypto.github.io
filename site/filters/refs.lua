@@ -8,7 +8,8 @@ end
 
 function Pandoc(doc)
   if cites(doc) then
-    doc.blocks:insert(pandoc.Header(2, "References", pandoc.Attr("references", { "unnumbered" })))
+    local attr = pandoc.Attr("references", { "unnumbered" })
+    doc.blocks:insert(pandoc.Header(2, "References", attr))
     doc.blocks:insert(pandoc.Div({}, pandoc.Attr("refs")))
   end
   return doc

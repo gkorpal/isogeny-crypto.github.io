@@ -45,6 +45,8 @@ The aim is information that stays available and readable for years with little u
 
 The reference platform is Debian 13: CI builds with exactly the packages in `DEBIAN_PACKAGES` in the [Makefile](Makefile).
 
+Maintainers also check the code, with the tools in `DEBIAN_PACKAGES_CODE` (black, flake8, mypy, bandit, luacheck, yamllint, codespell); contributors don't need them. On Debian: `sudo apt install black flake8 mypy bandit lua-check yamllint codespell shellcheck`.
+
 ## Quick start
 
 ```bash
@@ -61,9 +63,12 @@ Then open http://localhost:8000. `make test` runs everything CI checks: run it b
 |---|---|
 | `make` or `make build` | Build the site into `docs/` |
 | `make preview` | Build, then serve it at http://localhost:8000 (Ctrl+C stops) |
-| `make lint` | Check the sources: pages, `schemes.yml`, `references.bib`. No build needed. |
+| `make lint` | Check the sources: pages, `schemes.yml`, `references.bib`, and every file for hidden characters. No build needed. |
 | `make test` | Everything CI checks, in the same order |
 | `make clean` | Delete `docs/` and the diagram cache |
+| `make lint-code` | For maintainers, and run by CI: check the code's layout, errors, types, security and spelling (`DEBIAN_PACKAGES_CODE`) |
+| `make format-code` | Rewrite the Python in its standard layout (black) |
+| `make lint-extra` | For maintainers: check `site.js`, `style.css` and the workflows with Biome, actionlint and zizmor, which Debian doesn't package (versions and hashes in the Makefile; not run by CI) |
 | `make add-scheme ARGS='…'` | Add a scheme: its `references.bib` entry and `schemes.yml` line |
 | `make new-page ARGS='"NAME"'` | Start a scheme's page from its template |
 | `make format` | Rewrite `references.bib` in its canonical layout |
@@ -82,7 +87,9 @@ Set any of them on the command line, for example `make PYTHON=py lint` or `make 
 | `PORT` | `8000` | The port of `make preview` |
 | `ARGS` | (empty) | Arguments for a helper or a check |
 | `MIN_PANDOC`, `MIN_PYTHON`, `MIN_TEXLIVE` | `3.1.11`, `3.12`, `2022` | The oldest versions the build accepts |
-| `DEBIAN_IMAGE`, `DEBIAN_PACKAGES`, `DEBIAN_PACKAGES_GITHUB` | see the Makefile | CI's platform: the Debian 13 image, pinned by digest, and its packages; the workflows hold copies, which `make test` checks |
+| `DEBIAN_IMAGE`, `DEBIAN_PACKAGES`, `DEBIAN_PACKAGES_GITHUB`, `DEBIAN_PACKAGES_CODE` | see the Makefile | CI's platform: the Debian 13 image, pinned by digest, and its packages; the workflows hold copies, which `make test` checks |
+| `BLACK`, `FLAKE8`, `MYPY`, `BANDIT`, `LUACHECK`, `YAMLLINT`, `CODESPELL`, `BIOME`, `ACTIONLINT`, `ZIZMOR`, `SHELLCHECK` | the tools' names | The code checks, for one installed elsewhere |
+| `BIOME_VERSION`, `ACTIONLINT_VERSION`, `ZIZMOR_VERSION` and their `_SHA256` | see the Makefile | The releases `make lint-extra` was last run with, and their hashes |
 | `PAGELLA_MATH_VERSION` | `1.632` | The version of the maths font shipped in `site/fonts/` |
 
 Two environment variables are read by the tools: `GITHUB_TOKEN`, for `make profiles` (set by CI), and `BIBCHECK_MAILTO`, an email address that `make verify-bib` sends to Crossref for its faster "polite" service.

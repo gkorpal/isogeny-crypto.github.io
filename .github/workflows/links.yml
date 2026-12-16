@@ -18,14 +18,25 @@ on:
     - cron: "0 6 1 * *"  # 06:00 UTC on the 1st of each month
   workflow_dispatch:
 
+# Read the repository only; the job adds the right to open its issue.
 permissions:
   contents: read
-  issues: write
+
+# One check at a time; a second run waits for the first.
+concurrency:
+  group: links
+  cancel-in-progress: false
 
 jobs:
   links:
-    if: github.event_name == 'workflow_dispatch' || github.repository == 'isogeny-crypto/isogeny-crypto.github.io'
+    name: External links
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.repository == 'isogeny-crypto/isogeny-crypto.github.io'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write  # opens the issue listing the dead links
     container:
       image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     env:
@@ -35,10 +46,14 @@ jobs:
       - name: Install tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm gh > /dev/null
+          apt-get install -y -qq \
+            git make pandoc python3 texlive-latex-base texlive-latex-recommended \
+            texlive-pictures texlive-fonts-recommended dvisvgm gh > /dev/null
 
       - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false  # no later step needs the token in .git
 
       # actions/checkout marks the folder as safe for git only in a temporary
       # configuration. In the container the folder belongs to another user, so
@@ -58,4 +73,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh issue create --title "Dead links, $(date -u +'%B %Y')" --label error --body-file links.md
+        run: >-
+          gh issue create --title "Dead links, $(date -u +'%B %Y')"
+          --label error --body-file links.md

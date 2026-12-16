@@ -20,7 +20,7 @@ import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import SplitResult, unquote, urlsplit
 
 SOURCE_SUFFIXES = (".md",)
 URL_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)")
@@ -28,11 +28,13 @@ CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")\s]+)")
 
 
 class Page(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.ids, self.links, self.refs = set(), [], []
+        self.ids: set[str] = set()
+        self.links: list[str] = []
+        self.refs: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         for name, value in attrs:
             if value is None:
                 continue
@@ -48,18 +50,18 @@ class Page(HTMLParser):
     handle_startendtag = handle_starttag
 
 
-def resolve(site, page, url):
+def resolve(site: Path, page: Path, url: SplitResult) -> Path:
     """The file a link points at, from the page it is on."""
     base = site if url.path.startswith("/") else page.parent
     target = (base / unquote(url.path).lstrip("/")).resolve()
     return target / "index.html" if target.is_dir() else target
 
 
-def check(site):
-    """(number of pages, problems) for the built site in `site`."""
-    site = Path(site).resolve()
-    problems = []
-    pages = {}
+def check(folder: str | Path) -> tuple[int, list[str]]:
+    """(number of pages, problems) for the built site in `folder`."""
+    site = Path(folder).resolve()
+    problems: list[str] = []
+    pages: dict[Path, Page] = {}
     for path in sorted(site.rglob("*.html")):
         parser = Page()
         parser.feed(path.read_text(encoding="utf-8"))
@@ -106,7 +108,7 @@ def check(site):
     return len(pages), problems
 
 
-def main():
+def main() -> None:
     from wiki import ROOT
 
     site = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs"

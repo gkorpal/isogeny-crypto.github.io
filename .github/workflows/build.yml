@@ -22,6 +22,7 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read the repository only; the deploy job below adds what publishing needs.
 permissions:
   contents: read
 
@@ -32,6 +33,7 @@ concurrency:
 
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
     container:
       image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
@@ -42,17 +44,23 @@ jobs:
       # git first: without it, actions/checkout downloads the files with no
       # history, and the page credits come from the history. The apt sources
       # are printed first, so the log shows which Debian archives the tools
-      # (and their security fixes) come from.
+      # (and their security fixes) come from. The first line is the toolchain
+      # (DEBIAN_PACKAGES), the second the code checks (DEBIAN_PACKAGES_CODE).
       - name: Install tools
         run: |
-          cat /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
+          cat /etc/apt/sources.list.d/*.sources /etc/apt/sources.list \
+            2>/dev/null || true
           apt-get update -qq
-          apt-get install -y -qq git make pandoc python3 texlive-latex-base texlive-latex-recommended texlive-pictures texlive-fonts-recommended dvisvgm > /dev/null
+          apt-get install -y -qq \
+            git make pandoc python3 texlive-latex-base texlive-latex-recommended \
+            texlive-pictures texlive-fonts-recommended dvisvgm \
+            black flake8 mypy bandit lua-check yamllint codespell > /dev/null
 
       - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # full history: each page credits all its authors
+          persist-credentials: false  # no later step needs the token in .git
 
       # actions/checkout marks the folder as safe for git only in a temporary
       # configuration. In the container the folder belongs to another user, so
@@ -68,7 +76,7 @@ jobs:
       - name: Check and build
         id: test
         shell: bash
-        run: make test 2>&1 | tee test.log
+        run: make test lint-code 2>&1 | tee test.log
 
       - name: Write the Summary page
         if: always()
@@ -80,7 +88,8 @@ jobs:
             if [ "$OUTCOME" = success ]; then
               echo "## All checks passed"
             elif [ -f test.log ]; then
-              target=$(grep -o 'make: \*\*\* \[[^]]*\]' test.log | tail -n 1 | sed 's/.*: \(.*\)\]$/\1/')
+              target=$(grep -o 'make: \*\*\* \[[^]]*\]' test.log | tail -n 1 \
+                | sed 's/.*: \(.*\)\]$/\1/')
               echo "## Failed: ${target:-see the full output}"
               echo
               echo "The messages at the end of the full output say what to fix."
@@ -112,18 +121,24 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare the site for GitHub Pages
-        if: github.event_name != 'pull_request' && (github.event.repository.fork || github.ref == 'refs/heads/main')
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: >-
+          github.event_name != 'pull_request' &&
+          (github.event.repository.fork || github.ref == 'refs/heads/main')
+        # yamllint disable-line rule:line-length
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: docs
 
   deploy:
+    name: Deploy
     needs: build
-    if: github.event_name != 'pull_request' && (github.event.repository.fork || github.ref == 'refs/heads/main')
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event.repository.fork || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
+      pages: write     # publishes the site
+      id-token: write  # proves to GitHub Pages that this workflow is publishing
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -134,4 +149,5 @@ jobs:
     steps:
       - name: Publish to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        # yamllint disable-line rule:line-length
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

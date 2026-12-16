@@ -32,7 +32,9 @@
 --
 -- Written from scratch for the wiki.
 
-local BRACKETS = { ["("] = true, [")"] = true, ["["] = true, ["]"] = true, ["|"] = true }
+local BRACKETS = {
+  ["("] = true, [")"] = true, ["["] = true, ["]"] = true, ["|"] = true,
+}
 
 -- Commands whose next delimiter is kept as written.
 local function takes_delimiter(name)
@@ -42,7 +44,8 @@ end
 
 -- Commands whose braced argument is text, copied as written.
 local TEXT = {
-  text = true, textrm = true, textit = true, textbf = true, textsf = true, texttt = true,
+  text = true, textrm = true, textit = true, textbf = true, textsf = true,
+  texttt = true,
   textnormal = true, textup = true, mbox = true, hbox = true, operatorname = true,
   label = true, tag = true,
 }
@@ -110,7 +113,8 @@ rewrite = function(s)
       if name then
         out[#out + 1] = "\\" .. name
         i = i + 1 + #name
-        if s:sub(i, i) == "*" and TEXT[name] then   -- \operatorname*{...}: the star kept as written
+        -- \operatorname*{...}: the star kept as written
+        if s:sub(i, i) == "*" and TEXT[name] then
           out[#out + 1] = "*"
           i = i + 1
         end
@@ -121,7 +125,8 @@ rewrite = function(s)
         elseif takes_delimiter(name) then
           -- The delimiter: one character, or a command such as \{ or \langle.
           local j = skip_spaces(s, i)
-          local d = s:match("^\\%a+", j) or s:sub(j, j + (s:sub(j, j) == "\\" and 1 or 0))
+          local escaped = s:sub(j, j) == "\\" and 1 or 0
+          local d = s:match("^\\%a+", j) or s:sub(j, j + escaped)
           out[#out + 1] = s:sub(i, j - 1) .. d
           i = j + #d
         elseif name == "sqrt" then
@@ -133,7 +138,8 @@ rewrite = function(s)
           text, i = verbatim_group(s, i)
           out[#out + 1] = text
         elseif name == "begin" then
-          local env, text = s:match("^%s*{([^}]*)}", i), nil
+          local env = s:match("^%s*{([^}]*)}", i)
+          local text
           text, i = verbatim_group(s, i)
           out[#out + 1] = text
           text, i = optional(s, i, false)

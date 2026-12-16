@@ -111,7 +111,7 @@ These are from the audit and tests of 2026-12-14.
   - It lacks packages (`tikz-cd`) and fonts (`\mathfrak` was unreliable).
   - Real TeX from Debian 13 rendered all 14 diagrams correctly: about 0.4 s each, 300 KB in total against 2.0 MB.
 - **Quarto is dependable but heavy, and only lightly used here.**
-  - In its favour: MIT licence, maintained by Posit, 175 contributors.
+  - In its favor: MIT license, maintained by Posit, 175 contributors.
   - Against it: 442 MB installed, not in Debian, several releases a year with many patch releases, and about 2,000 open issues and PRs.
   - The site uses a small part of it. An upgrade from 1.9 to 1.10 changed only the theme CSS.
   - Our filters used just two Quarto-specific calls, and plain Pandoc renders our pages.
@@ -335,7 +335,7 @@ Search fails when pages are opened straight from disk. That is expected: the pre
 
 *Why:* removes MathJax and the CDNs from every reader's page load.
 
-1. Find `latinmodern-math.otf`, for example with `apt-file search latinmodern-math.otf` on Debian, or in GUST's release. Ship it in `site/fonts/` with its licence (the GUST Font License), and record where it came from.
+1. Find `latinmodern-math.otf`, for example with `apt-file search latinmodern-math.otf` on Debian, or in GUST's release. Ship it in `site/fonts/` with its license (the GUST Font License), and record where it came from.
 2. Make the build fail on any "Could not convert TeX math" warning.
    Known problem (found in step 2): Pandoc 3.1.11 marks every bracket stretchy (`stretchy="true"`), even without `\left`/`\right`, so `E_0[2^{2a}]` gets tall brackets that crowd their content. Pandoc gives `\left[` and a plain `[` the same markup, so the fix must work from the TeX source. Fix it so that only `\left`/`\right` stretch, as in LaTeX.
 3. The maintainer compares the maths-heavy pages on `make preview` with the live site.
@@ -389,7 +389,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 **Done when:** the maintainer approves the layout. Every page has been checked at phone width (390 px), in light and dark. Everything (links, search, menu, switch) works from the keyboard alone, with a visible focus outline.
 
 **Decided for step 4** (approved 2026-12-15):
-- **Dark-mode switch: one light/dark button,** as Quarto has: an icon button (`aria-pressed`, labelled "Dark mode"). A page starts by following the system. A choice that differs from the system's is remembered in the browser (`localStorage`); switching back to what the system uses forgets it, so the page follows the system again. A small script in `<head>` applies the choice before the page is drawn. Without JavaScript the page follows the system and the switch is hidden.
+- **Dark-mode switch: one light/dark button,** as Quarto has: an icon button (`aria-pressed`, labeled "Dark mode"). A page starts by following the system. A choice that differs from the system's is remembered in the browser (`localStorage`); switching back to what the system uses forgets it, so the page follows the system again. A small script in `<head>` applies the choice before the page is drawn. Without JavaScript the page follows the system and the switch is hidden.
   - *Why:* the maintainer found the first version, a text button cycling System → Light → Dark, unclear (changed 2026-12-15). One button is the familiar control, and the default still follows the system.
 - **On narrower screens** (where the right-hand column is hidden), *Edit this page* and *Report an issue* come at the end of the page. *On this page* is not shown there.
   - *Why:* contributors on phones and small laptops must still find the contribution links, and step 11 must be able to say where they are. A collapsed *On this page* list under the title was tried and dropped as distracting (2026-12-15).
@@ -401,7 +401,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
   - *Why:* the maintainer judged them an unnecessary complication. Built first, they also held links the keyboard could not reach.
 - **Browsers: current versions only.** The site is written for current versions of the major browsers, on desktop and mobile, with no fallbacks for older ones. CSS such as `light-dark()` and `100dvh` is used freely.
   - *Why:* readers' browsers update themselves, and running a current browser is the reader's own safety measure; fallbacks are code to maintain for nobody.
-- **Colours are written once,** as `light-dark(light, dark)` in `site/css/style.css`; `color-scheme` follows the system, or the switch's choice.
+- **Colors are written once,** as `light-dark(light, dark)` in `site/css/style.css`; `color-scheme` follows the system, or the switch's choice.
   - *Why:* the first version repeated the dark palette in two blocks that had to be kept identical.
 - **Accessibility target: WCAG 2.2, level AA** (agreed 2026-12-15). Step 6's checks test against it, for example 4.5:1 contrast for text.
   - *Why:* the usual standard; the site must work for every reader, on every device.
@@ -416,7 +416,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
   - *Why:* the maintainer found the asterisk and tilde placement weird. Rewriting the TeX is the approach already trusted for the brackets; rewriting MathML afterwards is not used.
 - **Links that leave the wiki end in ↗** and open in the same tab (agreed 2026-12-15). Screen readers hear "(external)" (CSS alternative text). Links to the wiki's own address are not marked.
   - *Why:* readers see before clicking that a link leaves the wiki. Opening a new tab was considered and not chosen: it takes the choice from the reader, breaks the Back button and disorients screen-reader users, while a Ctrl-click or middle-click opens a tab anyway.
-- **Citations are green with a dotted underline** (agreed 2026-12-15), so `[CLMP18]` is told apart from links to pages and sections (blue, solid underline) by more than colour, as WCAG requires. Contrast against the page: 5.1:1 (light) and 9.2:1 (dark).
+- **Citations are green with a dotted underline** (agreed 2026-12-15), so `[CLMP18]` is told apart from links to pages and sections (blue, solid underline) by more than color, as WCAG requires. Contrast against the page: 5.1:1 (light) and 9.2:1 (dark).
   - *Why:* a citation and a cross-reference looked identical. A different font was considered: monospace reads as code, and small capitals barely change labels that are already capitals.
 - **Text size follows the reader's browser setting:** the root size is `106.25%` (17 px at the default 16 px), not a fixed `17px`.
   - *Why:* found in the step 4 audit; a fixed size overrode readers who set larger text.
@@ -470,7 +470,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 *Why:* our own code must earn trust through tests, without bringing Node back.
 
 1. **Our own HTML check of every built page,** standard library only: tags balanced and properly nested, no id twice on a page (already in `test_layout.py`), and only known elements outside `<svg>` and `<math>`. Replaces `tidy` (changed in step 5).
-2. **Python accessibility checks:** diagram alt text, heading order, landmarks, and the colour contrast of the CSS palette (at least 4.5:1 for text).
+2. **Python accessibility checks:** diagram alt text, heading order, landmarks, and the color contrast of the CSS palette (at least 4.5:1 for text).
 3. **The internal link check,** adapted to the new build.
 4. **The authorship check.** Its core checks commit messages. A GitHub layer adds the PR text and detects bots: author type "Bot", or a login or email ending in `[bot]`.
 5. **The external link checker.**
@@ -481,7 +481,7 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
 - **Pages are built without raw HTML** (`--from markdown-raw_html-raw_attribute`); HTML a page contains shows as text. The HTML check is the safety net: elements outside `<svg>` and `<math>` must be ones Pandoc's HTML5 writer or the template produce; `<script>` only where the template puts it; no `on…` attributes; `href`/`src` only `http`, `https`, `mailto`, relative or `#…`.
   - *Why:* a page could otherwise publish a `<script>`, `<iframe>`, event handler or `javascript:` link; diagrams were already sandboxed, page text was not. No page uses raw HTML.
 - **A diagram without `fig-alt` is a lint error,** not a warning. Lint checks only that it is there and not TODO; whether it is meaningful is for review.
-- **One palette for the whole site and every diagram** (agreed 2026-12-15; the maintainer chose accessibility over keeping TeX's colour names). Five colours plus black and white, chosen by search for the widest separation: every pair, black included, is at least ΔE 32 apart (CIE 1976) under normal vision and simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009), and each reaches at least 5:1 against the page in light and dark mode. Named by how they look:
+- **One palette for the whole site and every diagram** (agreed 2026-12-15; the maintainer chose accessibility over keeping TeX's color names). Five colors plus black and white, chosen by search for the widest separation: every pair, black included, is at least ΔE 32 apart (CIE 1976) under normal vision and simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009), and each reaches at least 5:1 against the page in light and dark mode. Named by how they look:
 
   | Name | Light | Dark |
   |---|---|---|
@@ -491,16 +491,16 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
   | `purple` | `#584072` | `#b8a4cc` |
   | `magenta` | `#aa20ca` | `#f889ff` |
 
-  - The dark value is what the dark-mode filter on diagrams (`invert(0.9) hue-rotate(180deg)`, computed in sRGB as browsers apply filter functions) makes of the light one, so the site and its diagrams show the same colours in both modes.
-  - **Diagrams:** the preamble in `tikz.lua` defines these names (`\definecolor`), replacing TeX's. A diagram may use them, black, white, and light tints of them for areas (at most 20%, as in `teal!15`). Any other colour, TeX's `red` or `green` included, fails the build with a message listing the palette. Contributors choose from this list (STYLE.md, step 11); the palette itself is the maintainers' design. How a diagram looks in Overleaf does not matter.
-  - **The site:** links and the focus outline are `blue`, citations `teal`, the broken-scheme banner `magenta`, search highlights a tint of `blue`. Neutrals (page, text, muted text, lines, panels) are unchanged greys.
-  - **Discs:** torsion points `magenta`, solid; quaternion algebra `blue`, striped; group action `teal`, dotted. Each disc is a small SVG drawn by `discs.lua`, with `role="img"` and a label such as "torsion points 50%, quaternion algebra 50%", kept in Windows contrast themes (`forced-color-adjust: none`). An ingredient's colour, pattern and label are written once, so adding one is one more entry; the checks require all three.
-  - **Diagrams were recoloured** to the palette (the maintainer asked for it): `red` → `magenta`, `orange` → `purple`, `violet` → `teal`, `green` and FESTA's hand-written teal → `teal`, `blue` and `brown` unchanged. Their `fig-alt` texts name the new colours.
-  - *Why:* TeX's red (about 4.0:1), brown (3.3:1) and green (3.8:1) were below 4.5:1 for their labels, red, orange and brown are nearly identical with red-green colour blindness, and the old disc blue and green were about 2.5:1 against the page. Patterns on the discs make them readable with any colour vision, in greyscale and in print. Colour must never be the only difference in a diagram (STYLE.md); where it is in an existing one, the session lists it for the maintainers.
-- **Diagram colours must survive the build.** Cause: dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, drops the colour of text coloured inside maths; `tikz.lua` now runs `--optimize=all,-collapse-groups`. In our build, `\color` inside maths in a TikZ node was lost: POKÉ's orange, blue and violet labels came out black (its cached SVG held only black, red and brown), while the live Quarto site shows them. Fixed in step 6, with a test, a check that every colour a diagram's source names appears in its SVG, and a one-off comparison of every diagram's colours with the live site (fetched once, with the maintainer's approval).
+  - The dark value is what the dark-mode filter on diagrams (`invert(0.9) hue-rotate(180deg)`, computed in sRGB as browsers apply filter functions) makes of the light one, so the site and its diagrams show the same colors in both modes.
+  - **Diagrams:** the preamble in `tikz.lua` defines these names (`\definecolor`), replacing TeX's. A diagram may use them, black, white, and light tints of them for areas (at most 20%, as in `teal!15`). Any other color, TeX's `red` or `green` included, fails the build with a message listing the palette. Contributors choose from this list (STYLE.md, step 11); the palette itself is the maintainers' design. How a diagram looks in Overleaf does not matter.
+  - **The site:** links and the focus outline are `blue`, citations `teal`, the broken-scheme banner `magenta`, search highlights a tint of `blue`. Neutrals (page, text, muted text, lines, panels) are unchanged grays.
+  - **Discs:** torsion points `magenta`, solid; quaternion algebra `blue`, striped; group action `teal`, dotted. Each disc is a small SVG drawn by `discs.lua`, with `role="img"` and a label such as "torsion points 50%, quaternion algebra 50%", kept in Windows contrast themes (`forced-color-adjust: none`). An ingredient's color, pattern and label are written once, so adding one is one more entry; the checks require all three.
+  - **Diagrams were recoloured** to the palette (the maintainer asked for it): `red` → `magenta`, `orange` → `purple`, `violet` → `teal`, `green` and FESTA's hand-written teal → `teal`, `blue` and `brown` unchanged. Their `fig-alt` texts name the new colors.
+  - *Why:* TeX's red (about 4.0:1), brown (3.3:1) and green (3.8:1) were below 4.5:1 for their labels, red, orange and brown are nearly identical with red-green color blindness, and the old disc blue and green were about 2.5:1 against the page. Patterns on the discs make them readable with any color vision, in grayscale and in print. Color must never be the only difference in a diagram (STYLE.md); where it is in an existing one, the session lists it for the maintainers.
+- **Diagram colors must survive the build.** Cause: dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, drops the color of text colored inside maths; `tikz.lua` now runs `--optimize=all,-collapse-groups`. In our build, `\color` inside maths in a TikZ node was lost: POKÉ's orange, blue and violet labels came out black (its cached SVG held only black, red and brown), while the live Quarto site shows them. Fixed in step 6, with a test, a check that every color a diagram's source names appears in its SVG, and a one-off comparison of every diagram's colors with the live site (fetched once, with the maintainer's approval).
 - **Search, scroll boxes and controls** (WCAG 4.1.3, 2.1.1, 1.4.11, 1.4.3):
   - search results are announced by a hidden `role="status"` element ("8 results", "No results");
-  - `site.js` makes a scroll box that actually overflows reachable by keyboard (`tabindex="0"`, `role="region"`, labelled "Wide formula" or "Wide table"), recomputed on resize, since Safari does not do so itself;
+  - `site.js` makes a scroll box that actually overflows reachable by keyboard (`tabindex="0"`, `role="region"`, labeled "Wide formula" or "Wide table"), recomputed on resize, since Safari does not do so itself;
   - the search box's border uses `--muted` (at least 3:1), and its placeholder is `--muted` too, both in the contrast table.
 - **Diagram text drawn as paths is acceptable:** `fig-alt` is its text alternative (1.1.1), and the visual form of a mathematical diagram is essential (1.4.5). What remains is convenience: a label can't be copied, and find-in-page doesn't find it.
 - **Accessibility rules live in STYLE.md** (step 11), not on the home page, which stays about isogenies and cryptography. No accessibility statement.
@@ -518,9 +518,9 @@ Fallback: a pinned copy of MathJax shipped with the site, if the maintainer judg
   - New checks, each run by `make test` and each shown to fail on a broken case: `test_links.py` (with `check_links.py` rewritten: assets, fonts, `search.json`, links left at `.qmd`, `url(#…)`), `test_html.py`, `test_accessibility.py`, `test_authorship.py`, `test_external.py` (a local web server, no internet). `make check-external` needs the internet and is not in `make test`; step 7's monthly job runs it.
   - The HTML check allows the `style` values Pandoc writes itself: column widths (`::: {.column width="50%"}`, table columns) and cell alignment (tables, MathML). Any other `style` fails.
   - **Seta's diagram had no `fig-alt`**: it is indented in a list, and lint looked only for diagrams at the start of a line, so the launch checklist's "every diagram has `fig-alt`" was not true. Lint now finds indented diagrams, and a header's braces inside quotes no longer cut it short. The session drafted Seta's `fig-alt` from the TikZ source, for the maintainers to check against the paper.
-  - The accessibility check found search highlights in snippets at 3.94:1 (muted text on the highlight); highlighted words now use the text colour.
-  - The colour search (2026-12-15): darkened Okabe–Ito colours, TeX's names kept, left red and orange nearly identical with red-green colour blindness (ΔE 3–4); keeping each name's hue gave at best ΔE 27 for five colours. Dropping the names gave ΔE 32.6, which the maintainer preferred. The search was a one-off; `test_accessibility.py` checks the result.
-  - The `fig-alt` texts of recoloured diagrams were updated by word (`red` → `magenta`, and so on); the page text never mentions diagram colours.
+  - The accessibility check found search highlights in snippets at 3.94:1 (muted text on the highlight); highlighted words now use the text color.
+  - The color search (2026-12-15): darkened Okabe–Ito colors, TeX's names kept, left red and orange nearly identical with red-green color blindness (ΔE 3–4); keeping each name's hue gave at best ΔE 27 for five colors. Dropping the names gave ΔE 32.6, which the maintainer preferred. The search was a one-off; `test_accessibility.py` checks the result.
+  - The `fig-alt` texts of recoloured diagrams were updated by word (`red` → `magenta`, and so on); the page text never mentions diagram colors.
   - **A diagram's text alternative is not shown on hover** (decided 2026-12-15): it stays an `aria-label`, read by assistive technology only. A `title` tooltip (mouse only) and a visible *Description* toggle were considered and not chosen.
   - **First external link check** (2026-12-15): 76 links, none dead. Two answered HTTP 403 to the automated visit (the archived ePrint 2011/506 on SIDH, the BIRS workshop on the home page); the maintainer opened both in a browser, and they work.
 
@@ -551,9 +551,9 @@ Rewrite `.github/workflows/`:
 
 **Decided for step 7** (approved 2026-12-15):
 - **Three workflows,** each running in the pinned Debian container on GitHub's `ubuntu-latest` machine. `deploy.yml` is deleted.
-  - `build.yml`: every push and PR, and manual runs. Installs the packages (`git` first, or `actions/checkout` downloads the files without history), checks out the full history, runs `make profiles` and `make test`, then writes the Summary page. Publishes from `main` in isogeny-crypto/isogeny-crypto.github.io, and from every push in a fork (`github.event.repository.fork`); never from a PR. A newer push cancels a PR's running build; deployments run one at a time and are never cancelled.
+  - `build.yml`: every push and PR, and manual runs. Installs the packages (`git` first, or `actions/checkout` downloads the files without history), checks out the full history, runs `make profiles` and `make test`, then writes the Summary page. Publishes from `main` in isogeny-crypto/isogeny-crypto.github.io, and from every push in a fork (`github.event.repository.fork`); never from a PR. A newer push cancels a PR's running build; deployments run one at a time and are never canceled.
   - `authorship.yml`: every push, and PRs when opened, updated, reopened or edited. Runs `site/tools/github_authorship.py`. A separate file so that editing a description doesn't rebuild the site.
-  - `links.yml`: 06:00 UTC on the 1st of each month, and manual runs. Builds, runs `make check-external`, and if a link is dead opens one issue labelled `error`, titled "Dead links, <month year>", listing the dead links and those that could not be checked (`gh` from Debian). The schedule runs only in the org's repository.
+  - `links.yml`: 06:00 UTC on the 1st of each month, and manual runs. Builds, runs `make check-external`, and if a link is dead opens one issue labeled `error`, titled "Dead links, <month year>", listing the dead links and those that could not be checked (`gh` from Debian). The schedule runs only in the org's repository.
   - *Why three:* each has its own triggers, and a file per job keeps each one short.
 - **The container is the build's platform; the machine is only its host.** GitHub offers only Ubuntu, Windows and macOS machines; a self-hosted Debian machine was ruled out (a server to patch, running strangers' PR code). `ubuntu-latest` is not pinned: nothing of ours runs on it, and pinned labels are retired by GitHub.
   - *Why:* the same Debian packages as the maintainer's machine, changed only when the digest is. The container is also what moves: GitLab CI and Forgejo Actions run jobs in a container image, so a move rewrites only the workflow wrapping. The old CI ran on GitHub's Ubuntu image directly, which moved to 26.04 unannounced and changes its preinstalled software weekly.
@@ -613,7 +613,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
   - The Makefile needs GNU make 3.81 or later (macOS ships 3.81): read against its manual, not tried.
 - **The site's and repository's addresses are written once:** `SITE_URL`, `REPO` and `REPO_URL` in `site/tools/wiki.py`. The template takes `$site-url$`; `style.css`'s rule for links that leave the wiki keeps the literal address, with a comment. The one change to the built pages: the footer's link now ends in `/`.
 - **Duplication removed:** frontmatter parsing (`wiki.frontmatter`), the palette (the preamble in `tikz.lua` is its only list), the Dependabot path rule, brace stripping, and restoring each formula's TeX. Dead code removed: `format_bib.py --check`.
-- **The colour checks have their own file,** `site/tests/test_colors.py` (`make test-colors`, no build needed), which opens by saying in plain words what each check means and how to change a colour; each formula cites its source. `test_accessibility.py` keeps the checks of the built pages.
+- **The color checks have their own file,** `site/tests/test_colors.py` (`make test-colors`, no build needed), which opens by saying in plain words what each check means and how to change a color; each formula cites its source. `test_accessibility.py` keeps the checks of the built pages.
 - **Test diagrams live in `site/tests/diagrams/`;** the test fails if it finds none.
 - `site/README.md` credits `alpha.csl` (the Zotero Style Repository's DIN 1505-2 alphanumeric style, CC BY-SA 3.0). `template.html` opens with Pandoc template comments (`$--`), which are left out of the pages. `.gitattributes` marks `*.otf` as binary; `*.woff` is gone.
 - **README.md is rewritten** as the build reference: requirements, commands, `make` variables, layout, how a build works, CI, troubleshooting. Step 11 adds the install routes.
@@ -775,6 +775,35 @@ The maintainer, as these audits assume: someone with experience, who knows the p
   - groups 1 and 2: move `DEBIAN_IMAGE` to the current digest, and run `make test` and `make lint-code`. When a new Debian stable is out (every two years; next in 2027), move to it and fix what the newer linters flag, black's style changes included;
   - group 3: update each tool to its latest release, record its version and SHA-256, run `make lint-extra`, and fix its findings;
   - group 4: look again, as part of *Toolchain review*.
+
+**How part 1 was done** (step 10a, 2026-12-16):
+- **Settings chosen on GitHub** (*Advanced Security*): see *Repository settings*. CodeQL's default setup is an extra net for the code CI doesn't lint (`site.js`, the workflows); Copilot Autofix stays off.
+- **Python:** black reformatted the 23 files on their own (`2662941`, in `.git-blame-ignore-revs`); the built site was byte-for-byte unchanged. Then every function got type hints, and all 25 files pass `mypy --strict`, flake8 at 88 and bandit. What the types brought into the open, now fixed:
+  - `format_bib.py` handed out mixed tuples (`it[2]`, `*item[1:]`); it now returns `Text` and `BibEntry` records, and its four users read fields by name. An entry missing its closing brace or quote stopped with a traceback; it now says which entry isn't closed.
+  - `lint.py` ran as one script at module level; it is now one function per file it checks, with the same rules and messages. Its old and new versions gave the same output and exit code on the repository and on all 20 lint test cases.
+  - `add_scheme.py` crashed if `schemes.yml` lacked a list's heading; it now says so.
+  - The test helpers' untyped dicts (the built site in `test_layout.py`, a page's names in `test_accessibility.py`, a section of the search index in `build.py`) are small dataclasses.
+  - The color formulas in `test_colors.py` compute exactly what they did, checked on 300 random colors.
+- **bandit:** the program calls use argument lists and no shell (B404, B603), the XML parsed is ePrint's, which Python's expat protects against the known XML attacks (B314, B405), and the tests use `assert` (B101): those are skipped in `BANDIT_FLAGS`, with the reasons. The four `urlopen` calls open only fixed https addresses or the http(s) links the link check keeps, each marked `# nosec B310` with why, so a new one is still flagged.
+- **Lua:** luacheck finds nothing, at 88 columns. Two unused values are gone (`tikz.lua`, `maths.lua`). The filters' handlers are Pandoc's globals, so W131 is ignored. All diagrams rendered again from an empty cache gave the same site.
+- **YAML:** yamllint passes. Long `uses:` lines, which hold a SHA and Dependabot's version comment, carry `# yamllint disable-line rule:line-length` above them.
+- **The workflows** (actionlint, zizmor at its strictest): every checkout sets `persist-credentials: false`, since no later step needs the token in `.git`; the link job's `issues: write` moved from the workflow to the job; every permission says why; the link job runs one at a time; the jobs are named `Build`, `Authorship`, `External links` and `Deploy`, so the checks on a pull request read *Build* and *Authorship*, as the guide says.
+- **JavaScript and CSS** (Biome): laid out at 88 columns; `isFinite` became `Number.isFinite`, string joins became template literals, an unused `catch` binding went. Compared with the old files, nothing else changed but whitespace, comments and trailing commas. `noDescendingSpecificity` is skipped (the reason is in the Makefile), and `"use strict"` stays, with a comment: `site.js` is a classic script, not a module, so that pages opened from disk still run it.
+- **Text** (`site/tools/check_text.py`, `make test-text`): the new check found real invisible characters in its own first test file, written by the editor from `\u` escapes; the test now uses escapes only. `CITATION.cff` gained its final newline.
+- **Spelling:** codespell, with American spelling, on code and guides: the British spellings left in this plan and in CONTRIBUTING.md are now American. On pages it reports, without failing, two typos for the content checks (in B-SIDH, "remains" misspelled; in a comment of a PIKE diagram, "nodes" misspelled) and twice the spelling of "analog" usual in mathematics, which is right.
+- **For the session's own record:** to see how the check treats a tracked file, the session ran `git add -N` on its two new files and then `git reset` on them, changing the index, which the working rules reserve for the maintainer. Nothing was staged or committed; such tests now use a throwaway repository only.
+
+**Decided at the end of part 1** (2026-12-16):
+- **GitHub's Code Quality stays off.** It overlaps with `make lint-code`, whose tools we pin; its rules change when GitHub changes them; and it suggests AI-written fixes, against *Humans are responsible*. CodeQL's security scan stays on. Look again in the yearly *Toolchain review*.
+- **The pages' spelling advice reaches the CI Summary:** `site/tools/spell_pages.py` prints each codespell finding in `index.md` and `schemes/` as a `warning:` line and never fails on it. "analogue", usual in mathematics, is an accepted word.
+- **The typos codespell found** were fixed (B-SIDH "remains", a PIKE diagram comment "nodes"), as content commits of their own.
+- **Actions settings** chosen with the maintainer: see *Repository settings*.
+
+**Status for the next session** (2026-12-16; update it as work goes on):
+- Done: part 0 (`SECURITY.md`, approved), part 1 (above). The maintainer commits part 1 in three commits: the typo fixes; `site/css/style.css` alone ("Lay out style.css with Biome"), whose hash goes into `.git-blame-ignore-revs`; then everything else. Then pushes, and checks that the first CI run of `make lint-code` in the container is green.
+- Next: **part 2**, robustness and best practices file by file, in this order: the code that reads contributors' input (`site/tools/lint.py`, `wiki.py`, `format_bib.py`, `check_text.py`; the filters in `site/filters/`, `tikz.lua` first; `site/build.py`; `site/tools/check_authorship.py` and `github_authorship.py`; the workflows), then the rest (the other tools, `site.js`, `style.css`, `template.html`, the Makefile, the tests). Start with the four hypotheses listed in part 2 above. Each finding: a fix with a test where one can be written, or a question to the maintainer; the "How part 2 was done" notes go here, as for part 1.
+- Tools: `make test`, `make lint-code` (the maintainer's Debian has `DEBIAN_PACKAGES_CODE` and shellcheck installed) and `make lint-extra`. For the last, fetch Biome, actionlint and zizmor at the versions in the Makefile, check each against its `_SHA256`, keep them outside the repository, pass their paths (`make lint-extra BIOME=… ACTIONLINT=… ZIZMOR=…`), and delete them when step 10a is done.
+- Then **10b**, in a new session: the maintainer follows the trial card above (CONTRIBUTING.md, *In the browser*), from a fresh fork.
 
 **10b. Browser trial** (maintainer)
 
@@ -941,7 +970,11 @@ Follow README and CONTRIBUTING's local route word for word, on a clean throwaway
 *Why:* these are the launch gate's remaining items, plus tidying up. The attacks come first, once everything that can be done in theory is done (step 10a).
 
 0. **Attack and harden.** Independent agents, starting with no context from these sessions, try to break the system through each entry point in `SECURITY.md`. They report findings with proposed tests and change nothing; attacks run only on temporary copies, as the lint tests do. Each real finding is fixed with a test before the launch goes on, and `SECURITY.md` is updated.
-1. Branch protection on `main`: require a PR with 1 approval and the checks `build` and `authorship` (the job names in `build.yml` and `authorship.yml`), block force pushes, allow admin bypass.
+1. A ruleset protecting `main` (*Settings → Rules → Rulesets → New branch ruleset*), as GitHub now recommends over classic branch protection:
+   - name `main`, enforcement *Active*, target the default branch;
+   - bypass list: *Repository admin*, so the lead maintainer can still push while they are the only maintainer (*Maintainers*);
+   - rules: *Restrict deletions*; *Block force pushes*; *Require a pull request before merging* with 1 approval, allowed merge method *Squash*; *Require status checks to pass* with `Build` and `Authorship` (the jobs' names in `build.yml` and `authorship.yml`, changed in step 10a), each from GitHub Actions.
+   - Then *Launch checklist*: tick "Branch protection on `main` enabled".
 2. Turn on Dependabot security updates. (The `claimed` label was deleted in step 10.)
 3. *Settings → Environments → github-pages → Deployment branches:* check it is `main` only (GitHub's default; step 7).
 4. Delete the `gh-pages` branch once the new deployment has been confirmed.
@@ -959,7 +992,7 @@ The checks in `make test` find only part of accessibility problems (target: WCAG
 2. **Screen readers:** NVDA with Firefox, Narrator with Edge, VoiceOver with Safari, and JAWS if available, on the home page and one scheme page: headings, the discs' labels, a diagram's text, search results being announced, and a formula: record whether each reads the MathML as maths.
 3. **Zoom and reflow:** at 320 px wide, and at 400% zoom on a desktop, nothing scrolls sideways except wide formulas, tables and diagrams, and nothing is cut off.
 4. **Windows contrast themes** (Settings → Accessibility → Contrast themes), in Edge: text, links, the discs and the diagrams stay visible.
-5. **Colour blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colours stay distinct.
+5. **Color blindness:** Edge's DevTools → Rendering → *Emulate vision deficiencies*, each kind: the discs and the diagrams' colors stay distinct.
 6. **Target sizes:** links in lists, the switch and the menu button are at least 24 × 24 px, or spaced so (WCAG 2.5.8).
 
 ## Toolchain review
@@ -1010,11 +1043,24 @@ These live in GitHub's settings, not in the repo. Re-check them after any transf
 | Setting | Value |
 |---|---|
 | Pages → Source | GitHub Actions |
-| Actions → Workflow permissions | Read (default). The workflow requests `contents: write` itself. |
+| Actions → General → Actions permissions | Allow isogeny-crypto, and select non-isogeny-crypto, actions: only *Allow actions created by GitHub* ticked, nothing listed. *Require actions to be pinned to a full-length commit SHA* on (the actions' own inner calls are pinned too: `upload-pages-artifact` calls `upload-artifact` by SHA, checked 2026-12-16) |
+| Actions → General → Fork pull request workflows | Require approval for first-time contributors |
+| Actions → General → Workflow permissions | Read repository contents and packages; *Allow GitHub Actions to create and approve pull requests* off. Each job asks for what it needs in its workflow. |
+| Actions → General → Retention | 90 days (the organization's maximum) |
+| General → Features | Wikis, Projects and Discussions off: the wiki is the site, and questions go in issues |
+| Organization → Authentication security | Two-factor authentication required for members |
 | General → Pull Requests | Squash merging only (PR title and description); auto-delete head branches |
-| Branch rule for `main` *(from launch)* | Require a PR with 1 approval and the status check `build`; block force pushes |
+| Ruleset for `main` *(from launch, step 13)* | Require a PR with 1 approval and the status checks `Build` and `Authorship`; block force pushes and deletion; repository admins may bypass |
+| Advanced Security → Private vulnerability reporting | On: `SECURITY.md`'s reporting link uses it |
+| Advanced Security → Dependency graph, Dependabot alerts | On: alerts for the pinned actions; they change nothing |
+| Advanced Security → Dependabot security updates | Off until launch (step 13), then on |
+| Advanced Security → Grouped security updates; Dependabot version updates | Off; version updates are switched off in `.github/dependabot.yml` |
+| Advanced Security → CodeQL analysis | On, default setup: GitHub scans the Python, JavaScript and workflows, results on the *Security* tab |
+| Advanced Security → Copilot Autofix | Off: maintainers write each fix themselves (*Humans are responsible*) |
+| Advanced Security → Prevent direct alert dismissals | Off while there is one maintainer |
+| Advanced Security → Secret Protection | Secret scanning and push protection on: a token pasted by mistake is stopped before it is public |
 
-The workflow needs no secrets.
+The workflows need no secrets.
 
 ## Reviewing a PR
 
@@ -1033,7 +1079,7 @@ The workflow needs no secrets.
 2. Add the attack to *Progress*, with a link to its ePrint.
 3. Add the attack to the *Progress* of dependent schemes too.
 
-**Proceedings came out.** For entries added before their proceedings (no `doi`), run `npm run verify-bib -- --fix`: it adds the DOI and pages, and applies Crossref's capitalisation.
+**Proceedings came out.** For entries added before their proceedings (no `doi`), run `npm run verify-bib -- --fix`: it adds the DOI and pages, and applies Crossref's capitalization.
 
 **Rename a page.** The filename follows the scheme's `name` in `schemes.yml`, and the home-page link follows the filename. Update both, and the cross-links (`grep -rn old.qmd schemes`); lint and the link check catch any you miss. GitHub Pages has no redirects. For a widely shared URL, add Quarto `aliases:` to the page.
 
@@ -1057,9 +1103,9 @@ Page subtitles must be the name's expansion as the paper writes it ([CONTRIBUTIN
 
 `CITATION.cff` lists only the founder. Decide on a policy before launch (e.g. maintainers only, or maintainers plus anyone who wrote a complete page). Every contributor is already credited on each page. Update `date-released` for each citable snapshot.
 
-## Licence
+## License
 
-CC BY 4.0 covers everything. Contributions come in under the same licence. Diagrams are redrawn in TikZ, never copied as images, and cite their source paper.
+CC BY 4.0 covers everything. Contributions come in under the same license. Diagrams are redrawn in TikZ, never copied as images, and cite their source paper.
 
 ## Known issues
 
@@ -1068,8 +1114,8 @@ CC BY 4.0 covers everything. Contributions come in under the same licence. Diagr
 | Windows builds untested | `tikz.lua` uses `mkdir -p`; use WSL |
 | Pandoc's maths needs workarounds | Pandoc 3.1.11 (Debian 13) writes MathML that differs from LaTeX. `site/filters/maths.lua` rewrites each formula's TeX before Pandoc converts it, and `build.py` (`REWRITES`) undoes each rewrite in the TeX kept in the page. Fixed: (1) every plain `( ) [ ] \|` stretches, so only those after `\left`, `\right`, `\middle` now do; (2) `*` is the keyboard asterisk, set high, now the centered `∗` (U+2217); (3) `\tilde` is a combining tilde (U+0303), placed off-center, now the spacing tilde (U+02DC); (4) `\setminus` is a keyboard backslash, now `∖` (U+2216). Not fixed: `\hat`, `\check` and wide accents sit off-center; capital Greek is slanted. Upstream (texmath, Pandoc's maths library, checked 2026-12-15): (4) is fixed in texmath 0.13.4; (1)–(3) were not reported. In each yearly window, run `make test-maths` with the new Pandoc: a control that fails says Pandoc no longer needs that fix, so it can be removed. Then decide whether to keep, remove or report the others. |
 | Pandoc links reference titles to the DOI | `site/filters/biblinks.lua` links them to the `url` field (the ePrint) instead. It would not be needed if `references.bib` kept no `doi` fields: a bibliography-policy decision. |
-| dvisvgm drops colours | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the colour of text coloured inside maths. `tikz.lua` leaves that module out; `site/tests/diagrams/good.md` fails if a colour is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
-| The palette assumes how browsers apply the dark-mode filter | Each dark palette value is computed from `invert(0.9) hue-rotate(180deg)` in sRGB, as browsers apply CSS filter functions. If diagrams and the site's colours ever look different in dark mode, check this first. |
+| dvisvgm drops colors | dvisvgm 3.4.4's `collapse-groups` optimizer, with `--no-fonts`, loses the color of text colored inside maths. `tikz.lua` leaves that module out; `site/tests/diagrams/good.md` fails if a color is lost. In each yearly window, try `--optimize` whole with the new dvisvgm. |
+| The palette assumes how browsers apply the dark-mode filter | Each dark palette value is computed from `invert(0.9) hue-rotate(180deg)` in sRGB, as browsers apply CSS filter functions. If diagrams and the site's colors ever look different in dark mode, check this first. |
 | Search matches words literally | A section matches when it contains every word typed, as typed (README.md, *How a build works*): no tolerance for typos and no word forms, so "isogenies" doesn't find "isogeny"; formulas are indexed as their bare symbols. The index grows by about 6 KB a page (169 KB for 27 pages in 2026), downloaded once and compressed by the host, which is fine up to a few hundred pages. The browser half (`site/js/site.js`) has no automated test, since that would need a JavaScript runtime. Check it by hand after changing it, and in each yearly window: a search finds a page and a section, Enter opens the first result, Escape clears the box, the result count is read out, and with the browser offline (DevTools → Network → Offline, then a first search after reloading) the box says "Search is unavailable". |
 | Contributor credits need the GitHub API | Fetched in CI only (it has a token); local builds show a placeholder. Renamed pages cost one extra call per old path. |
 

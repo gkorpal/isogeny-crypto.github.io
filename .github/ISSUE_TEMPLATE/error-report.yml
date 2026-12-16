@@ -1,5 +1,6 @@
 name: Report an error
-description: A mathematical error, wrong claim, broken link, or rendering problem on the site.
+description: >-
+  A mathematical error, wrong claim, broken link, or rendering problem on the site.
 labels: ["error"]
 body:
   - type: input
@@ -33,7 +34,9 @@ body:
     id: source
     attributes:
       label: Source
-      description: For technical errors, where the correct statement can be checked (paper, section, page).
+      description: >-
+        For technical errors, where the correct statement can be checked
+        (paper, section, page).
       placeholder: ePrint 2011/506, Section 3.2
   - type: checkboxes
     id: fix

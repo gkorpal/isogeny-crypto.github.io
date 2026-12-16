@@ -26,7 +26,9 @@ local function number_headings(blocks)
       for level = 2, h.level do parts[#parts + 1] = tostring(counts[level] or 0) end
       local number = table.concat(parts, ".")
       h.content:insert(1, pandoc.Space())
-      h.content:insert(1, pandoc.Span({ pandoc.Str(number) }, { class = "header-section-number" }))
+      local label = pandoc.Span({ pandoc.Str(number) },
+        { class = "header-section-number" })
+      h.content:insert(1, label)
       h.attributes["data-number"] = number
       return h
     end,

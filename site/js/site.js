@@ -4,6 +4,7 @@
 // on small screens the sidebar is shown in full instead of behind the Menu
 // button (style.css).
 // Written from scratch for the wiki.
+// biome-ignore lint/suspicious/noRedundantUseStrict: a classic script, not a module
 "use strict";
 
 // --- Dark mode: a light/dark switch that starts by following the system -------
@@ -34,7 +35,9 @@ themeButton.addEventListener("click", () => {
   try {
     if (asSystem) localStorage.removeItem("theme");
     else localStorage.setItem("theme", html.dataset.theme);
-  } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+  } catch {
+    // Storage is blocked: the choice lasts for this page only.
+  }
   showTheme();
 });
 
@@ -48,9 +51,15 @@ function setMenu(open) {
   menuButton.setAttribute("aria-expanded", String(open));
 }
 
-menuButton.addEventListener("click", () => setMenu(!sidebar.classList.contains("open")));
+menuButton.addEventListener("click", () =>
+  setMenu(!sidebar.classList.contains("open")),
+);
 sidebar.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && sidebar.classList.contains("open") && e.target.id !== "search") {
+  if (
+    e.key === "Escape" &&
+    sidebar.classList.contains("open") &&
+    e.target.id !== "search"
+  ) {
     setMenu(false);
     menuButton.focus();
   }
@@ -65,31 +74,42 @@ sidebar.addEventListener("keydown", (e) => {
 
 const input = document.getElementById("search");
 const results = document.getElementById("search-results");
-const searchStatus = document.getElementById("search-status");   // read out by screen readers
+// Read out by screen readers.
+const searchStatus = document.getElementById("search-status");
 const root = input.dataset.root;
-let index = null;    // the download of search.json, as a promise; null until the first search
-let latest = 0;      // counts searches, so that an older one never replaces a newer one's results
+// The download of search.json, as a promise; null until the first search.
+let index = null;
+// Counts searches, so that an older one never replaces a newer one's results.
+let latest = 0;
 
 // Text folded for matching: lower case, accents dropped ("Séta" -> "seta").
 // Each UTF-16 unit folds to exactly one, so positions in the folded text are
 // positions in the original, as String.slice counts them.
 function fold(text) {
-  return text.split("").map((c) => c.normalize("NFD")[0].toLowerCase()[0]).join("");
+  return text
+    .split("")
+    .map((c) => c.normalize("NFD")[0].toLowerCase()[0])
+    .join("");
 }
 
 function loadIndex() {
   if (!index) {
-    index = fetch(root + "search.json")
+    index = fetch(`${root}search.json`)
       .then((response) => {
         if (!response.ok) throw new Error(`search.json: HTTP ${response.status}`);
         return response.json();
       })
-      .then((entries) => entries.map((e) => ({
-        ...e,
-        heading: fold([e.page, e.subtitle, e.section].join(" ")),
-        body: fold(e.text),
-      })));
-    index.catch(() => { index = null; });   // the next search tries again
+      .then((entries) =>
+        entries.map((e) => ({
+          ...e,
+          heading: fold([e.page, e.subtitle, e.section].join(" ")),
+          body: fold(e.text),
+        })),
+      );
+    // The next search tries again.
+    index.catch(() => {
+      index = null;
+    });
   }
   return index;
 }
@@ -99,14 +119,21 @@ function snippet(entry, terms) {
   const folded = entry.body;
   const text = entry.text;
   const first = Math.min(...terms.map((t) => folded.indexOf(t)).filter((i) => i >= 0));
-  if (!isFinite(first)) return document.createTextNode(text.slice(0, 140) + (text.length > 140 ? " …" : ""));
+  if (!Number.isFinite(first))
+    return document.createTextNode(
+      text.slice(0, 140) + (text.length > 140 ? " …" : ""),
+    );
   let start = Math.max(0, first - 50);
   const end = Math.min(folded.length, first + 110);
   const space = folded.indexOf(" ", start);
-  if (start > 0 && space >= 0 && space < first) start = space + 1;   // begin at a word
+  if (start > 0 && space >= 0 && space < first) start = space + 1; // begin at a word
   const spans = [];
   for (const t of terms) {
-    for (let i = folded.indexOf(t, start); i >= 0 && i < end; i = folded.indexOf(t, i + t.length)) {
+    for (
+      let i = folded.indexOf(t, start);
+      i >= 0 && i < end;
+      i = folded.indexOf(t, i + t.length)
+    ) {
       spans.push([i, i + t.length]);
     }
   }
@@ -115,7 +142,7 @@ function snippet(entry, terms) {
   if (start > 0) out.append("… ");
   let pos = start;
   for (const [s, e] of spans) {
-    if (s < pos) continue;   // overlaps a term already marked
+    if (s < pos) continue; // overlaps a term already marked
     out.append(text.slice(pos, s));
     const mark = document.createElement("mark");
     mark.textContent = text.slice(s, Math.min(e, end));
@@ -129,34 +156,39 @@ function snippet(entry, terms) {
 
 function show(matches, terms) {
   const shown = Math.min(matches.length, 8);
-  searchStatus.textContent = matches.length === 0 ? "No results"
-    : shown === matches.length ? `${shown} result${shown === 1 ? "" : "s"}`
-    : `${shown} of ${matches.length} results`;
+  searchStatus.textContent =
+    matches.length === 0
+      ? "No results"
+      : shown === matches.length
+        ? `${shown} result${shown === 1 ? "" : "s"}`
+        : `${shown} of ${matches.length} results`;
   if (matches.length === 0) {
     const li = document.createElement("li");
     li.className = "none";
     li.textContent = "No results";
     results.replaceChildren(li);
   } else {
-    results.replaceChildren(...matches.slice(0, 8).map((m) => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = root + m.url;
-      const title = document.createElement("span");
-      title.className = "result-title";
-      title.textContent = m.section ? m.page + " › " + m.section : m.page;
-      const small = document.createElement("small");
-      small.append(snippet(m, terms));
-      a.append(title, small);
-      li.append(a);
-      return li;
-    }));
+    results.replaceChildren(
+      ...matches.slice(0, 8).map((m) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = root + m.url;
+        const title = document.createElement("span");
+        title.className = "result-title";
+        title.textContent = m.section ? `${m.page} › ${m.section}` : m.page;
+        const small = document.createElement("small");
+        small.append(snippet(m, terms));
+        a.append(title, small);
+        li.append(a);
+        return li;
+      }),
+    );
   }
   results.hidden = false;
 }
 
 function clearSearch() {
-  latest++;   // a search still waiting for the index shows nothing
+  latest++; // a search still waiting for the index shows nothing
   results.replaceChildren();
   results.hidden = true;
   searchStatus.textContent = "";
@@ -182,18 +214,21 @@ input.addEventListener("input", async () => {
     if (search === latest) unavailable();
     return;
   }
-  if (search !== latest) return;   // a newer search has started
+  if (search !== latest) return; // a newer search has started
   const scored = [];
   entries.forEach((e, order) => {
     if (!terms.every((t) => e.heading.includes(t) || e.body.includes(t))) return;
     scored.push({ e, order, score: terms.filter((t) => e.heading.includes(t)).length });
   });
   scored.sort((a, b) => b.score - a.score || a.order - b.order);
-  show(scored.map((s) => s.e), terms);
+  show(
+    scored.map((s) => s.e),
+    terms,
+  );
 });
 
 input.form.addEventListener("submit", (e) => {
-  e.preventDefault();   // Enter opens the first result
+  e.preventDefault(); // Enter opens the first result
   const first = results.querySelector("a");
   if (first) first.click();
 });
@@ -215,7 +250,10 @@ function labelScrollBoxes() {
     if (box.scrollWidth > box.clientWidth + 1) {
       box.tabIndex = 0;
       box.setAttribute("role", "region");
-      box.setAttribute("aria-label", box.querySelector("table") ? "Wide table" : "Wide formula");
+      box.setAttribute(
+        "aria-label",
+        box.querySelector("table") ? "Wide table" : "Wide formula",
+      );
     } else if (box.hasAttribute("tabindex")) {
       box.removeAttribute("tabindex");
       box.removeAttribute("role");
@@ -230,4 +268,4 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(labelScrollBoxes, 150);
 });
-document.fonts.ready.then(labelScrollBoxes);   // the maths font changes formulas' widths
+document.fonts.ready.then(labelScrollBoxes); // the maths font changes formulas' widths

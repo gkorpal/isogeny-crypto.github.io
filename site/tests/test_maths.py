@@ -35,25 +35,27 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 SITE = TESTS.parent
 FILTER = SITE / "filters" / "maths.lua"
 sys.path.insert(0, str(SITE))
-from build import (
+from build import (  # noqa: E402
     ROOT,
     check_tools,
     pages,
     stop_on_warnings,
     undo_rewrites,
-)  # noqa: E402
+)
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 
 T, F = True, False
-# (TeX, how its brackets stretch in order, or None for "exactly as Pandoc alone").
-CASES = [
+# (TeX, how its brackets stretch in order, or None for "exactly as Pandoc
+# alone").
+CASES: list[tuple[str, list[bool] | None]] = [
     (r"E_0[2^{2a}]", [F, F]),
     (r"f(x) = |x|", [F, F, F, F]),
     (r"\mathrm{End}(E) \cong \mathcal{O}", [F, F]),
@@ -77,8 +79,9 @@ CASES = [
     ),
     (r"x \pmod{2^e}", None),
 ]
-# The symbol fixes: (TeX, what the filter's MathML must contain, what Pandoc's own has instead).
-FIXES = [
+# The symbol fixes: (TeX, what the filter's MathML must contain, what Pandoc's
+# own has instead).
+FIXES: list[tuple[str, str | None, str | None]] = [
     (r"a * b", "<mo>∗</mo>", "<mo>*</mo>"),
     (r"E^* + [\phi]_*", "<mo>∗</mo></msub>", "<mo>*</mo></msub>"),
     (r"A \setminus B", "<mo>∖</mo>", "<mo>\\</mo>"),
@@ -114,15 +117,19 @@ LEAF = re.compile(r"<(mi|mn|mo|mtext|ms|mspace)\b([^>]*)>([^<]*)")
 TAG = re.compile(r"<(m[a-z]+)\b")
 
 
-def convert(source, use_filter, from_file=False):
-    """Pandoc's MathML for source (Markdown text, or a page's path): (formulas, warnings)."""
+def convert(
+    source: str | Path, use_filter: bool, from_file: bool = False
+) -> tuple[list[str], list[str]]:
+    """Pandoc's MathML for source (Markdown text, or a page's path):
+    (formulas, warnings)."""
     args = [PANDOC, "--from", "markdown", "--to", "html5", "--mathml"]
     args += ["--lua-filter", str(FILTER)] if use_filter else []
     r = subprocess.run(
         args + ([str(source)] if from_file else []),
-        input=None if from_file else source,
+        input=None if from_file else str(source),
         capture_output=True,
         encoding="utf-8",
+        check=False,
     )
     if r.returncode:
         sys.exit(f"pandoc failed:\n{r.stderr}")
@@ -131,7 +138,7 @@ def convert(source, use_filter, from_file=False):
     ]
 
 
-def stretch(math):
+def stretch(math: str) -> list[bool]:
     """Whether each bracket in a formula stretches, in order."""
     return [
         (re.search(r'stretchy="true"', attrs) is not None)
@@ -140,8 +147,11 @@ def stretch(math):
     ]
 
 
-def shape(math):
-    """What the filter must not change: the symbols in order, and how many of each structure."""
+def shape(
+    math: str,
+) -> tuple[list[tuple[str, str, str]], list[tuple[str, int]]]:
+    """What the filter must not change: the symbols in order, and how many of
+    each structure."""
     math = ANNOTATION.sub("", math)
     leaves = []
     for tag, attrs, text in LEAF.findall(math):
@@ -150,12 +160,12 @@ def shape(math):
     return leaves, sorted(Counter(t for t in TAG.findall(math) if t != "mrow").items())
 
 
-def tex(math):
+def tex(math: str) -> str | None:
     m = ANNOTATION.search(math)
     return m.group(1) if m else None
 
 
-def compare(filtered, plain):
+def compare(filtered: list[str], plain: list[str]) -> list[str]:
     """Problems with filtered formulas against Pandoc's own (plain)."""
     if len(filtered) != len(plain):
         return [f"{len(filtered)} formulas with the filter, {len(plain)} without"]
@@ -174,11 +184,11 @@ def compare(filtered, plain):
     return problems
 
 
-def main():
+def main() -> None:
     check_tools()
     failures = 0
 
-    def report(ok, label, problems=()):
+    def report(ok: bool, label: str, problems: Iterable[str] = ()) -> None:
         nonlocal failures
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         for p in () if ok else problems:
@@ -212,7 +222,8 @@ def main():
             any(T in stretch(p) for p in plain_brackets),
             "control: without the filter, Pandoc makes plain brackets stretch",
             [
-                "Pandoc no longer does: check whether site/filters/maths.lua is still needed"
+                "Pandoc no longer does: check whether site/filters/maths.lua is "
+                "still needed"
             ],
         )
 
@@ -245,17 +256,17 @@ def main():
         warned,
     )
     if len(filtered) == len(plain) == len(FIXES):
-        for (t, want, before), f, p in zip(FIXES, filtered, plain):
+        for (t, contains, before), f, p in zip(FIXES, filtered, plain):
             problems = compare([f], [p])
             text = html.unescape(ANNOTATION.sub("", f))
-            if want and want not in text:
-                problems.append(f"the MathML does not contain {want}")
+            if contains and contains not in text:
+                problems.append(f"the MathML does not contain {contains}")
             if before and before not in html.unescape(ANNOTATION.sub("", p)):
                 problems.append(
                     f"control: Pandoc alone no longer writes {before}; "
                     "check whether this fix is still needed"
                 )
-            if not want and not before and f != p:
+            if not contains and not before and f != p:
                 problems.append(
                     "the filter changed this formula, which it must leave alone"
                 )

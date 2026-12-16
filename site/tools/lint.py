@@ -6,9 +6,10 @@ Runs before rendering in CI; exits non-zero if any error is found. Messages
 name the guide's section to read (wiki.DOCS).
 
   references.bib  canonical format (site/tools/format_bib.py: an entry that
-                  differs is printed as it should be written), duplicate keys/URLs/DOIs,
-                  misspelled or missing fields, entries in year order, and
-                  only scheme papers (every entry used in schemes.yml)
+                  differs is printed as it should be written), duplicate
+                  keys/URLs/DOIs, misspelled or missing fields, entries in
+                  year order, and only scheme papers (every entry used in
+                  schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
   index.md        a placeholder for each list in schemes.yml
@@ -32,15 +33,15 @@ Ends by printing, per list, how many schemes are listed and how many have pages.
 import re
 import subprocess
 import sys
-
 from pathlib import Path
 
 import wiki
-from format_bib import format_bib, format_entry, parse
+from format_bib import BibEntry, format_bib, format_entry, parse
 from wiki import (
     DOCS,
     GIT,
     LISTS,
+    Entry,
     disc_problem,
     frontmatter,
     lua_slug,
@@ -48,11 +49,10 @@ from wiki import (
     parse_schemes,
 )
 
-ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else wiki.ROOT
-
 SECTIONS = ["Overview", "Scheme Design", "Security Assumptions", "Progress"]
-# Couveignes' and Rostovtsev-Stolbunov's unpublished preprints started the field. They are not
-# scheme papers, so references.bib does not hold them: pages that name them link their ePrints.
+# Couveignes' and Rostovtsev-Stolbunov's unpublished preprints started the field.
+# They are not scheme papers, so references.bib does not hold them: pages that
+# name them link their ePrints.
 CRS_EPRINTS = {
     "Couveignes": "eprint.iacr.org/2006/291",
     "Rostovtsev": "eprint.iacr.org/2006/145",
@@ -82,40 +82,48 @@ BIB_REQUIRED = {
     "misc": {"author", "title", "year", "url"},
 }
 
-COMMENT = "remove the <!-- comment -->: pages are built without raw HTML, so it would show as text on the page"
-
-errors, warnings = [], []
-
-
-def report(where, msg, warn=False):
-    (warnings if warn else errors).append(f"{where}: {msg}")
+COMMENT = (
+    "remove the <!-- comment -->: pages are built without raw HTML, so it would "
+    "show as text on the page"
+)
 
 
-def strip_code_and_comments(text):
+class Report:
+    """The errors and warnings found, each as 'where: message'."""
+
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+
+    def __call__(self, where: str, msg: str, warn: bool = False) -> None:
+        (self.warnings if warn else self.errors).append(f"{where}: {msg}")
+
+
+def strip_code_and_comments(text: str) -> str:
     text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
     return re.sub(r"<!--.*?-->", "", text, flags=re.S)
 
 
-def see(doc):
+def see(doc: str) -> str:
     return f"(see {DOCS[doc]})"
 
 
-def section_body(body, name):
+def section_body(body: str, name: str) -> str | None:
     m = re.search(rf"^## {name}.*?$(.*?)(?=^## |\Z)", body, re.S | re.M)
     return m.group(1).strip() if m else None
 
 
-def paragraphs(text):
+def paragraphs(text: str) -> list[str]:
     return [p for p in re.split(r"\n\s*\n", text) if p.strip()]
 
 
-def unwritten(text):
+def unwritten(text: str) -> bool:
     """A section not yet written starts with a paragraph "TODO" or "TODO: ..."."""
     first = text.strip().splitlines()[0].strip()
     return bool(re.fullmatch(r"TODO(:\s+\S.*)?", first))
 
 
-def citation_keys(text):
+def citation_keys(text: str) -> set[str]:
     keys = set()
     for group in re.findall(r"\[[^\[\]]*@[^\[\]]*\]", text):
         for key in re.findall(r"(?<![\w\\])@([\w][\w:.#$%&\-+?<>~/]*)", group):
@@ -123,22 +131,24 @@ def citation_keys(text):
     return keys
 
 
-# --- references.bib ------------------------------------------------------
+# --- references.bib ------------------------------------------------------------
 
-bib_text = (ROOT / "references.bib").read_text(encoding="utf-8")
-if format_bib(bib_text) != bib_text:
+
+def check_bib_layout(bib_text: str, report: Report) -> None:
+    if format_bib(bib_text) == bib_text:
+        return
     # Each entry whose canonical form is not in the file as it stands is shown
     # as it should be written, so it can be fixed in the browser as well.
     misformatted = [
         item
         for item in parse(bib_text)
-        if item[0] == "entry" and format_entry(*item[1:]) not in bib_text
+        if isinstance(item, BibEntry) and format_entry(item) not in bib_text
     ]
-    for _, etype, key, fields in misformatted:
+    for entry in misformatted:
         report(
-            f"references.bib [{key}]",
+            f"references.bib [{entry.key}]",
             "not in the canonical layout. Write it exactly as:\n\n"
-            + format_entry(etype, key, fields)
+            + format_entry(entry)
             + f"\n\nor run `make format` {see('bibliography')}",
         )
     if not misformatted:
@@ -148,113 +158,201 @@ if format_bib(bib_text) != bib_text:
             f"layout; run `make format` {see('bibliography')}",
         )
 
-bib = {}  # key -> {field: value}, in file order
-urls = {}
-for item in parse(bib_text):
-    if item[0] == "text":
-        continue
-    _, etype, key, field_list = item
-    fields = dict(field_list)
-    where = f"references.bib [{key}]"
-    if key in bib:
-        report(where, "duplicate key")
-    bib[key] = fields
-    for name in fields:
-        if name not in BIB_FIELDS:
-            report(where, f"unknown field '{name}' (typo?)")
-    missing = BIB_REQUIRED.get(etype, {"author", "title", "year"}) - set(fields)
-    if missing:
-        report(
-            where,
-            f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}",
-        )
-    if not re.fullmatch(r"\d{4}", fields.get("year", "")):
-        report(where, "year must be four digits")
-    if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
-        report(where, "pages must look like 12--34")
-    if re.search(r"\\['\"`^~=.cuvH]", " ".join(fields.values())):
-        report(where, "write accented letters as Unicode (é), not LaTeX (\\'e)")
-    if "doi" in fields and not re.fullmatch(r"10\.\d{4,9}/\S+", fields["doi"]):
-        report(
-            where,
-            "doi must be the bare DOI, e.g. 10.1007/978-3-030-03332-3_15 (no https://doi.org/)",
-        )
-    for u in {fields.get("url", "").rstrip("/"), fields.get("doi", "")} - {""}:
-        if u in urls:
-            report(where, f"same url or doi as [{urls[u]}]: duplicate entry?")
-        urls[u] = key
 
-keys = list(bib)
-for prev, key in zip(keys, keys[1:]):
-    if int(bib[key].get("year", 0) or 0) < int(bib[prev].get("year", 0) or 0):
-        report(
-            f"references.bib [{key}]",
-            f"entries must be in year order (comes after [{prev}])",
-        )
-
-# --- schemes.yml ---------------------------------------------------------
-
-entries, problems = parse_schemes((ROOT / "schemes.yml").read_text(encoding="utf-8"))
-for lineno, msg in problems:
-    report(f"schemes.yml:{lineno}", msg)
-schemes = {
-    lst: [(f"schemes.yml:{e['line']}", e) for e in entries if e["list"] == lst]
-    for lst in LISTS
-}
-
-listed = {lst: set() for lst in LISTS}  # list -> page slugs
-used_keys = {}  # bib key -> slugs of its schemes
-for lst, entries in schemes.items():
-    for where, f in entries:
-        name, key, slug = f["name"], f["bib"], normalize(f["name"])
-        if lua_slug(name) != slug:
+def check_bib(bib_text: str, report: Report) -> dict[str, dict[str, str]]:
+    """Check each entry; return {key: {field: value}}, in file order."""
+    check_bib_layout(bib_text, report)
+    bib: dict[str, dict[str, str]] = {}
+    urls: dict[str, str] = {}
+    for item in parse(bib_text):
+        if not isinstance(item, BibEntry):
+            continue
+        key, fields = item.key, dict(item.fields)
+        where = f"references.bib [{key}]"
+        if key in bib:
+            report(where, "duplicate key")
+        bib[key] = fields
+        for name in fields:
+            if name not in BIB_FIELDS:
+                report(where, f"unknown field '{name}' (typo?)")
+        required = BIB_REQUIRED.get(item.type, {"author", "title", "year"})
+        missing = required - set(fields)
+        if missing:
             report(
                 where,
-                f"'{name}' has a letter site/filters/schemes.lua can't fold; add it to FOLD there and in site/tools/wiki.py",
+                f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}",
             )
-        if any(slug in listed[l] for l in LISTS):
-            report(where, f"'{name}' is listed twice")
-        listed[lst].add(slug)
-        used_keys.setdefault(key, set()).add(slug)
-        if key not in bib:
-            report(where, f"bib key '{key}' is not in references.bib")
-        elif slug not in key.split("-"):
+        if not re.fullmatch(r"\d{4}", fields.get("year", "")):
+            report(where, "year must be four digits")
+        if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
+            report(where, "pages must look like 12--34")
+        if re.search(r"\\['\"`^~=.cuvH]", " ".join(fields.values())):
+            report(where, "write accented letters as Unicode (é), not LaTeX (\\'e)")
+        if "doi" in fields and not re.fullmatch(r"10\.\d{4,9}/\S+", fields["doi"]):
             report(
                 where,
-                f"bib key for '{name}' should be '{slug}' (or a joint key containing it, like msidh-mdsidh)",
+                "doi must be the bare DOI, e.g. 10.1007/978-3-030-03332-3_15 "
+                "(no https://doi.org/)",
             )
-        if "disc" in f and disc_problem(f["disc"]):
-            report(where, disc_problem(f["disc"]))
-        if "broken" in f:
-            year = bib.get(key, {}).get("year", "0")
-            if not re.fullmatch(r"\d{4}", f["broken"]):
-                report(where, "broken must be a four-digit year")
-            elif year.isdigit() and int(f["broken"]) < int(year):
-                report(where, f"broken {f['broken']} is before the paper's year {year}")
+        for u in {fields.get("url", "").rstrip("/"), fields.get("doi", "")} - {""}:
+            if u in urls:
+                report(where, f"same url or doi as [{urls[u]}]: duplicate entry?")
+            urls[u] = key
 
-for key in bib:
-    for part in key.split("-"):
-        if part not in used_keys.get(key, set()):
+    keys = list(bib)
+    for prev, key in zip(keys, keys[1:]):
+        if int(bib[key].get("year", 0) or 0) < int(bib[prev].get("year", 0) or 0):
             report(
                 f"references.bib [{key}]",
-                f"'{part}' is not a scheme in schemes.yml. references.bib holds only "
-                f"scheme papers; cite follow-up work with an ePrint link {see('bibliography')}",
+                f"entries must be in year order (comes after [{prev}])",
             )
+    return bib
 
-# --- index.md ------------------------------------------------------------
 
-index_text = (ROOT / "index.md").read_text(encoding="utf-8")
-for lst in LISTS:
-    if f'{{.scheme-list list="{lst}"}}' not in index_text:
-        report("index.md", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}')
-if "<!--" in index_text:
-    report("index.md", COMMENT)
+# --- schemes.yml ---------------------------------------------------------------
 
-# --- scheme pages --------------------------------------------------------
 
-pages = {lst: 0 for lst in LISTS}
-for path in sorted((ROOT / "schemes").rglob("*.md")):
-    rel = path.relative_to(ROOT).as_posix()
+def check_schemes(
+    text: str, bib: dict[str, dict[str, str]], report: Report
+) -> tuple[dict[str, list[Entry]], dict[str, set[str]]]:
+    """Check each line; return the entries of each list, and each list's page slugs."""
+    entries, problems = parse_schemes(text)
+    for lineno, msg in problems:
+        report(f"schemes.yml:{lineno}", msg)
+    schemes = {lst: [e for e in entries if e["list"] == lst] for lst in LISTS}
+
+    listed: dict[str, set[str]] = {lst: set() for lst in LISTS}
+    used_keys: dict[str, set[str]] = {}  # bib key -> slugs of its schemes
+    for lst, in_list in schemes.items():
+        for f in in_list:
+            where = f"schemes.yml:{f['line']}"
+            name, key, slug = f["name"], f["bib"], normalize(f["name"])
+            if lua_slug(name) != slug:
+                report(
+                    where,
+                    f"'{name}' has a letter site/filters/schemes.lua can't fold; add "
+                    "it to FOLD there and in site/tools/wiki.py",
+                )
+            if any(slug in listed[other] for other in LISTS):
+                report(where, f"'{name}' is listed twice")
+            listed[lst].add(slug)
+            used_keys.setdefault(key, set()).add(slug)
+            if key not in bib:
+                report(where, f"bib key '{key}' is not in references.bib")
+            elif slug not in key.split("-"):
+                report(
+                    where,
+                    f"bib key for '{name}' should be '{slug}' (or a joint key "
+                    "containing it, like msidh-mdsidh)",
+                )
+            problem = disc_problem(f["disc"]) if "disc" in f else None
+            if problem:
+                report(where, problem)
+            if "broken" in f:
+                year = bib.get(key, {}).get("year", "0")
+                if not re.fullmatch(r"\d{4}", f["broken"]):
+                    report(where, "broken must be a four-digit year")
+                elif year.isdigit() and int(f["broken"]) < int(year):
+                    report(
+                        where, f"broken {f['broken']} is before the paper's year {year}"
+                    )
+
+    for key in bib:
+        for part in key.split("-"):
+            if part not in used_keys.get(key, set()):
+                report(
+                    f"references.bib [{key}]",
+                    f"'{part}' is not a scheme in schemes.yml. references.bib holds "
+                    "only scheme papers; cite follow-up work with an ePrint link "
+                    + see("bibliography"),
+                )
+    return schemes, listed
+
+
+# --- index.md ------------------------------------------------------------------
+
+
+def check_index(text: str, report: Report) -> None:
+    for lst in LISTS:
+        if f'{{.scheme-list list="{lst}"}}' not in text:
+            report(
+                "index.md", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}'
+            )
+    if "<!--" in text:
+        report("index.md", COMMENT)
+
+
+# --- scheme pages --------------------------------------------------------------
+
+
+def check_sections(rel: str, body: str, report: Report) -> None:
+    for name in SECTIONS:
+        text = section_body(body, name)
+        if text is None:
+            continue  # reported with the section order
+        if not text:
+            report(
+                rel,
+                f"section '{name}' is empty: write it, or write TODO "
+                + see("page structure"),
+            )
+        elif unwritten(text):
+            if name == "Overview":
+                report(
+                    rel,
+                    "the Overview is required: replace its TODO with the Overview "
+                    + see("page structure"),
+                )
+            for para in paragraphs(text):
+                if not unwritten(para):
+                    report(
+                        rel,
+                        f"section '{name}' is not yet written, so it holds only "
+                        f"paragraphs that start with TODO; found "
+                        f"'{para.strip()[:40]}'. Once you write the section, delete "
+                        f"its TODO lines {see('page structure')}",
+                    )
+                    break
+        elif name == "Overview" and not citation_keys(text):
+            report(
+                rel,
+                "the Overview must cite the paper that introduces the scheme "
+                + see("citations"),
+            )
+        elif name == "Progress":
+            for para in paragraphs(text):
+                if not re.match(r"([-*+] |\s)", para):
+                    report(
+                        rel,
+                        "Progress holds bullets only (- ...); found "
+                        f"'{para.strip()[:40]}' {see('progress')}",
+                    )
+                    break
+
+
+def check_diagrams(rel: str, raw_body: str, report: Report) -> None:
+    """Diagrams, also those indented in a list: each needs a text alternative."""
+    blocks = re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"]|"[^"]*")*)\}', raw_body, re.M)
+    for n, block in enumerate(blocks, 1):
+        alt = re.search(r'fig-alt="([^"]*)"', block)
+        if not alt or not alt.group(1).strip():
+            report(
+                rel,
+                f"diagram {n} has no fig-alt text, which describes it to readers who "
+                f"cannot see it {see('math')}",
+            )
+        elif re.match(r"\s*TODO\b", alt.group(1)):
+            report(rel, f"diagram {n}: its fig-alt text is still TODO {see('math')}")
+
+
+def check_page(
+    root: Path,
+    path: Path,
+    bib: dict[str, dict[str, str]],
+    listed: dict[str, set[str]],
+    report: Report,
+) -> None:
+    rel = path.relative_to(root).as_posix()
     lst = path.parent.name
     text = path.read_text(encoding="utf-8")
 
@@ -262,13 +360,11 @@ for path in sorted((ROOT / "schemes").rglob("*.md")):
         report(rel, "filename must be lowercase letters and digits only")
 
     meta, body_start = frontmatter(text)
-    if lst in pages:
-        pages[lst] += 1
     if "draft" in meta:
         report(
             rel,
-            "remove `draft:` from the frontmatter: every page is published as it stands, and a section "
-            f"not yet written reads TODO {see('page structure')}",
+            "remove `draft:` from the frontmatter: every page is published as it "
+            f"stands, and a section not yet written reads TODO {see('page structure')}",
         )
     for field in ("title", "subtitle", "date"):
         if not meta.get(field):
@@ -284,7 +380,8 @@ for path in sorted((ROOT / "schemes").rglob("*.md")):
     if re.search(r"^>\s*Broken", text, re.M | re.I):
         report(
             rel,
-            "remove the hand-written 'Broken' banner: it is added from schemes.yml ('broken: YEAR')",
+            "remove the hand-written 'Broken' banner: it is added from schemes.yml "
+            "('broken: YEAR')",
         )
     if meta.get("subtitle") == "Expanded Name":
         report(rel, "subtitle is still the template's 'Expanded Name'")
@@ -306,8 +403,8 @@ for path in sorted((ROOT / "schemes").rglob("*.md")):
     if h2 != SECTIONS:
         report(
             rel,
-            f"sections must be {' / '.join(SECTIONS)}, found {' / '.join(h2) or 'none'} "
-            f"{see('page structure')}",
+            f"sections must be {' / '.join(SECTIONS)}, found "
+            f"{' / '.join(h2) or 'none'} {see('page structure')}",
         )
 
     for key in sorted(citation_keys(body) - set(bib)):
@@ -315,61 +412,12 @@ for path in sorted((ROOT / "schemes").rglob("*.md")):
             rel, f"cites [@{key}], which is not in references.bib {see('citations')}"
         )
 
-    for name in SECTIONS:
-        text = section_body(body, name)
-        if text is None:
-            continue  # reported above, with the section order
-        if not text:
-            report(
-                rel,
-                f"section '{name}' is empty: write it, or write TODO {see('page structure')}",
-            )
-        elif unwritten(text):
-            if name == "Overview":
-                report(
-                    rel,
-                    f"the Overview is required: replace its TODO with the Overview {see('page structure')}",
-                )
-            for para in paragraphs(text):
-                if not unwritten(para):
-                    report(
-                        rel,
-                        f"section '{name}' is not yet written, so it holds only paragraphs that start "
-                        f"with TODO; found '{para.strip()[:40]}'. Once you write the section, delete "
-                        f"its TODO lines {see('page structure')}",
-                    )
-                    break
-        elif name == "Overview" and not citation_keys(text):
-            report(
-                rel,
-                f"the Overview must cite the paper that introduces the scheme {see('citations')}",
-            )
-        elif name == "Progress":
-            for para in paragraphs(text):
-                if not re.match(r"([-*+] |\s)", para):
-                    report(
-                        rel,
-                        f"Progress holds bullets only (- ...); found '{para.strip()[:40]}' {see('progress')}",
-                    )
-                    break
-
-    # Diagrams, also those indented in a list: each needs a text alternative.
-    for n, block in enumerate(
-        re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"]|"[^"]*")*)\}', raw_body, re.M), 1
-    ):
-        alt = re.search(r'fig-alt="([^"]*)"', block)
-        if not alt or not alt.group(1).strip():
-            report(
-                rel,
-                f"diagram {n} has no fig-alt text, which describes it to readers who cannot see it {see('math')}",
-            )
-        elif re.match(r"\s*TODO\b", alt.group(1)):
-            report(rel, f"diagram {n}: its fig-alt text is still TODO {see('math')}")
+    check_sections(rel, body, report)
+    check_diagrams(rel, raw_body, report)
 
     if lst not in LISTS:
-        report(
-            rel, f"folder must be one of: {', '.join('schemes/' + l for l in LISTS)}"
-        )
+        folders = ", ".join("schemes/" + other for other in LISTS)
+        report(rel, f"folder must be one of: {folders}")
     elif path.stem not in listed[lst]:
         report(rel, f"not listed in schemes.yml under '{lst}' {see('adding a scheme')}")
 
@@ -377,58 +425,75 @@ for path in sorted((ROOT / "schemes").rglob("*.md")):
         if name in body and eprint not in body:
             report(rel, f"mentions {name} without linking https://{eprint}", warn=True)
 
-# --- every file Git would commit: emoji, .qmd files --------------------------
+
+# --- every file Git would commit: emoji, .qmd files ----------------------------
 
 
-def repo_files():
+def repo_files(root: Path) -> list[Path]:
     try:
         out = subprocess.run(
             [GIT, "ls-files", "-co", "--exclude-standard"],
-            cwd=ROOT,
+            cwd=root,
             capture_output=True,
             encoding="utf-8",
             check=True,
         ).stdout
-        return [ROOT / f for f in out.splitlines()]
-    except (
-        OSError,
-        subprocess.CalledProcessError,
-    ):  # no git: walk, skipping generated dirs
+        return [root / f for f in out.splitlines()]
+    except (OSError, subprocess.CalledProcessError):
+        # No git: walk the folder, skipping what is generated.
         skip = {".git", "docs", ".tikz-cache", "papers", "__pycache__"}
         return [
             p
-            for p in ROOT.rglob("*")
-            if p.is_file() and not skip & set(p.relative_to(ROOT).parts)
+            for p in root.rglob("*")
+            if p.is_file() and not skip & set(p.relative_to(root).parts)
         ]
 
 
-for path in repo_files():
-    if path.suffix == ".qmd" and path.is_file():
-        report(
-            path.relative_to(ROOT).as_posix(),
-            "rename it to .md: pages are Markdown files",
-        )
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (UnicodeDecodeError, OSError):
-        continue  # binary or unreadable
-    for lineno, line in enumerate(lines, 1):
-        hit = EMOJI.search(line)
-        if hit:
-            report(
-                f"{path.relative_to(ROOT).as_posix()}:{lineno}",
-                f"emoji U+{ord(hit.group()):04X} is not allowed",
-            )
+def check_files(root: Path, report: Report) -> None:
+    for path in repo_files(root):
+        rel = path.relative_to(root).as_posix()
+        if path.suffix == ".qmd" and path.is_file():
+            report(rel, "rename it to .md: pages are Markdown files")
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue  # binary or unreadable
+        for lineno, line in enumerate(lines, 1):
+            hit = EMOJI.search(line)
+            if hit:
+                report(
+                    f"{rel}:{lineno}", f"emoji U+{ord(hit.group()):04X} is not allowed"
+                )
 
-# --- summary -------------------------------------------------------------
 
-for w in warnings:
-    print(f"warning: {w}")
-for e in errors:
-    print(f"error:   {e}")
-for lst in LISTS:
-    print(
-        f"{lst}: {len(schemes[lst])} schemes listed, {pages[lst]} page{'' if pages[lst] == 1 else 's'}"
+# --- summary -------------------------------------------------------------------
+
+
+def main() -> None:
+    root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else wiki.ROOT
+    report = Report()
+    bib = check_bib((root / "references.bib").read_text(encoding="utf-8"), report)
+    schemes, listed = check_schemes(
+        (root / "schemes.yml").read_text(encoding="utf-8"), bib, report
     )
-print(f"lint: {len(errors)} error(s), {len(warnings)} warning(s).")
-sys.exit(1 if errors else 0)
+    check_index((root / "index.md").read_text(encoding="utf-8"), report)
+    pages = {lst: 0 for lst in LISTS}
+    for path in sorted((root / "schemes").rglob("*.md")):
+        if path.parent.name in pages:
+            pages[path.parent.name] += 1
+        check_page(root, path, bib, listed, report)
+    check_files(root, report)
+
+    for w in report.warnings:
+        print(f"warning: {w}")
+    for e in report.errors:
+        print(f"error:   {e}")
+    for lst in LISTS:
+        n, plural = pages[lst], "" if pages[lst] == 1 else "s"
+        print(f"{lst}: {len(schemes[lst])} schemes listed, {n} page{plural}")
+    print(f"lint: {len(report.errors)} error(s), {len(report.warnings)} warning(s).")
+    sys.exit(1 if report.errors else 0)
+
+
+if __name__ == "__main__":
+    main()

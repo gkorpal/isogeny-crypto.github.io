@@ -1,5 +1,7 @@
 cff-version: 1.2.0
-message: "If you reference this wiki in your research or documentation, please cite it using the following metadata."
+message: >-
+  If you reference this wiki in your research or documentation, please cite it
+  using the following metadata.
 title: "Isogeny-based Cryptography Wiki"
 type: software
 authors:
@@ -7,7 +9,8 @@ authors:
     given-names: "Gaurish"
 repository-code: "https://github.com/isogeny-crypto/isogeny-crypto.github.io"
 url: "https://isogeny-crypto.github.io"
-abstract: "A collaborative, accessible reference for isogeny-based cryptographic schemes."
+abstract: >-
+  A collaborative, accessible reference for isogeny-based cryptographic schemes.
 keywords:
   - cryptography
   - post-quantum

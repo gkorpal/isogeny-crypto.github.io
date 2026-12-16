@@ -174,7 +174,7 @@ These `##` sections, in this order:
 - Diagrams are optional. Add one only when the paper has a figure illustrating the protocol and it helps the reader.
 - Diagrams are ` ```{.tikz fig-alt="…"} ` blocks (syntax in [README](README.md#tikz)). `fig-alt` is required: a one- or two-sentence description for screen readers.
 - In TikZ, write symbols as the text does (`\mathfrak` works), and put every library in a single `\usetikzlibrary{…}` line.
-- Redraw the paper's figure faithfully. Don't rely on colour alone, because dark mode inverts it.
+- Redraw the paper's figure faithfully. Don't rely on color alone, because dark mode inverts it.
 
 ### 6.4 Links and citations
 
@@ -189,7 +189,7 @@ These `##` sections, in this order:
 | Command | Does |
 |---|---|
 | `npm run format` | Applies the layout, including the braces around titles |
-| `npm run verify-bib -- --fix` | Compares entries with Crossref (the published version) and applies the safe fixes: DOI, missing pages/volume/number, capitalisation. It lists anything else for you to decide. CI runs it, as advice, on the entries a PR changes. |
+| `npm run verify-bib -- --fix` | Compares entries with Crossref (the published version) and applies the safe fixes: DOI, missing pages/volume/number, capitalization. It lists anything else for you to decide. CI runs it, as advice, on the entries a PR changes. |
 | `npm run lint` | Checks everything else, including that every entry is used in `schemes.yml` |
 
 - **Key:** the scheme name in lowercase letters and digits (`poke`, `ksidh`). A paper introducing several schemes has one entry with a joint key (`msidh-mdsidh`).
@@ -198,7 +198,7 @@ These `##` sections, in this order:
 - **Venues:** short names (`CRYPTO`, `EUROCRYPT`, `PKC`, …). Put volume and number in their own fields.
 - **Year:** the conference year, even if the proceedings appeared later. For journals, the publication year.
 - **Authors:** as Crossref lists them, in "First Last" order, with accented letters as Unicode (`Péter`, not `P{\'e}ter`).
-- **Title:** as Crossref writes it, capitalisation included. Don't add braces: `npm run format` wraps each title in one pair (`title = {{...}}`), so it renders exactly as written instead of being lowercased by Pandoc.
+- **Title:** as Crossref writes it, capitalization included. Don't add braces: `npm run format` wraps each title in one pair (`title = {{...}}`), so it renders exactly as written instead of being lowercased by Pandoc.
 - **URL:** the IACR ePrint page if there is one, otherwise the DOI link. The lint flags duplicate URLs and DOIs.
 - **DOI:** the bare DOI of the published version (`doi = {10.1007/978-3-030-03332-3_15}`). For a paper accepted but not yet in proceedings, leave it out; once the proceedings appear, `npm run verify-bib -- --fix <key>` adds it with the pages.
 

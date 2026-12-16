@@ -1,6 +1,6 @@
 """Check the links that leave the wiki, in the built site (docs/, or the folder given).
 
-  make check-external                           (after make build; not part of make test)
+  make check-external        (after make build; not part of make test)
   python3 site/tools/check_external.py docs --report links.md
 
 Links rot: the home page and the bibliography link to many outside sites.
@@ -35,24 +35,27 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
 
+# A link's verdict, "ok", "dead" or "unchecked", and the reason.
+Result = tuple[str, str]
+
 USER_AGENT = "Mozilla/5.0 (compatible; wiki-link-check)"
 DEAD_STATUS = {404, 410}
 
 
 class Links(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.links = []
+        self.links: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         href = dict(attrs).get("href")
         if tag == "a" and href and urlsplit(href).scheme in ("http", "https"):
             self.links.append(urldefrag(href)[0])
 
 
-def external_links(site):
+def external_links(site: Path) -> dict[str, list[str]]:
     """{url: [pages it is on]}."""
-    found = defaultdict(list)
+    found: defaultdict[str, list[str]] = defaultdict(list)
     for page in sorted(Path(site).rglob("*.html")):
         parser = Links()
         parser.feed(page.read_text(encoding="utf-8"))
@@ -62,17 +65,20 @@ def external_links(site):
     return dict(found)
 
 
-def request(url, method, timeout):
+def request(url: str, method: str, timeout: float) -> int:
     req = urllib.request.Request(
         url, method=method, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    # Only http(s): Links keeps no other link, and urllib follows no redirect
+    # to file:.
+    with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310
         if method == "GET":
             r.read(1024)
-        return r.status
+        status: int = r.status
+        return status
 
 
-def visit(url, timeout):
+def visit(url: str, timeout: float) -> Result:
     """("ok" | "dead" | "unchecked", reason)."""
     try:
         try:
@@ -98,14 +104,19 @@ def visit(url, timeout):
         return "unchecked", str(e)[:80]
 
 
-def check(links, timeout=20.0, delay=1.0, workers=8):
+def check(
+    links: dict[str, list[str]],
+    timeout: float = 20.0,
+    delay: float = 1.0,
+    workers: int = 8,
+) -> dict[str, Result]:
     """{url: (verdict, reason)}, visiting each site's links one at a time."""
-    by_host = defaultdict(list)
+    by_host: defaultdict[str, list[str]] = defaultdict(list)
     for url in links:
         by_host[urlsplit(url).netloc.lower()].append(url)
-    results = {}
+    results: dict[str, Result] = {}
 
-    def one_host(urls):
+    def one_host(urls: list[str]) -> None:
         for i, url in enumerate(urls):
             if i:
                 time.sleep(delay)
@@ -116,11 +127,12 @@ def check(links, timeout=20.0, delay=1.0, workers=8):
     return results
 
 
-def report(links, results):
+def report(links: dict[str, list[str]], results: dict[str, Result]) -> tuple[str, bool]:
     dead = sorted(u for u, (v, _) in results.items() if v == "dead")
     unchecked = sorted(u for u, (v, _) in results.items() if v == "unchecked")
     lines = [
-        f"Checked {len(results)} external links: {len(dead)} dead, {len(unchecked)} could not be checked.",
+        f"Checked {len(results)} external links: {len(dead)} dead, "
+        f"{len(unchecked)} could not be checked.",
         "",
     ]
     for title, urls, note in (
@@ -145,10 +157,10 @@ def report(links, results):
     return "\n".join(lines), bool(dead)
 
 
-def main():
+def main() -> None:
     from wiki import ROOT
 
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("site", nargs="?", default=str(ROOT / "docs"))
     ap.add_argument("--report", help="also write the report to this file")
     args = ap.parse_args()

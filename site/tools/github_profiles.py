@@ -41,7 +41,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or wiki.REPO
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 
 
-def latest_commits():
+def latest_commits() -> dict[str, str]:
     """{author email, lowercased: the hash of their latest commit to a scheme page}.
 
     Renamed pages stay under schemes/, so their old paths are covered too."""
@@ -51,21 +51,22 @@ def latest_commits():
         encoding="utf-8",
         check=True,
     ).stdout
-    commits = {}
+    commits: dict[str, str] = {}
     for line in log.splitlines():
         email, _, sha = line.partition("\t")
         commits.setdefault(email.lower(), sha)
     return commits
 
 
-def login_of(sha, headers):
+def login_of(sha: str, headers: dict[str, str]) -> str | None:
     """The GitHub username that made the commit, or None."""
     req = urllib.request.Request(
         f"https://api.github.com/repos/{REPO}/commits/{sha}", headers=headers
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            author = json.load(response).get("author") or {}
+        # Only https://api.github.com.
+        with urllib.request.urlopen(req, timeout=30) as response:  # nosec B310
+            author: dict[str, str] = json.load(response).get("author") or {}
     except urllib.error.HTTPError as e:
         if e.code in (404, 422):  # GitHub doesn't have this commit
             return None
@@ -80,14 +81,14 @@ def login_of(sha, headers):
     return login
 
 
-def main():
+def main() -> None:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "isogeny-crypto-wiki-build",
     }
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
-    found = {}
+    found: dict[str, str] = {}
     commits = latest_commits()
     try:
         for email, sha in commits.items():
@@ -96,14 +97,14 @@ def main():
                 found[email] = login
     except (urllib.error.URLError, OSError, ValueError) as e:
         print(
-            f"github_profiles: warning: stopped after {len(found)} of {len(commits)} authors, "
-            f"so the rest are credited by their git names: {e}",
+            f"github_profiles: warning: stopped after {len(found)} of {len(commits)} "
+            f"authors, so the rest are credited by their git names: {e}",
             file=sys.stderr,
         )
     OUT.write_text(json.dumps(found, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(
-        f"github_profiles: {len(found)} of {len(commits)} author emails matched to GitHub "
-        f"accounts; written to {OUT.name}."
+        f"github_profiles: {len(found)} of {len(commits)} author emails matched to "
+        f"GitHub accounts; written to {OUT.name}."
     )
 
 

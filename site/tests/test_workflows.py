@@ -8,10 +8,11 @@ it, so each workflow in .github/workflows/ holds copies, and this checks them:
 
   * every container image is DEBIAN_IMAGE, and every workflow has one, so
     each job runs on the reference platform;
-  * every package a workflow installs with apt-get is in DEBIAN_PACKAGES or
-    DEBIAN_PACKAGES_GITHUB;
-  * the build (build.yml) installs exactly DEBIAN_PACKAGES, so CI builds with
-    the toolchain the docs list.
+  * every package a workflow installs with apt-get is in DEBIAN_PACKAGES,
+    DEBIAN_PACKAGES_GITHUB or DEBIAN_PACKAGES_CODE;
+  * the build (build.yml) installs exactly DEBIAN_PACKAGES and
+    DEBIAN_PACKAGES_CODE, so CI builds with the toolchain the docs list, and
+    runs `make test lint-code`, so every push checks the code too.
 
 The check must pass on the repository's files. Then each case changes one
 thing in a copy of the text, and the check must fail with that case's
@@ -28,7 +29,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 BUILD = "build.yml"
 
 
-def makefile_vars(text):
+def makefile_vars(text: str) -> dict[str, str]:
     """{name: value} for the simple `NAME = value` lines, joining continued lines."""
     text = text.replace("\\\n", " ")
     return {
@@ -37,18 +38,22 @@ def makefile_vars(text):
     }
 
 
-def installed(line):
-    """The packages on an `apt-get install` line: its words after `install`, without options or redirection."""
+def installed(line: str) -> list[str]:
+    """The packages on an `apt-get install` line: its words after `install`,
+    without options or redirection."""
     words = line.split("install", 1)[1].split(">")[0].split()
     return [w for w in words if not w.startswith("-")]
 
 
-def check(makefile, workflows):
-    """Problems found, given the Makefile's text and {file name: text} of the workflows."""
+def check(makefile: str, workflows: dict[str, str]) -> list[str]:
+    """Problems found, given the Makefile's text and {file name: text} of the
+    workflows."""
     pins = makefile_vars(makefile)
     image = pins.get("DEBIAN_IMAGE", "")
     packages = pins.get("DEBIAN_PACKAGES", "").split()
-    allowed = set(packages) | set(pins.get("DEBIAN_PACKAGES_GITHUB", "").split())
+    code = pins.get("DEBIAN_PACKAGES_CODE", "").split()
+    github = pins.get("DEBIAN_PACKAGES_GITHUB", "").split()
+    allowed = set(packages) | set(code) | set(github)
     problems = []
     if not image or not packages:
         problems.append("the Makefile has no DEBIAN_IMAGE or DEBIAN_PACKAGES")
@@ -65,23 +70,28 @@ def check(makefile, workflows):
                 problems.append(
                     f"{name}: image {found} is not the Makefile's DEBIAN_IMAGE, {image}"
                 )
-        for line in re.findall(r"apt-get install.*", text):
+        joined = re.sub(r"\\\n\s*", " ", text)  # a command continued over lines
+        for line in re.findall(r"apt-get install.*", joined):
             got = installed(line)
             for p in got:
                 if p not in allowed:
                     problems.append(
-                        f"{name}: installs {p}, which is in neither DEBIAN_PACKAGES nor "
-                        "DEBIAN_PACKAGES_GITHUB in the Makefile"
+                        f"{name}: installs {p}, which is in none of "
+                        "DEBIAN_PACKAGES, DEBIAN_PACKAGES_GITHUB and "
+                        "DEBIAN_PACKAGES_CODE in the Makefile"
                     )
-            if name == BUILD and sorted(got) != sorted(packages):
+            if name == BUILD and sorted(got) != sorted(packages + code):
                 problems.append(
-                    f"{name}: installs {' '.join(got)}, not the Makefile's DEBIAN_PACKAGES, "
-                    f"{' '.join(packages)}"
+                    f"{name}: installs {' '.join(got)}, not the Makefile's "
+                    f"DEBIAN_PACKAGES and DEBIAN_PACKAGES_CODE, "
+                    f"{' '.join(packages + code)}"
                 )
+        if name == BUILD and not re.search(r"\bmake test lint-code\b", text):
+            problems.append(f"{name}: doesn't run `make test lint-code`")
     return problems
 
 
-def main():
+def main() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     workflows = {p.name: p.read_text(encoding="utf-8") for p in WORKFLOWS.glob("*.yml")}
     failed = 0
@@ -91,9 +101,8 @@ def main():
         print(f"FAIL  {p}")
     failed += bool(problems)
     if not problems:
-        print(
-            f"ok    the workflows ({', '.join(sorted(workflows))}) match the Makefile's pins"
-        )
+        names = ", ".join(sorted(workflows))
+        print(f"ok    the workflows ({names}) match the Makefile's pins")
 
     build = workflows.get(BUILD, "")
     image = makefile_vars(makefile).get("DEBIAN_IMAGE", "")
@@ -115,13 +124,25 @@ def main():
             "unlisted package",
             makefile,
             {**workflows, BUILD: build.replace(" dvisvgm", " dvisvgm curl", 1)},
-            "installs curl, which is in neither",
+            "installs curl, which is in none of",
         ),
         (
             "package missing from the build",
             makefile,
             {**workflows, BUILD: build.replace(" dvisvgm", "", 1)},
             "not the Makefile's DEBIAN_PACKAGES",
+        ),
+        (
+            "code check missing from the build",
+            makefile,
+            {**workflows, BUILD: build.replace(" codespell", "", 1)},
+            "not the Makefile's DEBIAN_PACKAGES",
+        ),
+        (
+            "build doesn't run lint-code",
+            makefile,
+            {**workflows, BUILD: build.replace("make test lint-code", "make test", 1)},
+            "doesn't run `make test lint-code`",
         ),
         (
             "package added to the Makefile only",
@@ -140,7 +161,8 @@ def main():
             print(f"ok    {label}: caught")
         else:
             print(
-                f"FAIL  {label}: expected a message containing {expect!r}, got {problems}"
+                f"FAIL  {label}: expected a message containing {expect!r}, "
+                f"got {problems}"
             )
             failed += 1
 

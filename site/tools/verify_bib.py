@@ -37,12 +37,16 @@ import subprocess
 import sys
 import unicodedata
 import urllib.error
+from collections.abc import Iterator
 
 import wiki
-from format_bib import format_items, parse
+from format_bib import BibEntry, format_items, parse
+
+# (level, message, fix): a fix is (field, new value), or None.
+Finding = tuple[str, str, tuple[str, str] | None]
 
 
-def bib_authors(fields):
+def bib_authors(fields: dict[str, str]) -> list[str]:
     return [
         a.strip()
         for a in re.split(r"\s+and\s+", wiki.clean(fields.get("author", "")))
@@ -50,23 +54,25 @@ def bib_authors(fields):
     ]
 
 
-def _nfc(s):
+def _nfc(s: str) -> str:
     return unicodedata.normalize("NFC", s)
 
 
-def compare_authors(ours, theirs, level):
-    """theirs: [(full name, family name)]. Yields (level, message, fix)."""
+def compare_authors(
+    ours: list[str], theirs: list[tuple[str, str]], level: str
+) -> Iterator[Finding]:
+    """theirs: [(full name, family name)]."""
     if len(ours) != len(theirs):
-        yield level, f"{len(ours)} authors, source has {len(theirs)}: " + "; ".join(
-            f for f, _ in theirs
-        ), None
+        names = "; ".join(f for f, _ in theirs)
+        yield level, f"{len(ours)} authors, source has {len(theirs)}: {names}", None
         return
     if sorted(map(wiki.fold, ours)) == sorted(wiki.fold(f) for f, _ in theirs) and [
         wiki.fold(a) for a in ours
     ] != [wiki.fold(f) for f, _ in theirs]:
         yield level, "author order differs: " + "; ".join(f for f, _ in theirs), None
         return
-    fixed, changes = list(ours), []
+    fixed: list[str] = list(ours)
+    changes: list[str] = []
     for i, (mine, (full, family)) in enumerate(zip(ours, theirs)):
         if _nfc(mine) == _nfc(full) or re.sub(r"\W", "", mine) == re.sub(
             r"\W", "", full
@@ -76,7 +82,11 @@ def compare_authors(ours, theirs, level):
             fixed[i] = full
             changes.append(f"'{mine}' -> '{full}'")
         elif wiki.fold(mine) == wiki.fold(full):
-            yield "note", f"author {i + 1}: '{mine}', source writes '{full}' (accents)", None
+            yield (
+                "note",
+                f"author {i + 1}: '{mine}', source writes '{full}' (accents)",
+                None,
+            )
         elif family and wiki.fold(mine).endswith(wiki.fold(family)):
             if wiki.fold(mine)[:1] != wiki.fold(full)[:1]:
                 yield "note", f"author {i + 1}: '{mine}', source writes '{full}'", None
@@ -90,7 +100,7 @@ def compare_authors(ours, theirs, level):
         )
 
 
-def compare_title(title, theirs, level):
+def compare_title(title: str, theirs: str, level: str) -> Iterator[Finding]:
     if wiki.fold(title) != wiki.fold(theirs):
         yield level, f"title differs: source has '{wiki.clean(theirs)}'", None
     elif level == "diff":
@@ -99,8 +109,10 @@ def compare_title(title, theirs, level):
             yield "fix", f"title capitalization: '{cased}'", ("title", cased)
 
 
-def check_crossref(etype, fields, work):
-    """Yield (level, message, fix) comparing an entry with its Crossref record."""
+def check_crossref(
+    etype: str, fields: dict[str, str], work: wiki.Work
+) -> Iterator[Finding]:
+    """Compare an entry with its Crossref record."""
     yield from compare_authors(bib_authors(fields), wiki.crossref_authors(work), "diff")
     yield from compare_title(fields.get("title", ""), wiki.full_title(work), "diff")
 
@@ -125,8 +137,8 @@ def check_crossref(etype, fields, work):
                 yield "diff", f"{name} {fields[name]}, Crossref has {work[key]}", None
 
 
-def check_entry(etype, key, fields):
-    """Yield (level, message, fix) for one entry."""
+def check_entry(etype: str, fields: dict[str, str]) -> Iterator[Finding]:
+    """Check one entry."""
     doi = fields.get("doi")
     if not doi:
         m = wiki.DOI_RE.search(fields.get("url", ""))
@@ -142,13 +154,16 @@ def check_entry(etype, key, fields):
         work, status = wiki.find_doi(
             fields.get("title", ""), bib_authors(fields), etype, year
         )
-        if status == "match":
-            yield "fix", f"add doi = {{{work['DOI']}}} (same title and first author)", (
-                "doi",
-                work["DOI"],
+        if work and status == "match":
+            found = work["DOI"]
+            yield (
+                "fix",
+                f"add doi = {{{found}}} (same title and first author)",
+                ("doi", found),
             )
-        elif status == "check":
-            yield "note", f"possibly doi {work['DOI']}: {wiki.clean(wiki.full_title(work))}", None
+        elif work and status == "check":
+            title = wiki.clean(wiki.full_title(work))
+            yield "note", f"possibly doi {work['DOI']}: {title}", None
             work = None
     if work:
         yield from check_crossref(etype, fields, work)
@@ -168,8 +183,8 @@ def check_entry(etype, key, fields):
         yield "note", "not found in Crossref, and the url is not an ePrint", None
 
 
-def changed_keys(base):
-    """Keys whose entry is new or different from references.bib at git revision base."""
+def changed_keys(base: str) -> set[str] | None:
+    """Keys whose entry is new or differs from references.bib at git revision base."""
     try:
         old = subprocess.run(
             [wiki.GIT, "show", f"{base}:references.bib"],
@@ -183,17 +198,17 @@ def changed_keys(base):
             f"verify_bib: can't read references.bib at '{base}'; checking every entry"
         )
         return None
-    before = {it[2]: (it[1], it[3]) for it in parse(old) if it[0] == "entry"}
+    before = {it.key: it for it in parse(old) if isinstance(it, BibEntry)}
     return {
-        it[2]
+        it.key
         for it in parse(wiki.BIB.read_text(encoding="utf-8"))
-        if it[0] == "entry" and before.get(it[2]) != (it[1], it[3])
+        if isinstance(it, BibEntry) and before.get(it.key) != it
     }
 
 
-def main():
+def main() -> int:
     ap = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0],
+        description=(__doc__ or "").split("\n\n")[0],
         epilog="Details: see the top of site/tools/verify_bib.py.",
     )
     ap.add_argument("keys", nargs="*", help="only check these references.bib keys")
@@ -213,13 +228,12 @@ def main():
     args = ap.parse_args()
     wiki.USE_CACHE = not args.no_cache
 
-    items = [list(it) for it in parse(wiki.BIB.read_text(encoding="utf-8"))]
-    entries = [it for it in items if it[0] == "entry"]
-    keys = {it[2] for it in entries}
-    if set(args.keys) - keys:
-        sys.exit(
-            f"verify_bib: no such key(s): {', '.join(sorted(set(args.keys) - keys))}"
-        )
+    items = list(parse(wiki.BIB.read_text(encoding="utf-8")))
+    entries = [it for it in items if isinstance(it, BibEntry)]
+    keys = {it.key for it in entries}
+    unknown = set(args.keys) - keys
+    if unknown:
+        sys.exit(f"verify_bib: no such key(s): {', '.join(sorted(unknown))}")
     selected = set(args.keys) or keys
     if args.changed:
         changed = changed_keys(args.changed)
@@ -230,13 +244,13 @@ def main():
                 return 0
 
     counts = {"fix": 0, "diff": 0, "note": 0}
-    differ = []
+    differ: list[str] = []
     for item in entries:
-        _, etype, key, field_list = item
+        key = item.key
         if key not in selected:
             continue
-        fields = dict(field_list)
-        findings = list(check_entry(etype, key, fields))
+        fields = dict(item.fields)
+        findings = list(check_entry(item.type, fields))
         if not findings:
             continue
         print(f"[{key}]")
@@ -244,29 +258,30 @@ def main():
             counts[level] += 1
             if level == "diff" and key not in differ:
                 differ.append(key)
-            if level == "fix" and args.fix:
+            if level == "fix" and args.fix and fix:
                 fields[fix[0]] = fix[1]
                 level = "fixed"
             print(f"  {level:<5}  {message}")
         if args.fix:
-            item[3] = list(fields.items())
+            item.fields = list(fields.items())
 
     if args.fix and counts["fix"]:
         wiki.BIB.write_text(format_items(items), encoding="utf-8")
-    print(
-        f"\nverify_bib: {len(selected)} entries checked: {counts['diff']} diff, {counts['note']} note, "
-        + (
-            f"{counts['fix']} fixed."
-            if args.fix
-            else f"{counts['fix']} fix"
-            + (" (apply with --fix)." if counts["fix"] else ".")
+    if args.fix:
+        fixes = f"{counts['fix']} fixed."
+    else:
+        fixes = f"{counts['fix']} fix" + (
+            " (apply with --fix)." if counts["fix"] else "."
         )
+    print(
+        f"\nverify_bib: {len(selected)} entries checked: {counts['diff']} diff, "
+        f"{counts['note']} note, {fixes}"
     )
     if args.changed and differ:
+        verb = "differs" if len(differ) == 1 else "differ"
         print(
-            f"verify_bib: warning: {', '.join(differ)} {'differs' if len(differ) == 1 else 'differ'} "
-            f"from Crossref; the reviewer decides "
-            f"(see {wiki.DOCS['bibliography']})."
+            f"verify_bib: warning: {', '.join(differ)} {verb} from Crossref; the "
+            f"reviewer decides (see {wiki.DOCS['bibliography']})."
         )
         return 0
     return 1 if counts["diff"] else 0
@@ -276,10 +291,11 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except urllib.error.URLError as e:
-        # With --changed (CI, make test) the check is advisory: don't fail on an outage.
+        # With --changed (CI, make test) the check is advice: an outage isn't a failure.
+        advice = "--changed" in sys.argv
         print(
-            f"verify_bib: {'warning: ' if '--changed' in sys.argv else ''}network error ({e}); "
+            f"verify_bib: {'warning: ' if advice else ''}network error ({e}); "
             "try again later.",
             file=sys.stderr,
         )
-        sys.exit(0 if "--changed" in sys.argv else 1)
+        sys.exit(0 if advice else 1)

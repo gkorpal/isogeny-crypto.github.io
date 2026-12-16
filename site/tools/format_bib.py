@@ -12,6 +12,8 @@ Entry order and `%` comment lines are preserved.
 """
 
 import re
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 
 from wiki import BIB, strip_braces
 
@@ -30,92 +32,133 @@ FIELD_ORDER = [
 ]
 
 
-def parse(text):
-    """Yield ("text", str) chunks and ("entry", type, key, [(name, value)]) entries."""
+@dataclass
+class Text:
+    """What lies between entries: blank lines and % comments."""
+
+    text: str
+
+
+@dataclass
+class BibEntry:
+    """One entry: @type{key, name = {value}, ...}, its fields in the file's order."""
+
+    type: str
+    key: str
+    fields: list[tuple[str, str]]
+
+
+Item = Text | BibEntry
+
+FIELD = re.compile(r"\s*(\w+)\s*=\s*")
+BARE = re.compile(r"[^,}\s]+")
+COMMA = re.compile(r"\s*,?")
+CLOSE = re.compile(r"\s*\}")
+
+
+def unclosed(key: str) -> SystemExit:
+    return SystemExit(
+        f"format_bib: entry '{key}' isn't closed: check its braces and quotes"
+    )
+
+
+def braced_value(text: str, i: int, key: str) -> tuple[str, int]:
+    """The value starting at text[i], '{' or '"', and the position after it.
+    {...} ends at the matching brace; "..." at the first quote outside braces."""
+    quoted = text[i] == '"'
+    depth, j = (0 if quoted else 1), i + 1
+    while j < len(text):
+        c = text[j]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        if (depth == 0 and not quoted and c == "}") or (
+            quoted and c == '"' and depth == 0
+        ):
+            return text[i + 1 : j], j + 1
+        j += 1
+    raise unclosed(key)
+
+
+def parse(text: str) -> Iterator[Item]:
+    """The file as Text chunks and BibEntry entries, in order."""
     pos = 0
     for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s]+)\s*,", text):
         if m.start() < pos:
             continue
-        yield ("text", text[pos : m.start()])
+        yield Text(text[pos : m.start()])
+        key = m.group(2)
         i, fields = m.end(), []
-        while True:
-            f = re.compile(r"\s*(\w+)\s*=\s*").match(text, i)
-            if not f:
-                break
+        while f := FIELD.match(text, i):
             name, i = f.group(1), f.end()
+            if i >= len(text):
+                raise unclosed(key)
             if text[i] in '{"':
-                # {...} ends at the matching brace; "..." at the first quote outside braces
-                quoted, depth, j = text[i] == '"', 0, i + 1
-                if not quoted:
-                    depth = 1
-                while True:
-                    c = text[j]
-                    if c == "{":
-                        depth += 1
-                    elif c == "}":
-                        depth -= 1
-                    if (depth == 0 and not quoted and c == "}") or (
-                        quoted and c == '"' and depth == 0
-                    ):
-                        break
-                    j += 1
-                value, i = text[i + 1 : j], j + 1
+                value, i = braced_value(text, i, key)
             else:
-                v = re.compile(r"[^,}\s]+").match(text, i)
+                v = BARE.match(text, i)
+                if not v:
+                    raise unclosed(key)
                 value, i = v.group(0), v.end()
             fields.append((name.lower(), value))
-            c = re.compile(r"\s*,?").match(text, i)
-            i = c.end()
-        end = re.compile(r"\s*\}").match(text, i)
+            comma = COMMA.match(text, i)  # always matches, perhaps empty
+            i = comma.end() if comma else i
+        end = CLOSE.match(text, i)
         if not end:
-            raise SystemExit(f"format_bib: can't parse entry '{m.group(2)}'")
+            raise unclosed(key)
         pos = end.end()
-        yield ("entry", m.group(1).lower(), m.group(2), fields)
-    yield ("text", text[pos:])
+        yield BibEntry(m.group(1).lower(), key, fields)
+    yield Text(text[pos:])
 
 
-def protect_title(title):
-    """'{CSIDH}: An Efficient ...' -> '{CSIDH: An Efficient ...}': one pair of braces
-    around the whole title, none inside it except in $maths$."""
+def protect_title(title: str) -> str:
+    """'{CSIDH}: An Efficient ...' -> '{CSIDH: An Efficient ...}': one pair of
+    braces around the whole title, none inside it except in $maths$."""
     return "{" + strip_braces(title).strip() + "}"
 
 
-def format_entry(etype, key, fields):
-    """One entry as text; fields is a list of (name, value)."""
+def format_entry(entry: BibEntry) -> str:
+    """One entry as text, in the canonical layout."""
     rank = {n: i for i, n in enumerate(FIELD_ORDER)}
     lines = []
-    for name, value in sorted(fields, key=lambda f: (rank.get(f[0], len(rank)), f[0])):
+    for name, value in sorted(
+        entry.fields, key=lambda f: (rank.get(f[0], len(rank)), f[0])
+    ):
         value = re.sub(r"\s+", " ", value).strip()
         if name == "pages":
             value = re.sub(r"^(\d+)\s*-+\s*(\d+)$", r"\1--\2", value)
         if name == "title":
             value = protect_title(value)
         lines.append(f"  {name} = {{{value}}}")
-    return f"@{etype}{{{key},\n" + ",\n".join(lines) + "\n}"
+    return f"@{entry.type}{{{entry.key},\n" + ",\n".join(lines) + "\n}"
 
 
-def format_items(items):
-    """Text of a whole file from parse() items (entries may be edited in between)."""
+def format_items(items: Iterable[Item]) -> str:
+    """Text of a whole file from parse()'s items (entries may be edited in between)."""
     blocks = []
     for item in items:
-        if item[0] == "text":
-            chunk = "\n".join(l.rstrip() for l in item[1].strip().splitlines())
+        if isinstance(item, Text):
+            lines = item.text.strip().splitlines()
+            chunk = "\n".join(line.rstrip() for line in lines)
             if chunk:
                 blocks.append(chunk)
         else:
-            blocks.append(format_entry(*item[1:]))
+            blocks.append(format_entry(item))
     return "\n\n".join(blocks) + "\n"
 
 
-def format_bib(text):
+def format_bib(text: str) -> str:
     return format_items(parse(text))
 
 
-if __name__ == "__main__":
+def main() -> None:
     original = BIB.read_text(encoding="utf-8")
     formatted = format_bib(original)
     BIB.write_text(formatted, encoding="utf-8")
-    print(
-        "format_bib: references.bib "
-        + ("unchanged." if formatted == original else "reformatted.")
-    )
+    state = "unchanged." if formatted == original else "reformatted."
+    print(f"format_bib: references.bib {state}")
+
+
+if __name__ == "__main__":
+    main()

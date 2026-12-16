@@ -5,7 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Schemes must meet the criteria in [CONTRIBUTING.md §2](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md#2-scope): peer-reviewed, named, new or modified.
+        Schemes must meet the criteria in CONTRIBUTING.md, *Scope*: peer-reviewed,
+        named, new or modified.
+        <https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md#2-scope>
   - type: input
     id: name
     attributes:
@@ -27,7 +29,8 @@ body:
     id: paper
     attributes:
       label: Introducing paper
-      description: Venue and year of the peer-reviewed publication, plus an ePrint or DOI link.
+      description: >-
+        Venue and year of the peer-reviewed publication, plus an ePrint or DOI link.
       placeholder: ASIACRYPT 2024, https://eprint.iacr.org/2024/760
     validations:
       required: true
@@ -44,7 +47,9 @@ body:
     id: fix
     attributes:
       label: Who adds it?
-      description: Adding a scheme means its schemes.yml line and its references.bib entry. `make add-scheme` writes both.
+      description: >-
+        Adding a scheme means its schemes.yml line and its references.bib entry.
+        `make add-scheme` writes both.
       options:
         - I'll add it myself, in a pull request
         - Please add it for me

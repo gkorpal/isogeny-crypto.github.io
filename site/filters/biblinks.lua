@@ -17,7 +17,9 @@ local function urls(meta)
     local refs = pandoc.read(f:read("a"), "bibtex").meta.references or {}
     f:close()
     for _, ref in ipairs(refs) do
-      if ref.url then found[pandoc.utils.stringify(ref.id)] = pandoc.utils.stringify(ref.url) end
+      if ref.url then
+        found[pandoc.utils.stringify(ref.id)] = pandoc.utils.stringify(ref.url)
+      end
     end
   end
   return found

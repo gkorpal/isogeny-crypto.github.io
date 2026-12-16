@@ -46,7 +46,7 @@ STATUS = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    def answer(self, body):
+    def answer(self, body: bool) -> None:
         path = self.path
         if path == "/moved":
             self.send_response(301)
@@ -63,20 +63,21 @@ class Handler(BaseHTTPRequestHandler):
         if body:
             self.wfile.write(b"ok")
 
-    def do_HEAD(self):
+    def do_HEAD(self) -> None:
         self.answer(False)
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         self.answer(True)
 
-    def log_message(self, *args):
+    def log_message(self, format: str, *args: object) -> None:
         pass
 
 
-def free_port():
+def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+        port: int = s.getsockname()[1]
+        return port
 
 
 EXPECTED = {
@@ -92,7 +93,7 @@ EXPECTED = {
 }
 
 
-def main():
+def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
@@ -119,9 +120,8 @@ def main():
         got, reason = results.get(url, ("missing", ""))
         ok = got == want
         failures += not ok
-        print(
-            f"{'ok  ' if ok else 'FAIL'}  {url.replace(base, '') or url}: {got} ({reason})"
-        )
+        shown = url.replace(base, "") or url
+        print(f"{'ok  ' if ok else 'FAIL'}  {shown}: {got} ({reason})")
         if not ok:
             print(f"        expected {want}")
 

@@ -31,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -41,7 +42,14 @@ from build import READER, ROOT  # noqa: E402
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 PANDOC = os.environ.get("PANDOC", "pandoc")
 TEMPLATE = (TESTS.parent / "template.html").read_text(encoding="utf-8")
-THEME_SCRIPT = re.search(r"<head>.*?<script>(.*?)</script>", TEMPLATE, re.S).group(1)
+THEME = re.search(r"<head>.*?<script>(.*?)</script>", TEMPLATE, re.S)
+if not THEME:
+    sys.exit("test_html: site/template.html has no <script> in its <head>")
+THEME_SCRIPT = THEME.group(1)
+# {page's path in the site: its HTML}
+Pages = dict[str, str]
+# What a script element is: (in <head>, its src, its text)
+Script = tuple[bool, str | None, str]
 
 VOID = {
     "area",
@@ -58,8 +66,8 @@ VOID = {
     "track",
     "wbr",
 }
-# What Pandoc's HTML5 writer and site/template.html produce, outside <svg> and <math>.
-# Media (<video>, <audio>, <iframe>, <embed>, <object>) is left out on purpose.
+# What Pandoc's HTML5 writer and site/template.html produce, outside <svg> and
+# <math>. Media (<video>, <audio>, <iframe>, <embed>, <object>) is left out on purpose.
 ELEMENTS = {
     "html",
     "head",
@@ -145,22 +153,21 @@ PANDOC_STYLE = re.compile(
 
 
 class Checker(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.problems = []
-        self.stack = []
+        self.problems: list[str] = []
+        self.stack: list[str] = []
         self.foreign = 0  # depth inside <svg> or <math>
-        self.scripts = []  # (in head, src, text)
+        self.scripts: list[Script] = []
         self.in_head = False
-        self.in_script = None
+        self.in_script: Script | None = None  # the script being read
 
-    def where(self):
+    def where(self) -> str:
         return f"line {self.getpos()[0]}"
 
-    def handle_decl(self, decl):
-        self.doctype = decl
-
-    def start(self, tag, attrs, closed):
+    def start(
+        self, tag: str, attrs: list[tuple[str, str | None]], closed: bool
+    ) -> None:
         names = [n for n, _ in attrs]
         twice = sorted({n for n in names if names.count(n) > 1})
         if twice:
@@ -194,7 +201,7 @@ class Checker(HTMLParser):
             if name == "style" and not (pandoc_style and PANDOC_STYLE.match(value)):
                 self.problems.append(f"{self.where()}: <{tag}> has a style attribute")
         if tag == "script":
-            self.in_script = [self.in_head, dict(attrs).get("src"), ""]
+            self.in_script = (self.in_head, dict(attrs).get("src"), "")
         if tag == "head":
             self.in_head = True
         if tag in ("svg", "math"):
@@ -205,19 +212,20 @@ class Checker(HTMLParser):
             return
         self.stack.append(tag)
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.start(tag, attrs, False)
 
-    def handle_startendtag(self, tag, attrs):
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if not self.foreign and tag not in VOID:
             self.problems.append(f"{self.where()}: <{tag}/> written as self-closing")
         self.start(tag, attrs, True)
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self.in_script is not None:
-            self.in_script[2] += data
+            head, src, text = self.in_script
+            self.in_script = (head, src, text + data)
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag in VOID and not self.foreign:
             self.problems.append(
                 f"{self.where()}: </{tag}> closes an element that has no end"
@@ -235,12 +243,12 @@ class Checker(HTMLParser):
             self.foreign -= 1
         if tag == "head":
             self.in_head = False
-        if tag == "script":
-            self.scripts.append(tuple(self.in_script))
+        if tag == "script" and self.in_script is not None:
+            self.scripts.append(self.in_script)
             self.in_script = None
 
 
-def check_page(text):
+def check_page(text: str) -> list[str]:
     if not text.lstrip().lower().startswith("<!doctype html>"):
         problems = ["it does not start with <!DOCTYPE html>"]
     else:
@@ -268,25 +276,25 @@ def check_page(text):
     return problems
 
 
-def check_site(pages):
+def check_site(pages: Pages) -> list[str]:
     problems = []
     for name, text in sorted(pages.items()):
         problems += [f"{name}: {p}" for p in check_page(text)]
     return problems
 
 
-def broken(pages, old, new, count=1):
+def broken(pages: Pages, old: str, new: str, count: int = 1) -> Pages:
     name = "index.html"
     text = pages[name]
     assert old in text, f"{old!r} not in {name}"
     return {**pages, name: text.replace(old, new, count)}
 
 
-def in_main(snippet):
+def in_main(snippet: str) -> Callable[[Pages], Pages]:
     return lambda pages: broken(pages, "</main>", snippet + "</main>")
 
 
-CASES = [
+CASES: list[tuple[str, Callable[[Pages], Pages], str]] = [
     ("doctype", lambda p: broken(p, "<!DOCTYPE html>", ""), "<!DOCTYPE html>"),
     ("nesting", in_main("<div><p>open</div>"), "while <p> is open"),
     (
@@ -328,17 +336,18 @@ CASES = [
 RAW = "Text.\n\n<script>alert(1)</script>\n\n<b>bold</b> and `<i>raw</i>`{=html}\n"
 
 
-def convert(reader):
+def convert(reader: str) -> str:
     r = subprocess.run(
         [PANDOC, "--from", reader, "--to", "html5"],
         input=RAW,
         capture_output=True,
         encoding="utf-8",
+        check=False,
     )
     return r.stdout
 
 
-def main():
+def main() -> None:
     pages = {
         p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8")
         for p in OUT.rglob("*.html")
@@ -347,7 +356,7 @@ def main():
         sys.exit(f"test_html: no built site in {OUT}; run `make build` first.")
     failures = 0
 
-    def report(ok, label, details=()):
+    def report(ok: bool, label: str, details: Iterable[str] = ()) -> None:
         nonlocal failures
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -44,26 +45,32 @@ BLOCK = re.compile(r"^```\{\.tikz([^\n]*)\}\n(.*?)\n```", re.M | re.S)
 ATTR = re.compile(r'([\w-]+)="([^"]*)"')
 
 
-def blocks(md):
+def blocks(md: Path) -> Iterator[tuple[str, dict[str, str], str]]:
     for header, src in BLOCK.findall(md.read_text(encoding="utf-8")):
         attrs = dict(ATTR.findall(header))
         yield header, attrs, src
 
 
-def preamble():
-    """The filter's LaTeX preamble, so the control compiles exactly what the filter does."""
+def preamble() -> str:
+    """The filter's LaTeX preamble, so the control compiles exactly what the
+    filter does."""
     m = re.search(
         r"local PREAMBLE = \[\[\n(.*?)\]\]", FILTER.read_text(encoding="utf-8"), re.S
     )
+    if not m:
+        sys.exit("test_diagrams: no PREAMBLE found in site/filters/tikz.lua")
     return m.group(1)
 
 
-def files_in(folder):
+def files_in(folder: Path) -> list[Path]:
     return [p for p in Path(folder).rglob("*") if p.is_file()]
 
 
-def run_page(name, body, fill):
-    """Build one page with the filter alone. Returns (code, messages, html, cached files' text)."""
+def run_page(
+    name: str, body: str, fill: Callable[[str], str]
+) -> tuple[int, str, str, list[str]]:
+    """Build one page with the filter alone. Returns (code, messages, html, the
+    cached files' text)."""
     with tempfile.TemporaryDirectory() as tmp:
         root, cache = Path(tmp) / "wiki", Path(tmp) / "cache"
         root.mkdir()
@@ -90,6 +97,7 @@ def run_page(name, body, fill):
             env=env,
             capture_output=True,
             encoding="utf-8",
+            check=False,
         )
         html = out.read_text(encoding="utf-8") if out.exists() else ""
         cached = (
@@ -100,7 +108,7 @@ def run_page(name, body, fill):
         return r.returncode, r.stdout + r.stderr, html, cached
 
 
-def control(src, fill):
+def control(src: str, fill: Callable[[str], str]) -> bool:
     """Compile with plain LaTeX: shell escape off, but no openin_any setting."""
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "d.tex").write_text(
@@ -127,7 +135,7 @@ def control(src, fill):
         return r.returncode == 0
 
 
-def check_built(html, count):
+def check_built(html: str, count: int) -> list[str]:
     """Problems with the diagrams on a built page."""
     problems = []
     figures = re.findall(r'<figure class="tikz-diagram".*?</figure>', html, re.S)
@@ -146,9 +154,8 @@ def check_built(html, count):
             )
         missing = set(re.findall(r"href=['\"]#([^'\"]+)", fig)) - set(fig_ids)
         if missing:
-            problems.append(
-                f"diagram {n}: links to ids it does not have: {', '.join(sorted(missing)[:5])}"
-            )
+            names = ", ".join(sorted(missing)[:5])
+            problems.append(f"diagram {n}: links to ids it does not have: {names}")
         size = re.search(r"<svg[^>]*\swidth='([^']*)'[^>]*\sheight='([^']*)'", fig)
         if not size or not all(re.fullmatch(r"\d+\.\d+em", v) for v in size.groups()):
             problems.append(f"diagram {n}: width and height are not in em")
@@ -158,11 +165,11 @@ def check_built(html, count):
     return problems
 
 
-def main():
+def main() -> None:
     check_tools()
     failures = 0
 
-    def report(ok, label, problems=()):
+    def report(ok: bool, label: str, problems: Iterable[str] = ()) -> None:
         nonlocal failures
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         for p in problems:
@@ -176,7 +183,7 @@ def main():
         secret_file.write_text(secret + "\n", encoding="utf-8")
         marker = Path(tmp) / "outside" / "marker.tex"
 
-        def fill(text):
+        def fill(text: str) -> str:
             return text.replace("@SECRET@", secret_file.as_posix()).replace(
                 "@MARKER@", marker.as_posix()
             )
@@ -195,7 +202,8 @@ def main():
                 if a.get("expect") not in ("build", "reject"):
                     report(
                         False,
-                        f'{md.name}: block without expect="build" or "reject": {h.strip()}',
+                        f'{md.name}: block without expect="build" or "reject": '
+                        + h.strip(),
                     )
 
             if good:
@@ -235,8 +243,8 @@ def main():
                     problems.append("the file the diagram tried to create exists")
                 if a.get("control") == "read" and not control(s, fill):
                     problems.append(
-                        "control: plain LaTeX could not read the file either, so this test "
-                        "proves nothing on this system"
+                        "control: plain LaTeX could not read the file either, so this "
+                        "test proves nothing on this system"
                     )
                 if problems:
                     problems.append(

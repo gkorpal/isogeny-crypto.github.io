@@ -8,11 +8,14 @@
   NAME   the scheme's name exactly as the paper writes it; give several names
          for a paper that introduces several schemes
   LIST   key-establishment or digital-signature
-  DISC   technique shares, e.g. "torsion=50 quaternion=50" (CONTRIBUTING.md, "Home-page lists")
+  DISC   technique shares, e.g. "torsion=50 quaternion=50"
+         (CONTRIBUTING.md, "Home-page lists")
 
-Examples:
-  make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc "torsion=50 quaternion=50"'
-  make add-scheme ARGS='10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH --list key-establishment --disc torsion=100'
+Examples (each typed on one line):
+  make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment
+                        --disc "torsion=50 quaternion=50"'
+  make add-scheme ARGS='10.1007/978-3-031-30589-4_10 M-SIDH MD-SIDH
+                        --list key-establishment --disc torsion=100'
 
 The entry is built from Crossref (the published version) when the paper is in
 proceedings, otherwise from the ePrint: then also give --venue and --year
@@ -25,18 +28,22 @@ import argparse
 import re
 import sys
 import urllib.error
+from typing import NoReturn
 
 import wiki
-from format_bib import format_entry, format_items, parse
+from format_bib import BibEntry, format_entry, format_items, parse
 
 
-def fail(msg):
+def fail(msg: str) -> NoReturn:
     sys.exit(f"add_scheme: {msg}")
 
 
-def paper_fields(paper, venue, year):
+def paper_fields(
+    paper: str, venue: str | None, year: str | None
+) -> tuple[str, dict[str, str], list[str]]:
     """(etype, fields, messages) for a new references.bib entry."""
-    notes = []
+    notes: list[str] = []
+    work: wiki.Work | None
     ids, doi_match = wiki.eprint_id(paper), wiki.DOI_RE.search(paper)
     record = wiki.eprint_record(*ids) if ids else None
     if ids and not record:
@@ -64,27 +71,28 @@ def paper_fields(paper, venue, year):
             re.search(r"\b(?:19|20)\d\d\b", c) for c in work.get("container-title", [])
         ):
             notes.append(
-                f"Crossref's year {fields['year']} is when the proceedings were published: "
-                "use the conference year (--year) if it differs."
+                f"Crossref's year {fields['year']} is when the proceedings were "
+                "published: use the conference year (--year) if it differs."
             )
         if etype == "inproceedings" and fields["booktitle"] not in [
             v for _, v in wiki.VENUES
         ]:
             notes.append(
-                f"Unknown venue '{fields['booktitle']}': shorten it (see {wiki.DOCS['bibliography']}) "
-                "or pass --venue."
+                f"Unknown venue '{fields['booktitle']}': shorten it "
+                f"(see {wiki.DOCS['bibliography']}) or pass --venue."
             )
     else:
-        if not (venue and year):
+        if not (venue and year and record):
             fail(
-                "the paper isn't in Crossref yet: give --venue (e.g. ASIACRYPT) and --year (conference year)"
+                "the paper isn't in Crossref yet: give --venue (e.g. ASIACRYPT) and "
+                "--year (conference year)"
             )
         etype, fields = "inproceedings", {
             "author": " and ".join(record["authors"]),
             "title": record["title"],
         }
         notes.append(
-            f"Once the proceedings are out, run: make verify-bib ARGS='--fix KEY'"
+            "Once the proceedings are out, run: make verify-bib ARGS='--fix KEY'"
         )
     if venue:
         fields["journal" if etype == "article" else "booktitle"] = venue
@@ -98,9 +106,9 @@ def paper_fields(paper, venue, year):
     return etype, fields, notes
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0],
+        description=(__doc__ or "").split("\n\n")[0],
         epilog="Details and examples: see the top of site/tools/add_scheme.py.",
     )
     ap.add_argument(
@@ -130,14 +138,17 @@ def main():
     )
     args = ap.parse_args()
 
-    if wiki.disc_problem(args.disc):
-        fail(wiki.disc_problem(args.disc))
+    problem = wiki.disc_problem(args.disc)
+    if problem:
+        fail(problem)
     for name in args.names:
-        if wiki.value_problem(name):
-            fail(f"name {wiki.value_problem(name)}")
+        problem = wiki.value_problem(name)
+        if problem:
+            fail(f"name {problem}")
         if wiki.lua_slug(name) != wiki.normalize(name):
             fail(
-                f"'{name}' has a letter site/filters/schemes.lua can't fold; add it to FOLD there and in site/tools/wiki.py"
+                f"'{name}' has a letter site/filters/schemes.lua can't fold; add it "
+                "to FOLD there and in site/tools/wiki.py"
             )
 
     yml_text = wiki.SCHEMES_YML.read_text(encoding="utf-8")
@@ -145,21 +156,22 @@ def main():
     taken = {wiki.normalize(e["name"]): e for e in listed}
     for name in args.names:
         if wiki.normalize(name) in taken:
-            fail(
-                f"'{name}' is already in schemes.yml (line {taken[wiki.normalize(name)]['line']})"
-            )
+            line = taken[wiki.normalize(name)]["line"]
+            fail(f"'{name}' is already in schemes.yml (line {line})")
 
     items = list(parse(wiki.BIB.read_text(encoding="utf-8")))
-    entries = {it[2]: it for it in items if it[0] == "entry"}
+    entries = {it.key: it for it in items if isinstance(it, BibEntry)}
     slugs = [wiki.normalize(n) for n in args.names]
-    notes, new_entry = [], None
+    notes: list[str] = []
+    new_entry: BibEntry | None = None
     if args.paper in entries:
         key = args.paper
         missing = [n for n, s in zip(args.names, slugs) if s not in key.split("-")]
         if missing:
+            wanted = ", ".join(wiki.normalize(n) for n in missing)
             fail(
-                f"key '{key}' should contain {', '.join(wiki.normalize(n) for n in missing)}: "
-                "rename it to a joint key (msidh-mdsidh style) and update schemes.yml"
+                f"key '{key}' should contain {wanted}: rename it to a joint key "
+                "(msidh-mdsidh style) and update schemes.yml"
             )
     else:
         key = "-".join(slugs)
@@ -169,15 +181,17 @@ def main():
             )
         etype, fields, notes = paper_fields(args.paper, args.venue, args.year)
         for it in entries.values():
-            same = {dict(it[3]).get("doi"), dict(it[3]).get("url")} & {
+            theirs = dict(it.fields)
+            same = {theirs.get("doi"), theirs.get("url")} & {
                 fields.get("doi"),
                 fields.get("url"),
             }
             if same - {None}:
                 fail(
-                    f"this paper is already [{it[2]}] in references.bib; pass that key as PAPER"
+                    f"this paper is already [{it.key}] in references.bib; pass that "
+                    "key as PAPER"
                 )
-        new_entry = ("entry", etype, key, list(fields.items()))
+        new_entry = BibEntry(etype, key, list(fields.items()))
         # Year order: after the last entry of the same or an earlier year.
         year = int(fields.get("year") or 0)
         pos = (
@@ -185,8 +199,8 @@ def main():
                 [
                     i
                     for i, it in enumerate(items)
-                    if it[0] == "entry"
-                    and int(dict(it[3]).get("year", "0") or 0) <= year
+                    if isinstance(it, BibEntry)
+                    and int(dict(it.fields).get("year", "0") or 0) <= year
                 ],
                 default=-1,
             )
@@ -201,15 +215,18 @@ def main():
         for n in args.names
     ]
     yml_lines = yml_text.splitlines()
-    in_list = [e["line"] for e in listed if e["list"] == args.list]
+    in_list = [int(e["line"]) for e in listed if e["list"] == args.list]
     heading = next(
-        i for i, l in enumerate(yml_lines, 1) if l.rstrip() == f"{args.list}:"
+        (i for i, line in enumerate(yml_lines, 1) if line.rstrip() == f"{args.list}:"),
+        None,
     )
+    if heading is None:
+        fail(f"schemes.yml has no '{args.list}:' heading")
     at = max(in_list, default=heading)  # append at the end of the list
     yml_lines[at:at] = lines
 
     if new_entry:
-        print("references.bib:\n" + format_entry(*new_entry[1:]) + "\n")
+        print("references.bib:\n" + format_entry(new_entry) + "\n")
     print("schemes.yml (" + args.list + "):\n" + "\n".join(lines) + "\n")
     for note in notes:
         print("note: " + note.replace("KEY", key))

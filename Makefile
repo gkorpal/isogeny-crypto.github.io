@@ -2,12 +2,14 @@
 #
 #   make build     build the site into docs/
 #   make preview   build, then serve it at http://localhost:8000 (Ctrl+C stops)
-#   make lint      check the sources: pages, schemes.yml, references.bib
+#   make lint      check the sources: pages, schemes.yml, references.bib, and
+#                  every file for hidden characters
 #   make check     check the links inside the built site
 #   make test      everything CI checks: lint and its tests, changed bib entries (warnings only),
 #                  authorship, workflows, diagram, maths and color tests, build, links, layout,
 #                  HTML, accessibility
 #   make test-lint      test the lint rules for pages and references.bib
+#   make test-text      test the check for hidden characters and code layout
 #   make test-diagrams  test the diagram filter's safety settings, SVG check and colors
 #   make test-maths     test the maths filter's brackets and the build's maths warnings
 #   make test-layout    check the built site's layout: sidebar, numbering, search index, sitemap, 404 page
@@ -21,6 +23,12 @@
 #   make check-external check the links that leave the wiki (needs the internet; not in make test)
 #   make test-workflows check that the CI workflows install what the pins below say
 #   make clean     delete docs/ and the diagram cache
+#
+# For maintainers and CI (not part of make test; the tools are DEBIAN_PACKAGES_CODE):
+#   make lint-code     check the code: layout, errors, types, security, Lua, YAML, spelling
+#   make format-code   rewrite the Python in its standard layout (black)
+#   make lint-extra    check site.js, style.css and the workflows with tools Debian doesn't
+#                      package (see LINT_EXTRA below; not run by CI)
 #
 # Helpers, with their arguments in ARGS (details at the top of each file in site/tools/):
 #   make add-scheme ARGS='2026/1014 "Updatable FESTA" --list key-establishment --disc torsion=100'
@@ -40,6 +48,19 @@ LATEX   = latex
 DVISVGM = dvisvgm
 GIT     = git
 
+# Code checks (make lint-code, make lint-extra)
+BLACK      = black
+FLAKE8     = flake8
+MYPY       = mypy
+BANDIT     = bandit
+LUACHECK   = luacheck
+YAMLLINT   = yamllint
+CODESPELL  = codespell
+BIOME      = biome
+ACTIONLINT = actionlint
+ZIZMOR     = zizmor
+SHELLCHECK = shellcheck
+
 # --- Pins --------------------------------------------------------------------
 
 # Minimum versions; site/build.py checks them before building.
@@ -57,6 +78,9 @@ DEBIAN_PACKAGES = git make pandoc python3 texlive-latex-base texlive-latex-recom
                   texlive-pictures texlive-fonts-recommended dvisvgm
 # The GitHub layer only: the monthly link job opens its issue with gh.
 DEBIAN_PACKAGES_GITHUB = gh
+# Code checks, for maintainers and CI only (make lint-code); contributors don't
+# need them. shellcheck, for make lint-extra, is a Debian package too.
+DEBIAN_PACKAGES_CODE = black flake8 mypy bandit lua-check yamllint codespell
 # The GitHub layer's other dependencies are its three actions (checkout,
 # upload-pages-artifact, deploy-pages), pinned to commit SHAs in the workflows,
 # where Dependabot updates them.
@@ -65,11 +89,64 @@ DEBIAN_PACKAGES_GITHUB = gh
 # 20180621-6 has font version 1.632).
 PAGELLA_MATH_VERSION = 1.632
 
+# LINT_EXTRA: the tools make lint-extra runs, which Debian doesn't package.
+# Not run by CI, which would have to download them on every run. Run by a
+# maintainer in each yearly window and whenever site/js/site.js,
+# site/css/style.css or a workflow changes. Each is one program from its GitHub
+# release (Linux x86-64 shown); check its SHA-256 before running it:
+#   Biome      https://github.com/biomejs/biome/releases          biome-linux-x64
+#   actionlint https://github.com/rhysd/actionlint/releases       actionlint_VERSION_linux_amd64.tar.gz
+#   zizmor     https://github.com/zizmorcore/zizmor/releases      zizmor-x86_64-unknown-linux-gnu.tar.gz
+# Checked 2026-12-16; each hash matches the digest GitHub publishes for the asset.
+BIOME_VERSION       = 2.6.11
+BIOME_SHA256        = c94c3ec02725db5bbeef2904990238f0321e8ba7c6a9f98b94f294719b0d3173
+ACTIONLINT_VERSION  = 1.7.12
+ACTIONLINT_SHA256   = 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+ZIZMOR_VERSION      = 1.33.1
+ZIZMOR_SHA256       = 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+
 # --- Settings ----------------------------------------------------------------
 
 OUT  = docs
 PORT = 8000
 ARGS =
+
+# The code checks' settings. Lines are at most 88 characters, black's default,
+# in every language. Files are named here, not found, so the checks see exactly
+# what the repository holds.
+PY_FILES   = site/build.py site/tools/*.py site/tests/*.py
+LUA_FILES  = site/filters/*.lua
+YAML_FILES = .github schemes.yml CITATION.cff
+# E203 and E701/E704: black's layout, which pycodestyle would flag.
+FLAKE8_FLAGS = --max-line-length 88 --extend-ignore E203,E701,E704
+MYPY_FLAGS   = --strict --python-version 3.12
+# B404, B603: every program is run with a list of arguments and no shell, so
+# nothing a contributor writes can become a shell command. B314, B405: the XML
+# read (IACR ePrint's metadata) is parsed by Python's expat, which refuses the
+# known XML attacks since expat 2.4.1. B101: assert is how the tests check.
+BANDIT_FLAGS = --quiet --recursive --skip B101,B314,B404,B405,B603
+# Pandoc's filter API is global, and each filter defines its handlers (Para,
+# CodeBlock, ...) at the top, for Pandoc to call: so W131, "unused global", is
+# ignored.
+LUACHECK_FLAGS = --no-color --max-line-length 88 --allow-defined-top --ignore 131 \
+                 --read-globals pandoc PANDOC_VERSION PANDOC_STATE FORMAT
+# GitHub's workflows start without "---" and use the key `on:`.
+YAMLLINT_FLAGS = --strict -d "{extends: default, rules: {document-start: disable, \
+                 truthy: {check-keys: false}, \
+                 line-length: {max: 88, allow-non-breakable-inline-mappings: true}}}"
+# American spelling; the listed words are right as they are (UE, FO: scheme
+# terms; theses; openin: TeX's \openin; Shiping: an author's name; analogue:
+# usual in mathematics).
+# alpha.csl is not ours: its authors' comments are in German.
+CODESPELL_FLAGS = --builtin clear,rare,en-GB_to_en-US --skip site/alpha.csl \
+                  --ignore-words-list ue,fo,theses,openin,shiping,analogue
+CODESPELL_FILES = README.md CONTRIBUTING.md MAINTAINING.md SECURITY.md CODE_OF_CONDUCT.md \
+                  Makefile site .github
+CODESPELL_PAGES = index.md schemes
+# noDescendingSpecificity is skipped: style.css orders its rules by what they
+# style, and specificity, not order, decides which applies; reordering for the
+# rule would risk visual changes no check sees.
+BIOME_FLAGS = --line-width=88 --indent-style=space --skip=style/noDescendingSpecificity
 
 # site/build.py and the diagram filter read these from the environment.
 export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
@@ -78,7 +155,8 @@ export PANDOC LATEX DVISVGM GIT MIN_PANDOC MIN_PYTHON MIN_TEXLIVE
 
 .PHONY: build preview lint check test test-lint test-diagrams test-maths test-colors test-layout test-links test-html \
         test-accessibility check-authorship test-authorship test-external check-external test-workflows \
-        verify-changed clean add-scheme new-page format verify-bib profiles
+        verify-changed clean add-scheme new-page format verify-bib profiles test-text \
+        lint-code format-code lint-extra
 # Run prerequisites one after another, in the order written (make test).
 .NOTPARALLEL:
 
@@ -90,12 +168,17 @@ preview: build
 
 lint:
 	$(PYTHON) site/tools/lint.py
+	$(PYTHON) site/tools/check_text.py
 
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
-test: lint test-lint verify-changed check-authorship test-authorship test-workflows test-diagrams test-maths \
-      test-colors test-external build check test-links test-layout test-html test-accessibility
+test: lint test-lint test-text verify-changed check-authorship test-authorship test-workflows test-diagrams \
+      test-maths test-colors test-external build check test-links test-layout test-html test-accessibility
+	$(info make test passed. make lint-code checks the code too: maintainers and CI run it.)
+
+test-text:
+	$(PYTHON) site/tests/test_text.py
 
 test-lint:
 	$(PYTHON) site/tests/test_lint.py
@@ -160,3 +243,24 @@ verify-bib:
 
 profiles:
 	$(PYTHON) site/tools/github_profiles.py
+
+# Maintainers and CI. Possible misspellings in the pages are advice for the
+# reviewer: spell_pages.py prints them as warnings and never fails on them.
+lint-code:
+	$(BLACK) --check --quiet $(PY_FILES)
+	$(FLAKE8) $(FLAKE8_FLAGS) $(PY_FILES)
+	$(MYPY) $(MYPY_FLAGS) $(PY_FILES)
+	$(BANDIT) $(BANDIT_FLAGS) site
+	$(LUACHECK) $(LUACHECK_FLAGS) -- $(LUA_FILES)
+	$(YAMLLINT) $(YAMLLINT_FLAGS) $(YAML_FILES)
+	$(PYTHON) site/tools/check_text.py --code
+	$(CODESPELL) $(CODESPELL_FLAGS) $(CODESPELL_FILES)
+	$(PYTHON) site/tools/spell_pages.py $(CODESPELL) $(CODESPELL_FLAGS) $(CODESPELL_PAGES)
+
+format-code:
+	$(BLACK) --quiet $(PY_FILES)
+
+lint-extra:
+	$(BIOME) check $(BIOME_FLAGS) site/js site/css
+	$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
+	$(ZIZMOR) --offline --no-progress --persona=auditor .github/workflows

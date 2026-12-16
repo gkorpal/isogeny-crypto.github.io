@@ -1,6 +1,6 @@
 """Start a scheme page from its template.
 
-  make new-page ARGS='NAME'      (quote a NAME with spaces: ARGS='"Updatable FESTA"')
+  make new-page ARGS='NAME'    (quote a NAME with spaces: ARGS='"Updatable FESTA"')
 
 NAME is the scheme's name as listed in schemes.yml (add it first with
 `make add-scheme`). Creates schemes/<list>/<name>.md from
@@ -15,29 +15,29 @@ keeps its TODO. Rules: STYLE.md, "Page structure". Preview with `make preview`.
 import argparse
 import datetime
 import sys
+from typing import NoReturn
 
 import wiki
 
 
-def page_text(scheme, today):
+def page_text(scheme: wiki.Entry, today: str) -> str:
     """The new page for a schemes.yml entry, from its list's template."""
     text = (wiki.TEMPLATES / f"{scheme['list']}.md").read_text(encoding="utf-8")
     name = scheme["name"]
-    title = (
-        f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'
-    )  # YAML: no escapes in '...'
+    # YAML: no escapes in '...'
+    title = f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'
     text = text.replace('title: "SHORTNAME"', f"title: {title}", 1)
     text = text.replace("date: YYYY-MM-DD", f"date: {today}", 1)
     return text.replace("[@key]", f"[@{scheme['bib']}]", 1)
 
 
-def fail(msg):
+def fail(msg: str) -> NoReturn:
     sys.exit(f"new_page: {msg}")
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(
-        description=__doc__.split("\n\n")[0],
+        description=(__doc__ or "").split("\n\n")[0],
         epilog="Details: see the top of site/tools/new_page.py.",
     )
     ap.add_argument("name", help="the scheme's name, as in schemes.yml")
@@ -58,11 +58,12 @@ def main():
     )
     rel = path.relative_to(wiki.ROOT).as_posix()
     print(
-        f"Created {rel}. Write the subtitle and the Overview: the page is published as soon as it is merged."
+        f"Created {rel}. Write the subtitle and the Overview: the page is published "
+        "as soon as it is merged."
     )
     print(
-        f"Each section's TODO says what to write; keep it where a section is not yet written "
-        f"(see {wiki.DOCS['page structure']}). Then: make lint, make preview"
+        "Each section's TODO says what to write; keep it where a section is not yet "
+        f"written (see {wiki.DOCS['page structure']}). Then: make lint, make preview"
     )
 
 

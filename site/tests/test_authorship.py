@@ -34,18 +34,22 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_authorship import check, commits_in  # noqa: E402
-from github_authorship import run  # noqa: E402
+from github_authorship import Api, Json, run  # noqa: E402
 from wiki import GIT  # noqa: E402
 
 PERSON = ("Ada Researcher", "ada@example.org")
+# (label, the case: it returns the problems found, part of the expected message
+# or None: no problem)
+Case = tuple[str, Callable[[], list[str]], str | None]
 
 
-def git(repo, *args, author=PERSON):
+def git(repo: Path, *args: str, author: tuple[str, str] = PERSON) -> str:
     env = {
         **os.environ,
         "GIT_AUTHOR_NAME": author[0],
@@ -65,7 +69,9 @@ def git(repo, *args, author=PERSON):
     ).stdout
 
 
-def commit_case(message, author=PERSON, path="schemes/page.md"):
+def commit_case(
+    message: str, author: tuple[str, str] = PERSON, path: str = "schemes/page.md"
+) -> list[str]:
     """Problems the core finds in a repository with one commit on top of a base."""
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
@@ -85,7 +91,7 @@ def commit_case(message, author=PERSON, path="schemes/page.md"):
 
 BOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
 
-CORE = [
+CORE: list[Case] = [
     ("human", lambda: commit_case("Fix a typo in SIDH\n\nThe degree was wrong."), None),
     (
         "co-author",
@@ -132,8 +138,10 @@ CORE = [
 ]
 
 
-def api_for(commits, files=("schemes/key-establishment/sidh.md",)):
-    def api(path):
+def api_for(
+    commits: list[Json], files: tuple[str, ...] = ("schemes/key-establishment/sidh.md",)
+) -> Api:
+    def api(path: str) -> list[Json]:
         if "/commits" in path:
             return commits if "page=1" in path else []
         if "/files" in path:
@@ -143,7 +151,13 @@ def api_for(commits, files=("schemes/key-establishment/sidh.md",)):
     return api
 
 
-def gh_commit(sha, login, email, message="Fix a typo", type_="User"):
+def gh_commit(
+    sha: str,
+    login: str | None,
+    email: str,
+    message: str = "Fix a typo",
+    type_: str = "User",
+) -> Json:
     return {
         "sha": sha * 40,
         "author": None if login is None else {"login": login, "type": type_},
@@ -151,7 +165,9 @@ def gh_commit(sha, login, email, message="Fix a typo", type_="User"):
     }
 
 
-def pr_event(title="Fix a typo", body="", opener="ada", type_="User"):
+def pr_event(
+    title: str = "Fix a typo", body: str = "", opener: str = "ada", type_: str = "User"
+) -> Json:
     return {
         "pull_request": {
             "number": 7,
@@ -162,11 +178,15 @@ def pr_event(title="Fix a typo", body="", opener="ada", type_="User"):
     }
 
 
-def layer(event_name, event, api=None):
+def no_api(path: str) -> Json:
+    raise AssertionError(f"the check asked GitHub's API for {path}")
+
+
+def layer(event_name: str, event: Json, api: Api = no_api) -> list[str]:
     return run(event_name, event, "owner/wiki", api)[1]
 
 
-GITHUB = [
+GITHUB: list[Case] = [
     (
         "one person",
         lambda: layer(
@@ -267,7 +287,7 @@ GITHUB = [
 ]
 
 
-def main():
+def main() -> None:
     failures = 0
     for group, cases in (("core", CORE), ("GitHub layer", GITHUB)):
         for label, case, expected in cases:

@@ -21,19 +21,23 @@
 -- The patterns are defined once per page, in a hidden SVG before the first
 -- disc. Written from scratch for the wiki.
 
--- key (in schemes.yml), label, CSS class of its color (style.css), pattern id (or nil: solid)
+-- key (in schemes.yml), label, CSS class of its color (style.css), pattern id
+-- (or nil: solid)
 local TECHNIQUES = {
   { key = "torsion", label = "torsion points", class = "disc-torsion", pattern = nil },
-  { key = "quaternion", label = "quaternion algebra", class = "disc-quaternion", pattern = "disc-stripes" },
-  { key = "group-action", label = "group action", class = "disc-group-action", pattern = "disc-dots" },
+  { key = "quaternion", label = "quaternion algebra",
+    class = "disc-quaternion", pattern = "disc-stripes" },
+  { key = "group-action", label = "group action",
+    class = "disc-group-action", pattern = "disc-dots" },
 }
 
 -- Each pattern is the technique's color with marks in the page's color.
 -- The disc is drawn on a 20 x 20 grid; at 1em, a pattern repeats every 4–5 px.
 local PATTERNS = {
   ["disc-stripes"] = function(class)
-    return '<pattern id="disc-stripes" width="5" height="5" patternUnits="userSpaceOnUse" '
-        .. 'patternTransform="rotate(45)"><rect class="' .. class .. '" width="5" height="5"/>'
+    return '<pattern id="disc-stripes" width="5" height="5" '
+        .. 'patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        .. '<rect class="' .. class .. '" width="5" height="5"/>'
         .. '<rect class="disc-paper" width="1.8" height="5"/></pattern>'
   end,
   ["disc-dots"] = function(class)
@@ -50,7 +54,8 @@ local function defs()
   for _, t in ipairs(TECHNIQUES) do
     if t.pattern then parts[#parts + 1] = PATTERNS[t.pattern](t.class) end
   end
-  return '<svg class="disc-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>'
+  return '<svg class="disc-defs" width="0" height="0" aria-hidden="true" '
+      .. 'focusable="false"><defs>'
       .. table.concat(parts) .. "</defs></svg>"
 end
 
@@ -77,7 +82,8 @@ local function disc(stops)
 
   local shapes, labels = {}, {}
   if #stops == 1 then
-    shapes[1] = string.format('<circle cx="%d" cy="%d" r="%g" %s/>', C, C, R, paint(stops[1].t))
+    shapes[1] = string.format('<circle cx="%d" cy="%d" r="%g" %s/>',
+      C, C, R, paint(stops[1].t))
     labels[1] = stops[1].t.label
   else
     local cursor = 0
@@ -89,7 +95,8 @@ local function disc(stops)
       cursor = cursor + s.pct
     end
   end
-  shapes[#shapes + 1] = string.format('<circle class="disc-ring" cx="%d" cy="%d" r="%g"/>', C, C, R)
+  shapes[#shapes + 1] = string.format(
+    '<circle class="disc-ring" cx="%d" cy="%d" r="%g"/>', C, C, R)
 
   local svg = '<svg class="scheme-disc" viewBox="0 0 20 20" role="img" aria-label="'
       .. table.concat(labels, ", ") .. '">' .. table.concat(shapes) .. "</svg>"

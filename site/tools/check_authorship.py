@@ -1,7 +1,8 @@
 """Check that every change has one human author.
 
-  make check-authorship                         the commits on origin/main..HEAD (make test runs it)
-  make check-authorship ARGS='BASE..HEAD'       another range of commits
+  make check-authorship                    the commits on origin/main..HEAD
+                                           (make test runs it)
+  make check-authorship ARGS='BASE..HEAD'  another range of commits
   python3 site/tools/check_authorship.py RANGE --text "PR title" FILE ...
 
 Only humans are authors (CONTRIBUTING.md, "Authorship and AI"): AI may help,
@@ -10,8 +11,8 @@ but a person is responsible for every statement. So this fails on:
   * a line starting "Co-authored-by:" (in any case), in a commit message or
     a text given with --text: every change has one author;
   * a line starting "Generated with", ignoring emoji and punctuation before
-    it (an emoji, then "Generated with ..."), as AI tools sign their work. Prose such as
-    "the figure was generated with Sage" is fine;
+    it (an emoji, then "Generated with ..."), as AI tools sign their work.
+    Prose such as "the figure was generated with Sage" is fine;
   * a commit whose author is a bot: a name or email containing "[bot]".
     Dependabot is the one exception, and only for a change confined to
     .github/ (its security updates of the workflows' actions).
@@ -29,6 +30,7 @@ scratch for the wiki.
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from wiki import GIT, ROOT
@@ -41,38 +43,46 @@ EXEMPT_PATHS = (".github/",)
 CO_AUTHOR = re.compile(r"^\s*co-authored-by\s*:", re.I)
 GENERATED = re.compile(r"^[^A-Za-z]*generated with\b", re.I)
 
+# A commit: its sha, author name and email, and message.
+Commit = dict[str, str]
 
-def text_problems(where, text):
+
+def text_problems(where: str, text: str) -> list[str]:
     """Problems in one commit message, title or description."""
     problems = []
     for line in text.splitlines():
+        quoted = repr(line.strip()[:70])
         if CO_AUTHOR.match(line):
             problems.append(
-                f"{where}: it names a co-author ({line.strip()[:70]!r}). Every change has one "
+                f"{where}: it names a co-author ({quoted}). Every change has one "
                 f"human author: remove the line {SEE}."
             )
         elif GENERATED.match(line):
             problems.append(
-                f"{where}: it says it was generated ({line.strip()[:70]!r}). A person writes and "
+                f"{where}: it says it was generated ({quoted}). A person writes and "
                 f"answers for every change: remove the line {SEE}."
             )
     return problems
 
 
-def is_bot(name, email):
+def is_bot(name: str | None, email: str | None) -> bool:
     return "[bot]" in (name or "").lower() or "[bot]" in (email or "").lower()
 
 
-def is_exempt_bot(name, email):
+def is_exempt_bot(name: str | None, email: str | None) -> bool:
     return EXEMPT_BOT in (name or "").lower() or EXEMPT_BOT in (email or "").lower()
 
 
-def only_exempt_paths(files):
+def only_exempt_paths(files: Iterable[str] | None) -> bool:
     """Whether a change touches only what the exempt bot may change."""
     return files is not None and all(f.startswith(EXEMPT_PATHS) for f in files)
 
 
-def check(commits, texts=(), files=None):
+def check(
+    commits: list[Commit],
+    texts: Iterable[tuple[str, str]] = (),
+    files: Iterable[str] | None = None,
+) -> list[str]:
     """Problems in `commits` (dicts: sha, name, email, message), the `texts`
     ((label, text) pairs) and the change as a whole (`files`: every path it
     touches, for the Dependabot exception)."""
@@ -87,19 +97,19 @@ def check(commits, texts=(), files=None):
             is_exempt_bot(c["name"], c["email"]) and only_github
         ):
             problems.append(
-                f"{where}: its author, {c['name']} <{c['email']}>, is a bot. Only people "
-                f"author changes {SEE}."
+                f"{where}: its author, {c['name']} <{c['email']}>, is a bot. Only "
+                f"people author changes {SEE}."
             )
     return problems
 
 
-def git(*args, cwd=ROOT):
+def git(*args: str, cwd: Path = ROOT) -> str:
     return subprocess.run(
         [GIT, *args], cwd=cwd, capture_output=True, encoding="utf-8", check=True
     ).stdout
 
 
-def commits_in(revision_range, cwd=ROOT):
+def commits_in(revision_range: str, cwd: Path = ROOT) -> tuple[list[Commit], set[str]]:
     """The commits in a git range, oldest first, and every path they touch."""
     out = git(
         "log",
@@ -108,14 +118,14 @@ def commits_in(revision_range, cwd=ROOT):
         revision_range,
         cwd=cwd,
     )
-    commits = []
+    commits: list[Commit] = []
     for record in out.split("\x1e"):
         record = record.strip("\n")
         if not record:
             continue
         sha, name, email, message = record.split("\x00", 3)
         commits.append({"sha": sha, "name": name, "email": email, "message": message})
-    files = set()
+    files: set[str] = set()
     for c in commits:
         files |= {
             f
@@ -127,9 +137,9 @@ def commits_in(revision_range, cwd=ROOT):
     return commits, files
 
 
-def main():
+def main() -> None:
     args = sys.argv[1:]
-    texts = []
+    texts: list[tuple[str, str]] = []
     while "--text" in args:
         i = args.index("--text")
         label, path = args[i + 1], args[i + 2]
@@ -149,14 +159,16 @@ def main():
             f"check_authorship: can't find {base} here, so no commits were checked "
             f"(run `git fetch origin` to check them)."
         )
-        commits, files = [], None
+        commits: list[Commit] = []
+        files: set[str] | None = None
     else:
         commits, files = commits_in(revision_range)
     problems = check(commits, texts, files)
     for p in problems:
         print(p)
     print(
-        f"check_authorship: {len(commits)} commit(s), {len(texts)} text(s), {len(problems)} problem(s)."
+        f"check_authorship: {len(commits)} commit(s), {len(texts)} text(s), "
+        f"{len(problems)} problem(s)."
     )
     sys.exit(1 if problems else 0)
 
