@@ -10,12 +10,25 @@ other braces outside $maths$ are removed. Pandoc otherwise rewrites BibTeX
 titles in sentence case; this way each title shows exactly as published.
 Entry order and `%` comment lines are preserved.
 """
+
 import re
 
 from wiki import BIB, strip_braces
 
-FIELD_ORDER = ["author", "title", "booktitle", "journal", "volume", "number",
-               "pages", "year", "publisher", "doi", "url"]
+FIELD_ORDER = [
+    "author",
+    "title",
+    "booktitle",
+    "journal",
+    "volume",
+    "number",
+    "pages",
+    "year",
+    "publisher",
+    "doi",
+    "url",
+]
+
 
 def parse(text):
     """Yield ("text", str) chunks and ("entry", type, key, [(name, value)]) entries."""
@@ -23,16 +36,16 @@ def parse(text):
     for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s]+)\s*,", text):
         if m.start() < pos:
             continue
-        yield ("text", text[pos:m.start()])
+        yield ("text", text[pos : m.start()])
         i, fields = m.end(), []
         while True:
             f = re.compile(r"\s*(\w+)\s*=\s*").match(text, i)
             if not f:
                 break
             name, i = f.group(1), f.end()
-            if text[i] in "{\"":
+            if text[i] in '{"':
                 # {...} ends at the matching brace; "..." at the first quote outside braces
-                quoted, depth, j = text[i] == "\"", 0, i + 1
+                quoted, depth, j = text[i] == '"', 0, i + 1
                 if not quoted:
                     depth = 1
                 while True:
@@ -41,10 +54,12 @@ def parse(text):
                         depth += 1
                     elif c == "}":
                         depth -= 1
-                    if (depth == 0 and not quoted and c == "}") or (quoted and c == "\"" and depth == 0):
+                    if (depth == 0 and not quoted and c == "}") or (
+                        quoted and c == '"' and depth == 0
+                    ):
                         break
                     j += 1
-                value, i = text[i + 1:j], j + 1
+                value, i = text[i + 1 : j], j + 1
             else:
                 v = re.compile(r"[^,}\s]+").match(text, i)
                 value, i = v.group(0), v.end()
@@ -58,10 +73,12 @@ def parse(text):
         yield ("entry", m.group(1).lower(), m.group(2), fields)
     yield ("text", text[pos:])
 
+
 def protect_title(title):
     """'{CSIDH}: An Efficient ...' -> '{CSIDH: An Efficient ...}': one pair of braces
     around the whole title, none inside it except in $maths$."""
     return "{" + strip_braces(title).strip() + "}"
+
 
 def format_entry(etype, key, fields):
     """One entry as text; fields is a list of (name, value)."""
@@ -76,6 +93,7 @@ def format_entry(etype, key, fields):
         lines.append(f"  {name} = {{{value}}}")
     return f"@{etype}{{{key},\n" + ",\n".join(lines) + "\n}"
 
+
 def format_items(items):
     """Text of a whole file from parse() items (entries may be edited in between)."""
     blocks = []
@@ -88,11 +106,16 @@ def format_items(items):
             blocks.append(format_entry(*item[1:]))
     return "\n\n".join(blocks) + "\n"
 
+
 def format_bib(text):
     return format_items(parse(text))
+
 
 if __name__ == "__main__":
     original = BIB.read_text(encoding="utf-8")
     formatted = format_bib(original)
     BIB.write_text(formatted, encoding="utf-8")
-    print("format_bib: references.bib " + ("unchanged." if formatted == original else "reformatted."))
+    print(
+        "format_bib: references.bib "
+        + ("unchanged." if formatted == original else "reformatted.")
+    )

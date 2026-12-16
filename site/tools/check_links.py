@@ -15,6 +15,7 @@ Fails if anything a page points at is missing:
 External (http, https, mailto) links are not checked here: see
 check_external.py. Python standard library only. Written for the wiki.
 """
+
 import re
 import sys
 from html.parser import HTMLParser
@@ -37,7 +38,9 @@ class Page(HTMLParser):
                 continue
             if name == "id":
                 self.ids.add(value)
-            elif name in ("href", "xlink:href") or (name == "src" and tag in ("script", "img")):
+            elif name in ("href", "xlink:href") or (
+                name == "src" and tag in ("script", "img")
+            ):
                 self.links.append(value)
             else:
                 self.refs += URL_REF.findall(value)
@@ -70,15 +73,19 @@ def check(site):
         rel = path.relative_to(site).as_posix()
         for ref in page.refs:
             if ref not in page.ids:
-                problems.append(f"{rel}: url(#{ref}) points at an id the page doesn't have")
+                problems.append(
+                    f"{rel}: url(#{ref}) points at an id the page doesn't have"
+                )
         for href in page.links:
             url = urlsplit(href)
             if url.scheme or url.netloc:
-                continue   # external, or mailto:
+                continue  # external, or mailto:
             target = resolve(site, path, url) if url.path else path
             if target.suffix in SOURCE_SUFFIXES:
-                problems.append(f"{rel}: link to a source file {href}; link to the page from the "
-                                f"repository root, as in /schemes/key-establishment/sidh.md")
+                problems.append(
+                    f"{rel}: link to a source file {href}; link to the page from the "
+                    f"repository root, as in /schemes/key-establishment/sidh.md"
+                )
             elif target.suffix == ".html":
                 if target not in pages:
                     problems.append(f"{rel}: missing page {href}")
@@ -93,12 +100,15 @@ def check(site):
             if url.scheme or url.netloc or ref.startswith("data:"):
                 continue
             if not resolve(site, css, url).is_file():
-                problems.append(f"{css.relative_to(site).as_posix()}: missing file {ref}")
+                problems.append(
+                    f"{css.relative_to(site).as_posix()}: missing file {ref}"
+                )
     return len(pages), problems
 
 
 def main():
     from wiki import ROOT
+
     site = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs"
     count, problems = check(site)
     for p in problems:

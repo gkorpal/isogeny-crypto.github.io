@@ -25,6 +25,7 @@ If the start of the range doesn't exist here (a clone without origin/main),
 this says so and checks nothing. Python standard library only. Written from
 scratch for the wiki.
 """
+
 import re
 import subprocess
 import sys
@@ -46,11 +47,15 @@ def text_problems(where, text):
     problems = []
     for line in text.splitlines():
         if CO_AUTHOR.match(line):
-            problems.append(f"{where}: it names a co-author ({line.strip()[:70]!r}). Every change has one "
-                            f"human author: remove the line {SEE}.")
+            problems.append(
+                f"{where}: it names a co-author ({line.strip()[:70]!r}). Every change has one "
+                f"human author: remove the line {SEE}."
+            )
         elif GENERATED.match(line):
-            problems.append(f"{where}: it says it was generated ({line.strip()[:70]!r}). A person writes and "
-                            f"answers for every change: remove the line {SEE}.")
+            problems.append(
+                f"{where}: it says it was generated ({line.strip()[:70]!r}). A person writes and "
+                f"answers for every change: remove the line {SEE}."
+            )
     return problems
 
 
@@ -78,19 +83,31 @@ def check(commits, texts=(), files=None):
     for c in commits:
         where = f"commit {c['sha'][:7]}"
         problems += text_problems(where, c["message"])
-        if is_bot(c["name"], c["email"]) and not (is_exempt_bot(c["name"], c["email"]) and only_github):
-            problems.append(f"{where}: its author, {c['name']} <{c['email']}>, is a bot. Only people "
-                            f"author changes {SEE}.")
+        if is_bot(c["name"], c["email"]) and not (
+            is_exempt_bot(c["name"], c["email"]) and only_github
+        ):
+            problems.append(
+                f"{where}: its author, {c['name']} <{c['email']}>, is a bot. Only people "
+                f"author changes {SEE}."
+            )
     return problems
 
 
 def git(*args, cwd=ROOT):
-    return subprocess.run([GIT, *args], cwd=cwd, capture_output=True, encoding="utf-8", check=True).stdout
+    return subprocess.run(
+        [GIT, *args], cwd=cwd, capture_output=True, encoding="utf-8", check=True
+    ).stdout
 
 
 def commits_in(revision_range, cwd=ROOT):
     """The commits in a git range, oldest first, and every path they touch."""
-    out = git("log", "--reverse", "--format=%H%x00%aN%x00%aE%x00%B%x1e", revision_range, cwd=cwd)
+    out = git(
+        "log",
+        "--reverse",
+        "--format=%H%x00%aN%x00%aE%x00%B%x1e",
+        revision_range,
+        cwd=cwd,
+    )
     commits = []
     for record in out.split("\x1e"):
         record = record.strip("\n")
@@ -100,7 +117,13 @@ def commits_in(revision_range, cwd=ROOT):
         commits.append({"sha": sha, "name": name, "email": email, "message": message})
     files = set()
     for c in commits:
-        files |= {f for f in git("show", "--format=", "--name-only", c["sha"], cwd=cwd).splitlines() if f}
+        files |= {
+            f
+            for f in git(
+                "show", "--format=", "--name-only", c["sha"], cwd=cwd
+            ).splitlines()
+            if f
+        }
     return commits, files
 
 
@@ -111,20 +134,30 @@ def main():
         i = args.index("--text")
         label, path = args[i + 1], args[i + 2]
         texts.append((label, Path(path).read_text(encoding="utf-8")))
-        del args[i:i + 3]
+        del args[i : i + 3]
     revision_range = args[0] if args else DEFAULT_RANGE
     base = revision_range.split("..")[0] if ".." in revision_range else None
-    if base and subprocess.run([GIT, "rev-parse", "--verify", "--quiet", base + "^{commit}"], cwd=ROOT,
-                               capture_output=True).returncode:
-        print(f"check_authorship: can't find {base} here, so no commits were checked "
-              f"(run `git fetch origin` to check them).")
+    if (
+        base
+        and subprocess.run(
+            [GIT, "rev-parse", "--verify", "--quiet", base + "^{commit}"],
+            cwd=ROOT,
+            capture_output=True,
+        ).returncode
+    ):
+        print(
+            f"check_authorship: can't find {base} here, so no commits were checked "
+            f"(run `git fetch origin` to check them)."
+        )
         commits, files = [], None
     else:
         commits, files = commits_in(revision_range)
     problems = check(commits, texts, files)
     for p in problems:
         print(p)
-    print(f"check_authorship: {len(commits)} commit(s), {len(texts)} text(s), {len(problems)} problem(s).")
+    print(
+        f"check_authorship: {len(commits)} commit(s), {len(texts)} text(s), {len(problems)} problem(s)."
+    )
     sys.exit(1 if problems else 0)
 
 

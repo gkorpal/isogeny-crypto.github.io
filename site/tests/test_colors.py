@@ -72,9 +72,11 @@ DISCS = SITE / "filters" / "discs.lua"
 FORM = SITE.parent / ".github" / "ISSUE_TEMPLATE" / "propose-scheme.yml"
 
 PALETTE = ["blue", "teal", "brown", "purple", "magenta"]
-MIN_PALETTE_CONTRAST = 5.0   # palette colors against the page; WCAG asks 4.5 for text
-MIN_DELTA_E = 30             # any two palette colors, black included
-DARK_FILTER = "invert(0.9) hue-rotate(180deg)"   # what style.css applies to diagrams in dark mode
+MIN_PALETTE_CONTRAST = 5.0  # palette colors against the page; WCAG asks 4.5 for text
+MIN_DELTA_E = 30  # any two palette colors, black included
+DARK_FILTER = (
+    "invert(0.9) hue-rotate(180deg)"  # what style.css applies to diagrams in dark mode
+)
 
 # (foreground, background, minimum, where it is used). Checked in light and dark mode.
 CONTRAST = [
@@ -87,7 +89,12 @@ CONTRAST = [
     ("accent", "bg", 4.5, "the current page in the sidebar"),
     ("cite", "bg", 4.5, "citations"),
     ("cite", "panel", 4.5, "citations in the broken-scheme banner"),
-    ("fg", "mark", 4.5, "search highlights (in the text color, also in muted snippets)"),
+    (
+        "fg",
+        "mark",
+        4.5,
+        "search highlights (in the text color, also in muted snippets)",
+    ),
     ("accent", "bg", 3.0, "the keyboard focus outline"),
     ("accent", "panel", 3.0, "the focus outline on the search box"),
     ("muted", "panel", 3.0, "the search box's border"),
@@ -115,7 +122,7 @@ def hex_rgb(h):
     h = h.lstrip("#").lower()
     if len(h) == 3:
         h = "".join(c * 2 for c in h)
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def to_linear(c):
@@ -145,13 +152,30 @@ def contrast(a, b):
 def dark_filter(rgb):
     """What CSS invert(0.9) then hue-rotate(180deg) make of a color: the matrices
     of the Filter Effects Module Level 1, applied in sRGB as browsers apply them."""
-    c = [0.9 - 0.8 * x / 255 for x in rgb]   # invert(0.9)
+    c = [0.9 - 0.8 * x / 255 for x in rgb]  # invert(0.9)
     a = math.radians(180)
     co, si = math.cos(a), math.sin(a)
-    m = [[0.213 + co * 0.787 - si * 0.213, 0.715 - co * 0.715 - si * 0.715, 0.072 - co * 0.072 + si * 0.928],
-         [0.213 - co * 0.213 + si * 0.143, 0.715 + co * 0.285 + si * 0.140, 0.072 - co * 0.072 - si * 0.283],
-         [0.213 - co * 0.213 - si * 0.787, 0.715 - co * 0.715 + si * 0.715, 0.072 + co * 0.928 + si * 0.072]]
-    return tuple(round(min(max(sum(m[i][j] * c[j] for j in range(3)), 0), 1) * 255) for i in range(3))
+    m = [
+        [
+            0.213 + co * 0.787 - si * 0.213,
+            0.715 - co * 0.715 - si * 0.715,
+            0.072 - co * 0.072 + si * 0.928,
+        ],
+        [
+            0.213 - co * 0.213 + si * 0.143,
+            0.715 + co * 0.285 + si * 0.140,
+            0.072 - co * 0.072 - si * 0.283,
+        ],
+        [
+            0.213 - co * 0.213 - si * 0.787,
+            0.715 - co * 0.715 + si * 0.715,
+            0.072 + co * 0.928 + si * 0.072,
+        ],
+    ]
+    return tuple(
+        round(min(max(sum(m[i][j] * c[j] for j in range(3)), 0), 1) * 255)
+        for i in range(3)
+    )
 
 
 # How colors look with each kind of color blindness, at full severity: the
@@ -159,12 +183,21 @@ def dark_filter(rgb):
 # for Simulation of Color Vision Deficiency" (IEEE TVCG, 2009), on linear RGB.
 VISION = {
     "normal vision": None,
-    "protanopia (red-blind)": [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216],
-                               [-0.003882, -0.048116, 1.051998]],
-    "deuteranopia (green-blind)": [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413],
-                                   [-0.011820, 0.042940, 0.968881]],
-    "tritanopia (blue-blind)": [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602],
-                                [0.004733, 0.691367, 0.303900]],
+    "protanopia (red-blind)": [
+        [0.152286, 1.052583, -0.204868],
+        [0.114503, 0.786281, 0.099216],
+        [-0.003882, -0.048116, 1.051998],
+    ],
+    "deuteranopia (green-blind)": [
+        [0.367322, 0.860646, -0.227968],
+        [0.280085, 0.672501, 0.047413],
+        [-0.011820, 0.042940, 0.968881],
+    ],
+    "tritanopia (blue-blind)": [
+        [1.255528, -0.076749, -0.178779],
+        [-0.078411, 0.930809, 0.147602],
+        [0.004733, 0.691367, 0.303900],
+    ],
 }
 
 
@@ -183,7 +216,9 @@ def lab(rgb):
     x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
     y = 0.2126 * r + 0.7152 * g + 0.0722 * b
     z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
-    f = lambda t: t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116  # noqa: E731
+    f = lambda t: (
+        t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+    )  # noqa: E731
     return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
 
 
@@ -200,7 +235,10 @@ def css_vars(css):
     """{name: value} from the :root block."""
     root = re.search(r":root\s*\{(.*?)\n\}", css, re.S).group(1)
     root = re.sub(r"/\*.*?\*/", "", root, flags=re.S)
-    return {m.group(1): m.group(2).strip() for m in re.finditer(r"--([\w-]+)\s*:\s*([^;]+);", root)}
+    return {
+        m.group(1): m.group(2).strip()
+        for m in re.finditer(r"--([\w-]+)\s*:\s*([^;]+);", root)
+    }
 
 
 def resolve(name, mode, variables, seen=()):
@@ -221,7 +259,9 @@ def color(value, mode, variables, seen=()):
         return resolve(m.group(1), mode, variables, seen)
     m = re.fullmatch(r"color-mix\(in srgb,\s*(.+?)\s+([\d.]+)%,\s*(.+)\)", value)
     if m:
-        a, b = color(m.group(1), mode, variables, seen), color(m.group(3), mode, variables, seen)
+        a, b = color(m.group(1), mode, variables, seen), color(
+            m.group(3), mode, variables, seen
+        )
         p = float(m.group(2)) / 100
         return tuple(round(p * x + (1 - p) * y) for x, y in zip(a, b))
     if re.fullmatch(r"#[0-9a-fA-F]{3,6}", value):
@@ -235,7 +275,18 @@ def used_vars(css):
     rest = re.sub(r"/\*.*?\*/", "", rest, flags=re.S)
     found = set()
     for prop, value in re.findall(r"([\w-]+)\s*:\s*([^;{}]+)", rest):
-        if any(k in prop for k in ("color", "background", "border", "outline", "fill", "stroke", "shadow")):
+        if any(
+            k in prop
+            for k in (
+                "color",
+                "background",
+                "border",
+                "outline",
+                "fill",
+                "stroke",
+                "shadow",
+            )
+        ):
             found |= set(re.findall(r"var\(--([\w-]+)\)", value))
     variables = css_vars(css)
     for name in list(found):
@@ -245,7 +296,12 @@ def used_vars(css):
 
 def lua_palette(lua):
     """The palette tikz.lua's preamble defines: {name: "#rrggbb"}."""
-    return {name: "#" + hexv.lower() for name, hexv in re.findall(r"\\definecolor\{(\w+)\}\{HTML\}\{([0-9A-Fa-f]{6})\}", lua)}
+    return {
+        name: "#" + hexv.lower()
+        for name, hexv in re.findall(
+            r"\\definecolor\{(\w+)\}\{HTML\}\{([0-9A-Fa-f]{6})\}", lua
+        )
+    }
 
 
 def as_hex(rgb):
@@ -266,16 +322,21 @@ def check_contrast(css, lua, discs, form):
                 problems.append(f"{what}: --{fg} on --{bg}: {e}")
                 break
             if ratio < minimum - 1e-9:
-                problems.append(f"{what}: --{fg} on --{bg} is {ratio:.2f}:1 in {mode} mode; at least {minimum}:1 "
-                                f"needed. Make one of them darker or lighter in style.css")
+                problems.append(
+                    f"{what}: --{fg} on --{bg} is {ratio:.2f}:1 in {mode} mode; at least {minimum}:1 "
+                    f"needed. Make one of them darker or lighter in style.css"
+                )
     return problems
 
 
 def check_every_color(css, lua, discs, form):
     listed = {n for fg, bg, _, _ in CONTRAST for n in (fg, bg)} | set(NOT_CHECKED)
     missing = sorted(used_vars(css) - listed - {"sans", "math"})
-    return [f"--{n} is used as a color but is in neither CONTRAST nor NOT_CHECKED: add it to one of them in "
-            f"site/tests/test_colors.py" for n in missing]
+    return [
+        f"--{n} is used as a color but is in neither CONTRAST nor NOT_CHECKED: add it to one of them in "
+        f"site/tests/test_colors.py"
+        for n in missing
+    ]
 
 
 def check_palette(css, lua, discs, form):
@@ -283,7 +344,9 @@ def check_palette(css, lua, discs, form):
     problems = []
     tex = lua_palette(lua)
     if sorted(tex) != sorted(PALETTE):
-        problems.append(f"filters/tikz.lua's preamble defines {sorted(tex)}, not {sorted(PALETTE)}")
+        problems.append(
+            f"filters/tikz.lua's preamble defines {sorted(tex)}, not {sorted(PALETTE)}"
+        )
     colors = {}
     for name in PALETTE:
         if name not in v:
@@ -292,32 +355,42 @@ def check_palette(css, lua, discs, form):
         light, dark = resolve(name, "light", v), resolve(name, "dark", v)
         colors[name] = light
         if name in tex and hex_rgb(tex[name]) != light:
-            problems.append(f"--{name} is {as_hex(light)} in style.css but {tex[name]} in filters/tikz.lua: "
-                            f"write the same color in both")
+            problems.append(
+                f"--{name} is {as_hex(light)} in style.css but {tex[name]} in filters/tikz.lua: "
+                f"write the same color in both"
+            )
         want = dark_filter(light)
         if any(abs(a - b) > 1 for a, b in zip(dark, want)):
-            problems.append(f"--{name}'s dark value should be {as_hex(want)}, what the diagrams' dark-mode "
-                            f"filter makes of its light value: write it in style.css")
+            problems.append(
+                f"--{name}'s dark value should be {as_hex(want)}, what the diagrams' dark-mode "
+                f"filter makes of its light value: write it in style.css"
+            )
         for mode, c in (("light", light), ("dark", dark)):
             r = contrast(c, resolve("bg", mode, v))
             if r < MIN_PALETTE_CONTRAST:
-                problems.append(f"--{name} is {r:.2f}:1 against the page in {mode} mode; at least "
-                                f"{MIN_PALETTE_CONTRAST}:1 needed: choose a darker light value")
+                problems.append(
+                    f"--{name} is {r:.2f}:1 against the page in {mode} mode; at least "
+                    f"{MIN_PALETTE_CONTRAST}:1 needed: choose a darker light value"
+                )
     colors["black"] = (0, 0, 0)
     for (na, a), (nb, b) in itertools.combinations(colors.items(), 2):
         for vision, m in VISION.items():
             d = delta_e(a, b, m)
             if d < MIN_DELTA_E:
-                problems.append(f"{na} and {nb} look too alike with {vision}: ΔE {d:.0f}, at least "
-                                f"{MIN_DELTA_E} needed. Choose a color further from the other")
+                problems.append(
+                    f"{na} and {nb} look too alike with {vision}: ΔE {d:.0f}, at least "
+                    f"{MIN_DELTA_E} needed. Choose a color further from the other"
+                )
     return problems
 
 
 def check_dark_filter(css, lua, discs, form):
     found = re.findall(r"\.tikz-diagram svg\s*\{\s*filter:\s*([^;]+);", css)
     if len(found) != 2 or any(f.strip() != DARK_FILTER for f in found):
-        return [f"the diagrams' dark-mode filter is not {DARK_FILTER} (found {found}): the palette's dark "
-                f"values and this test assume it"]
+        return [
+            f"the diagrams' dark-mode filter is not {DARK_FILTER} (found {found}): the palette's dark "
+            f"values and this test assume it"
+        ]
     return []
 
 
@@ -329,13 +402,18 @@ def form_techniques(form):
 
 def check_disc_techniques(css, lua, discs, form):
     problems = []
-    rows = re.findall(r'\{\s*key\s*=\s*"([a-z-]+)",\s*label\s*=\s*"([^"]*)",\s*class\s*=\s*"([\w-]+)",'
-                      r'\s*pattern\s*=\s*(nil|"[\w-]+")\s*\}', discs)
+    rows = re.findall(
+        r'\{\s*key\s*=\s*"([a-z-]+)",\s*label\s*=\s*"([^"]*)",\s*class\s*=\s*"([\w-]+)",'
+        r'\s*pattern\s*=\s*(nil|"[\w-]+")\s*\}',
+        discs,
+    )
     if not rows:
         return ["no techniques found in filters/discs.lua"]
     solid = [k for k, _, _, p in rows if p == "nil"]
     if len(solid) > 1:
-        problems.append(f"more than one technique is solid ({', '.join(solid)}): each needs its own pattern")
+        problems.append(
+            f"more than one technique is solid ({', '.join(solid)}): each needs its own pattern"
+        )
     patterns = [p for *_, p in rows if p != "nil"]
     if len(set(patterns)) != len(patterns):
         problems.append("two techniques share a pattern")
@@ -344,28 +422,41 @@ def check_disc_techniques(css, lua, discs, form):
             problems.append(f"technique {key} has no label")
         m = re.search(rf"\.{re.escape(cls)}\s*\{{\s*fill:\s*var\(--([\w-]+)\)", css)
         if not m:
-            problems.append(f"technique {key}: no CSS rule .{cls} {{ fill: var(--...) }}")
+            problems.append(
+                f"technique {key}: no CSS rule .{cls} {{ fill: var(--...) }}"
+            )
         elif m.group(1) not in PALETTE:
-            problems.append(f"technique {key}: .{cls} uses --{m.group(1)}, not a palette color")
+            problems.append(
+                f"technique {key}: .{cls} uses --{m.group(1)}, not a palette color"
+            )
         if pattern != "nil" and f'["{pattern[1:-1]}"]' not in discs:
-            problems.append(f"technique {key}: its pattern {pattern} is not defined in PATTERNS")
+            problems.append(
+                f"technique {key}: its pattern {pattern} is not defined in PATTERNS"
+            )
     wanted = [label[:1].upper() + label[1:] for _, label, _, _ in rows]
     offered = form_techniques(form)
     if offered != wanted:
-        problems.append(f"the Propose a scheme form offers the techniques {offered}, not those of discs.lua, "
-                        f"{wanted}: edit its techniques checkboxes")
+        problems.append(
+            f"the Propose a scheme form offers the techniques {offered}, not those of discs.lua, "
+            f"{wanted}: edit its techniques checkboxes"
+        )
     return problems
 
 
-CHECKS = [("contrast", check_contrast), ("every color", check_every_color),
-          ("palette", check_palette), ("dark filter", check_dark_filter),
-          ("disc techniques", check_disc_techniques)]
+CHECKS = [
+    ("contrast", check_contrast),
+    ("every color", check_every_color),
+    ("palette", check_palette),
+    ("dark filter", check_dark_filter),
+    ("disc techniques", check_disc_techniques),
+]
 
 # --- broken copies ---------------------------------------------------------------
 
 
 def broken_cases():
     """(check, label, change, part of the expected message): each change breaks one file's text."""
+
     def css_sub(old, new):
         return lambda css, lua, discs, form: (sub(css, old, new), lua, discs, form)
 
@@ -373,7 +464,12 @@ def broken_cases():
         return lambda css, lua, discs, form: (css, sub(lua, old, new), discs, form)
 
     def both(old_css, new_css, old_lua, new_lua):
-        return lambda css, lua, discs, form: (sub(css, old_css, new_css), sub(lua, old_lua, new_lua), discs, form)
+        return lambda css, lua, discs, form: (
+            sub(css, old_css, new_css),
+            sub(lua, old_lua, new_lua),
+            discs,
+            form,
+        )
 
     def discs_sub(old, new):
         return lambda css, lua, discs, form: (css, lua, sub(discs, old, new), form)
@@ -382,47 +478,123 @@ def broken_cases():
         return lambda css, lua, discs, form: (css, lua, discs, sub(form, old, new))
 
     return [
-        ("contrast", "pale muted text", css_sub("--muted: light-dark(#5b6770,", "--muted: light-dark(#a0a8b0,"),
-         "is "),
-        ("contrast", "pale search border", css_sub("--muted: light-dark(#5b6770, #9aa5ad)",
-                                                   "--muted: light-dark(#5b6770, #3a434a)"), "dark mode"),
-        ("every color", "new color", css_sub("button:hover {", ".x { color: var(--new); }\nbutton:hover {"),
-         "--new is used as a color"),
-        ("palette", "tikz differs", lua_sub(r"\definecolor{teal}{HTML}{007E5E}", r"\definecolor{teal}{HTML}{008080}"),
-         "in filters/tikz.lua"),
-        ("palette", "wrong dark value", css_sub("--teal: light-dark(#007e5e, #4baf96)",
-                                                "--teal: light-dark(#007e5e, #56d364)"), "dark value should be"),
-        ("palette", "low contrast", both("--teal: light-dark(#007e5e, #4baf96)", "--teal: light-dark(#40b090, #4baf96)",
-                                         r"\definecolor{teal}{HTML}{007E5E}", r"\definecolor{teal}{HTML}{40B090}"),
-         "against the page"),
-        ("palette", "color-blind clash", both("--purple: light-dark(#584072, #b8a4cc)",
-                                               "--purple: light-dark(#1010f0, #cbcbfe)",
-                                               r"\definecolor{purple}{HTML}{584072}",
-                                               r"\definecolor{purple}{HTML}{1010F0}"), "ΔE"),
-        ("dark filter", "filter changed", css_sub("invert(0.9) hue-rotate(180deg)", "invert(1)"), "dark-mode filter"),
-        ("disc techniques", "no CSS rule", css_sub(".disc-group-action { fill: var(--teal); }", ""),
-         "no CSS rule .disc-group-action"),
-        ("disc techniques", "two solid", discs_sub('pattern = "disc-dots" }', "pattern = nil }"),
-         "more than one technique is solid"),
-        ("disc techniques", "not palette", css_sub(".disc-group-action { fill: var(--teal); }",
-                                                    ".disc-group-action { fill: var(--line); }"),
-         "not a palette color"),
-        ("disc techniques", "form lacks one", form_sub("        - label: Group action\n", ""),
-         "the Propose a scheme form offers"),
-        ("disc techniques", "new technique", discs_sub(
-            '  { key = "group-action",',
-            '  { key = "isogeny", label = "isogeny", class = "disc-group-action", pattern = "disc-dots" },\n'
-            '  { key = "group-action",'), "the Propose a scheme form offers"),
+        (
+            "contrast",
+            "pale muted text",
+            css_sub("--muted: light-dark(#5b6770,", "--muted: light-dark(#a0a8b0,"),
+            "is ",
+        ),
+        (
+            "contrast",
+            "pale search border",
+            css_sub(
+                "--muted: light-dark(#5b6770, #9aa5ad)",
+                "--muted: light-dark(#5b6770, #3a434a)",
+            ),
+            "dark mode",
+        ),
+        (
+            "every color",
+            "new color",
+            css_sub("button:hover {", ".x { color: var(--new); }\nbutton:hover {"),
+            "--new is used as a color",
+        ),
+        (
+            "palette",
+            "tikz differs",
+            lua_sub(
+                r"\definecolor{teal}{HTML}{007E5E}", r"\definecolor{teal}{HTML}{008080}"
+            ),
+            "in filters/tikz.lua",
+        ),
+        (
+            "palette",
+            "wrong dark value",
+            css_sub(
+                "--teal: light-dark(#007e5e, #4baf96)",
+                "--teal: light-dark(#007e5e, #56d364)",
+            ),
+            "dark value should be",
+        ),
+        (
+            "palette",
+            "low contrast",
+            both(
+                "--teal: light-dark(#007e5e, #4baf96)",
+                "--teal: light-dark(#40b090, #4baf96)",
+                r"\definecolor{teal}{HTML}{007E5E}",
+                r"\definecolor{teal}{HTML}{40B090}",
+            ),
+            "against the page",
+        ),
+        (
+            "palette",
+            "color-blind clash",
+            both(
+                "--purple: light-dark(#584072, #b8a4cc)",
+                "--purple: light-dark(#1010f0, #cbcbfe)",
+                r"\definecolor{purple}{HTML}{584072}",
+                r"\definecolor{purple}{HTML}{1010F0}",
+            ),
+            "ΔE",
+        ),
+        (
+            "dark filter",
+            "filter changed",
+            css_sub("invert(0.9) hue-rotate(180deg)", "invert(1)"),
+            "dark-mode filter",
+        ),
+        (
+            "disc techniques",
+            "no CSS rule",
+            css_sub(".disc-group-action { fill: var(--teal); }", ""),
+            "no CSS rule .disc-group-action",
+        ),
+        (
+            "disc techniques",
+            "two solid",
+            discs_sub('pattern = "disc-dots" }', "pattern = nil }"),
+            "more than one technique is solid",
+        ),
+        (
+            "disc techniques",
+            "not palette",
+            css_sub(
+                ".disc-group-action { fill: var(--teal); }",
+                ".disc-group-action { fill: var(--line); }",
+            ),
+            "not a palette color",
+        ),
+        (
+            "disc techniques",
+            "form lacks one",
+            form_sub("        - label: Group action\n", ""),
+            "the Propose a scheme form offers",
+        ),
+        (
+            "disc techniques",
+            "new technique",
+            discs_sub(
+                '  { key = "group-action",',
+                '  { key = "isogeny", label = "isogeny", class = "disc-group-action", pattern = "disc-dots" },\n'
+                '  { key = "group-action",',
+            ),
+            "the Propose a scheme form offers",
+        ),
     ]
 
 
 def sub(text, old, new):
-    assert old in text, f"test_colors: the broken case no longer applies, update it: {old!r}"
+    assert (
+        old in text
+    ), f"test_colors: the broken case no longer applies, update it: {old!r}"
     return text.replace(old, new, 1)
 
 
 def main():
-    css, lua, discs, form = (f.read_text(encoding="utf-8") for f in (CSS, TIKZ, DISCS, FORM))
+    css, lua, discs, form = (
+        f.read_text(encoding="utf-8") for f in (CSS, TIKZ, DISCS, FORM)
+    )
     failures = 0
 
     def report(ok, label, details=()):
@@ -439,7 +611,11 @@ def main():
     for key, label, change, expected in broken_cases():
         found = checks[key](*change(css, lua, discs, form))
         hit = any(expected in p for p in found)
-        report(hit, f"broken: {key}, {label}", [] if hit else [f"expected {expected!r}; found:"] + found[:5])
+        report(
+            hit,
+            f"broken: {key}, {label}",
+            [] if hit else [f"expected {expected!r}; found:"] + found[:5],
+        )
 
     if failures:
         sys.exit(f"{failures} color test(s) failed.")

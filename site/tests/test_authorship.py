@@ -46,10 +46,23 @@ PERSON = ("Ada Researcher", "ada@example.org")
 
 
 def git(repo, *args, author=PERSON):
-    env = {**os.environ, "GIT_AUTHOR_NAME": author[0], "GIT_AUTHOR_EMAIL": author[1],
-           "GIT_COMMITTER_NAME": author[0], "GIT_COMMITTER_EMAIL": author[1],
-           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-    return subprocess.run([GIT, *args], cwd=repo, env=env, capture_output=True, encoding="utf-8", check=True).stdout
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": author[0],
+        "GIT_AUTHOR_EMAIL": author[1],
+        "GIT_COMMITTER_NAME": author[0],
+        "GIT_COMMITTER_EMAIL": author[1],
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
+    return subprocess.run(
+        [GIT, *args],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
 
 
 def commit_case(message, author=PERSON, path="schemes/page.md"):
@@ -74,17 +87,48 @@ BOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
 
 CORE = [
     ("human", lambda: commit_case("Fix a typo in SIDH\n\nThe degree was wrong."), None),
-    ("co-author", lambda: commit_case("Add CSIDH\n\nco-authored-by: Someone <s@example.org>"),
-     "it names a co-author"),
-    ("generated", lambda: commit_case("Add CSIDH\n\n\U0001F916 Generated with [a tool](https://example.org)"),
-     "it says it was generated"),
-    ("prose", lambda: commit_case("Redraw the diagram\n\nThe old one was generated with Sage."), None),
-    ("bot author", lambda: commit_case("Update", author=("helper[bot]", "1+helper[bot]@users.noreply.github.com")),
-     "is a bot"),
-    ("dependabot", lambda: commit_case("Bump an action", author=BOT, path=".github/workflows/build.yml"), None),
+    (
+        "co-author",
+        lambda: commit_case("Add CSIDH\n\nco-authored-by: Someone <s@example.org>"),
+        "it names a co-author",
+    ),
+    (
+        "generated",
+        lambda: commit_case(
+            "Add CSIDH\n\n\U0001f916 Generated with [a tool](https://example.org)"
+        ),
+        "it says it was generated",
+    ),
+    (
+        "prose",
+        lambda: commit_case(
+            "Redraw the diagram\n\nThe old one was generated with Sage."
+        ),
+        None,
+    ),
+    (
+        "bot author",
+        lambda: commit_case(
+            "Update", author=("helper[bot]", "1+helper[bot]@users.noreply.github.com")
+        ),
+        "is a bot",
+    ),
+    (
+        "dependabot",
+        lambda: commit_case(
+            "Bump an action", author=BOT, path=".github/workflows/build.yml"
+        ),
+        None,
+    ),
     ("dependabot page", lambda: commit_case("Bump", author=BOT), "is a bot"),
-    ("text", lambda: check([], [("the pull request's description", "Thanks!\nCo-Authored-By: X <x@y.z>")]),
-     "the pull request's description: it names a co-author"),
+    (
+        "text",
+        lambda: check(
+            [],
+            [("the pull request's description", "Thanks!\nCo-Authored-By: X <x@y.z>")],
+        ),
+        "the pull request's description: it names a co-author",
+    ),
 ]
 
 
@@ -95,16 +139,27 @@ def api_for(commits, files=("schemes/key-establishment/sidh.md",)):
         if "/files" in path:
             return [{"filename": f} for f in files] if "page=1" in path else []
         raise AssertionError(path)
+
     return api
 
 
 def gh_commit(sha, login, email, message="Fix a typo", type_="User"):
-    return {"sha": sha * 40, "author": None if login is None else {"login": login, "type": type_},
-            "commit": {"author": {"name": "Ada", "email": email}, "message": message}}
+    return {
+        "sha": sha * 40,
+        "author": None if login is None else {"login": login, "type": type_},
+        "commit": {"author": {"name": "Ada", "email": email}, "message": message},
+    }
 
 
 def pr_event(title="Fix a typo", body="", opener="ada", type_="User"):
-    return {"pull_request": {"number": 7, "title": title, "body": body, "user": {"login": opener, "type": type_}}}
+    return {
+        "pull_request": {
+            "number": 7,
+            "title": title,
+            "body": body,
+            "user": {"login": opener, "type": type_},
+        }
+    }
 
 
 def layer(event_name, event, api=None):
@@ -112,26 +167,103 @@ def layer(event_name, event, api=None):
 
 
 GITHUB = [
-    ("one person", lambda: layer("pull_request", pr_event(), api_for([
-        gh_commit("a", "ada", "ada@example.org"), gh_commit("b", "ada", "1+ada@users.noreply.github.com")])), None),
-    ("someone else", lambda: layer("pull_request", pr_event(), api_for([
-        gh_commit("a", "ada", "ada@example.org"), gh_commit("b", "bob", "bob@example.org")])),
-     "it is by @bob, but @ada opened the pull request"),
-    ("unlinked email", lambda: layer("pull_request", pr_event(), api_for([gh_commit("a", None, "ada@laptop")])),
-     "belongs to no GitHub account"),
-    ("bot type", lambda: layer("pull_request", pr_event(), api_for([
-        gh_commit("a", "ada", "ada@example.org"), gh_commit("b", "helper", "h@example.org", type_="Bot")])),
-     "GitHub says its author, @helper, is a bot"),
-    ("title", lambda: layer("pull_request", pr_event(title="Generated with a tool"), api_for([
-        gh_commit("a", "ada", "ada@example.org")])), "the pull request's title: it says it was generated"),
-    ("dependabot PR", lambda: layer("pull_request", pr_event(opener="dependabot[bot]", type_="Bot"), api_for(
-        [{**gh_commit("a", "dependabot[bot]", BOT[1], type_="Bot"),
-          "commit": {"author": {"name": BOT[0], "email": BOT[1]}, "message": "Bump an action"}}],
-        files=(".github/workflows/build.yml",))), None),
-    ("push", lambda: layer("push", {"before": "1" * 40, "after": "2" * 40, "commits": [
-        {"id": "3" * 40, "author": {"name": "Ada", "email": "ada@example.org"},
-         "message": "Merge\n\nCo-authored-by: X <x@y.z>", "modified": ["schemes/page.md"]}]}),
-     "it names a co-author"),
+    (
+        "one person",
+        lambda: layer(
+            "pull_request",
+            pr_event(),
+            api_for(
+                [
+                    gh_commit("a", "ada", "ada@example.org"),
+                    gh_commit("b", "ada", "1+ada@users.noreply.github.com"),
+                ]
+            ),
+        ),
+        None,
+    ),
+    (
+        "someone else",
+        lambda: layer(
+            "pull_request",
+            pr_event(),
+            api_for(
+                [
+                    gh_commit("a", "ada", "ada@example.org"),
+                    gh_commit("b", "bob", "bob@example.org"),
+                ]
+            ),
+        ),
+        "it is by @bob, but @ada opened the pull request",
+    ),
+    (
+        "unlinked email",
+        lambda: layer(
+            "pull_request", pr_event(), api_for([gh_commit("a", None, "ada@laptop")])
+        ),
+        "belongs to no GitHub account",
+    ),
+    (
+        "bot type",
+        lambda: layer(
+            "pull_request",
+            pr_event(),
+            api_for(
+                [
+                    gh_commit("a", "ada", "ada@example.org"),
+                    gh_commit("b", "helper", "h@example.org", type_="Bot"),
+                ]
+            ),
+        ),
+        "GitHub says its author, @helper, is a bot",
+    ),
+    (
+        "title",
+        lambda: layer(
+            "pull_request",
+            pr_event(title="Generated with a tool"),
+            api_for([gh_commit("a", "ada", "ada@example.org")]),
+        ),
+        "the pull request's title: it says it was generated",
+    ),
+    (
+        "dependabot PR",
+        lambda: layer(
+            "pull_request",
+            pr_event(opener="dependabot[bot]", type_="Bot"),
+            api_for(
+                [
+                    {
+                        **gh_commit("a", "dependabot[bot]", BOT[1], type_="Bot"),
+                        "commit": {
+                            "author": {"name": BOT[0], "email": BOT[1]},
+                            "message": "Bump an action",
+                        },
+                    }
+                ],
+                files=(".github/workflows/build.yml",),
+            ),
+        ),
+        None,
+    ),
+    (
+        "push",
+        lambda: layer(
+            "push",
+            {
+                "before": "1" * 40,
+                "after": "2" * 40,
+                "commits": [
+                    {
+                        "id": "3" * 40,
+                        "author": {"name": "Ada", "email": "ada@example.org"},
+                        "message": "Merge\n\nCo-authored-by: X <x@y.z>",
+                        "modified": ["schemes/page.md"],
+                    }
+                ],
+            },
+        ),
+        "it names a co-author",
+    ),
 ]
 
 
@@ -140,11 +272,19 @@ def main():
     for group, cases in (("core", CORE), ("GitHub layer", GITHUB)):
         for label, case, expected in cases:
             problems = case()
-            ok = not problems if expected is None else any(expected in p for p in problems)
+            ok = (
+                not problems
+                if expected is None
+                else any(expected in p for p in problems)
+            )
             failures += not ok
             print(f"{'ok  ' if ok else 'FAIL'}  {group}: {label}")
             if not ok:
-                want = "to pass" if expected is None else f"a problem containing {expected!r}"
+                want = (
+                    "to pass"
+                    if expected is None
+                    else f"a problem containing {expected!r}"
+                )
                 print(f"        expected {want}; found:")
                 for p in problems or ["(nothing)"]:
                     print(f"        {p}")

@@ -24,6 +24,7 @@ each page credits only its last author.
 
 Python standard library only. Written from scratch for the wiki.
 """
+
 import json
 import os
 import re
@@ -44,8 +45,12 @@ def latest_commits():
     """{author email, lowercased: the hash of their latest commit to a scheme page}.
 
     Renamed pages stay under schemes/, so their old paths are covered too."""
-    log = subprocess.run([GIT, "-C", str(ROOT), "log", "--format=%aE%x09%H", "--", "schemes"],
-                         capture_output=True, encoding="utf-8", check=True).stdout
+    log = subprocess.run(
+        [GIT, "-C", str(ROOT), "log", "--format=%aE%x09%H", "--", "schemes"],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
     commits = {}
     for line in log.splitlines():
         email, _, sha = line.partition("\t")
@@ -55,22 +60,31 @@ def latest_commits():
 
 def login_of(sha, headers):
     """The GitHub username that made the commit, or None."""
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/{sha}", headers=headers)
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{REPO}/commits/{sha}", headers=headers
+    )
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
             author = json.load(response).get("author") or {}
     except urllib.error.HTTPError as e:
-        if e.code in (404, 422):   # GitHub doesn't have this commit
+        if e.code in (404, 422):  # GitHub doesn't have this commit
             return None
         raise
     login = author.get("login") or ""
-    if author.get("type") == "Bot" or login.endswith("[bot]") or not LOGIN.fullmatch(login):
+    if (
+        author.get("type") == "Bot"
+        or login.endswith("[bot]")
+        or not LOGIN.fullmatch(login)
+    ):
         return None
     return login
 
 
 def main():
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "isogeny-crypto-wiki-build"}
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "isogeny-crypto-wiki-build",
+    }
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     found = {}
@@ -81,11 +95,16 @@ def main():
             if login:
                 found[email] = login
     except (urllib.error.URLError, OSError, ValueError) as e:
-        print(f"github_profiles: warning: stopped after {len(found)} of {len(commits)} authors, "
-              f"so the rest are credited by their git names: {e}", file=sys.stderr)
+        print(
+            f"github_profiles: warning: stopped after {len(found)} of {len(commits)} authors, "
+            f"so the rest are credited by their git names: {e}",
+            file=sys.stderr,
+        )
     OUT.write_text(json.dumps(found, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"github_profiles: {len(found)} of {len(commits)} author emails matched to GitHub "
-          f"accounts; written to {OUT.name}.")
+    print(
+        f"github_profiles: {len(found)} of {len(commits)} author emails matched to GitHub "
+        f"accounts; written to {OUT.name}."
+    )
 
 
 if __name__ == "__main__":

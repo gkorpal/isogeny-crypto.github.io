@@ -52,7 +52,9 @@ def blocks(md):
 
 def preamble():
     """The filter's LaTeX preamble, so the control compiles exactly what the filter does."""
-    m = re.search(r"local PREAMBLE = \[\[\n(.*?)\]\]", FILTER.read_text(encoding="utf-8"), re.S)
+    m = re.search(
+        r"local PREAMBLE = \[\[\n(.*?)\]\]", FILTER.read_text(encoding="utf-8"), re.S
+    )
     return m.group(1)
 
 
@@ -71,22 +73,57 @@ def run_page(name, body, fill):
         env = {**os.environ, "TIKZ_CACHE": str(cache), "WIKI_ROOT": str(root)}
         for var in ("openin_any", "openout_any", "shell_escape"):
             env.pop(var, None)
-        r = subprocess.run([PANDOC, str(page), "--from", "markdown", "--to", "html5",
-                            "--lua-filter", str(FILTER), "-o", str(out)],
-                           cwd=root, env=env, capture_output=True, encoding="utf-8")
+        r = subprocess.run(
+            [
+                PANDOC,
+                str(page),
+                "--from",
+                "markdown",
+                "--to",
+                "html5",
+                "--lua-filter",
+                str(FILTER),
+                "-o",
+                str(out),
+            ],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            encoding="utf-8",
+        )
         html = out.read_text(encoding="utf-8") if out.exists() else ""
-        cached = [p.read_text(encoding="utf-8", errors="replace") for p in files_in(cache)] \
-            if cache.exists() else []
+        cached = (
+            [p.read_text(encoding="utf-8", errors="replace") for p in files_in(cache)]
+            if cache.exists()
+            else []
+        )
         return r.returncode, r.stdout + r.stderr, html, cached
 
 
 def control(src, fill):
     """Compile with plain LaTeX: shell escape off, but no openin_any setting."""
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "d.tex").write_text(preamble() + fill(src) + "\n\\end{document}\n", encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if k not in ("openin_any", "openout_any")}
-        r = subprocess.run([LATEX, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "d.tex"],
-                           cwd=tmp, env=env, capture_output=True, encoding="utf-8")
+        (Path(tmp) / "d.tex").write_text(
+            preamble() + fill(src) + "\n\\end{document}\n", encoding="utf-8"
+        )
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("openin_any", "openout_any")
+        }
+        r = subprocess.run(
+            [
+                LATEX,
+                "-no-shell-escape",
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "d.tex",
+            ],
+            cwd=tmp,
+            env=env,
+            capture_output=True,
+            encoding="utf-8",
+        )
         return r.returncode == 0
 
 
@@ -104,10 +141,14 @@ def check_built(html, count):
         fig_ids = re.findall(r"\sid=['\"]([^'\"]+)", fig)
         wrong = [i for i in fig_ids if not i.startswith(f"tikz{n}-")]
         if wrong:
-            problems.append(f"diagram {n}: ids without the prefix tikz{n}-: {', '.join(wrong[:5])}")
+            problems.append(
+                f"diagram {n}: ids without the prefix tikz{n}-: {', '.join(wrong[:5])}"
+            )
         missing = set(re.findall(r"href=['\"]#([^'\"]+)", fig)) - set(fig_ids)
         if missing:
-            problems.append(f"diagram {n}: links to ids it does not have: {', '.join(sorted(missing)[:5])}")
+            problems.append(
+                f"diagram {n}: links to ids it does not have: {', '.join(sorted(missing)[:5])}"
+            )
         size = re.search(r"<svg[^>]*\swidth='([^']*)'[^>]*\sheight='([^']*)'", fig)
         if not size or not all(re.fullmatch(r"\d+\.\d+em", v) for v in size.groups()):
             problems.append(f"diagram {n}: width and height are not in em")
@@ -136,7 +177,9 @@ def main():
         marker = Path(tmp) / "outside" / "marker.tex"
 
         def fill(text):
-            return text.replace("@SECRET@", secret_file.as_posix()).replace("@MARKER@", marker.as_posix())
+            return text.replace("@SECRET@", secret_file.as_posix()).replace(
+                "@MARKER@", marker.as_posix()
+            )
 
         files = sorted((TESTS / "diagrams").glob("*.md"))
         if not files:
@@ -150,24 +193,38 @@ def main():
             bad = [(h, a, s) for h, a, s in cases if a.get("expect") == "reject"]
             for h, a, s in cases:
                 if a.get("expect") not in ("build", "reject"):
-                    report(False, f"{md.name}: block without expect=\"build\" or \"reject\": {h.strip()}")
+                    report(
+                        False,
+                        f'{md.name}: block without expect="build" or "reject": {h.strip()}',
+                    )
 
             if good:
                 body = "\n\n".join(f"```{{.tikz{h}}}\n{s}\n```" for h, _, s in good)
                 code, messages, html, _ = run_page(md.name, body, fill)
-                problems = ([f"the build failed:\n{messages.strip()}"] if code
-                            else check_built(html, len(good)))
-                report(not problems, f"{md.name}: {len(good)} diagram(s) build together", problems)
+                problems = (
+                    [f"the build failed:\n{messages.strip()}"]
+                    if code
+                    else check_built(html, len(good))
+                )
+                report(
+                    not problems,
+                    f"{md.name}: {len(good)} diagram(s) build together",
+                    problems,
+                )
 
             for h, a, s in bad:
                 label = f"{md.name}: {a.get('fig-alt', h.strip())}"
                 marker.unlink(missing_ok=True)
-                code, messages, html, cached = run_page(md.name, f"```{{.tikz{h}}}\n{s}\n```", fill)
+                code, messages, html, cached = run_page(
+                    md.name, f"```{{.tikz{h}}}\n{s}\n```", fill
+                )
                 problems = []
                 if code == 0:
                     problems.append("the diagram built, but it must be rejected")
                 if f"{md.name}, diagram 1 (" not in messages:
-                    problems.append("the message does not name the page and the diagram")
+                    problems.append(
+                        "the message does not name the page and the diagram"
+                    )
                 if a.get("error", "") not in messages:
                     problems.append(f"the message does not contain {a.get('error')!r}")
                 if cached:
@@ -177,10 +234,15 @@ def main():
                 if marker.exists():
                     problems.append("the file the diagram tried to create exists")
                 if a.get("control") == "read" and not control(s, fill):
-                    problems.append("control: plain LaTeX could not read the file either, so this test "
-                                    "proves nothing on this system")
+                    problems.append(
+                        "control: plain LaTeX could not read the file either, so this test "
+                        "proves nothing on this system"
+                    )
                 if problems:
-                    problems.append("messages:\n          " + messages.strip().replace("\n", "\n          "))
+                    problems.append(
+                        "messages:\n          "
+                        + messages.strip().replace("\n", "\n          ")
+                    )
                 report(not problems, label, problems)
 
     if failures:

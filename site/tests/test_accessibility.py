@@ -40,8 +40,18 @@ from test_colors import TIKZ, hex_rgb, lua_palette  # noqa: E402
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 DISCS = SITE / "filters" / "discs.lua"
 
-GENERIC_LINK_TEXT = {"here", "click here", "link", "this link", "more", "read more", "this"}
-MAX_TINT = 20   # a tint holds at most this % of its color, as MAX_TINT in filters/tikz.lua
+GENERIC_LINK_TEXT = {
+    "here",
+    "click here",
+    "link",
+    "this link",
+    "more",
+    "read more",
+    "this",
+}
+MAX_TINT = (
+    20  # a tint holds at most this % of its color, as MAX_TINT in filters/tikz.lua
+)
 
 # --- the page checks -----------------------------------------------------------
 
@@ -53,21 +63,21 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.lang = None
         self.title = ""
-        self.headings = []        # (level, text)
-        self.mains = []           # ids
-        self.landmarks = []       # (tag, aria-label)
+        self.headings = []  # (level, text)
+        self.mains = []  # ids
+        self.landmarks = []  # (tag, aria-label)
         self.skip = None
-        self.links = []           # (href, name)
-        self.buttons = []         # names
-        self.inputs = []          # labels
-        self.svgs = []            # problems found while reading svgs
-        self.discs = []           # aria-labels
-        self.figures = []         # (role, aria-label)
-        self.imgs = []            # alt
-        self.tables = []          # number of th
+        self.links = []  # (href, name)
+        self.buttons = []  # names
+        self.inputs = []  # labels
+        self.svgs = []  # problems found while reading svgs
+        self.discs = []  # aria-labels
+        self.figures = []  # (role, aria-label)
+        self.imgs = []  # alt
+        self.tables = []  # number of th
         self.status = False
-        self.stack = []           # (tag, attrs)
-        self.open = []            # [kind, text] collecting a name
+        self.stack = []  # (tag, attrs)
+        self.open = []  # [kind, text] collecting a name
         self.in_title = False
         self.feed(text)
 
@@ -108,7 +118,9 @@ class Page(HTMLParser):
             labeled = a.get("role") == "img" and (a.get("aria-label") or "").strip()
             in_img = self.inside(lambda t, x: x.get("role") == "img")
             if not (hidden or labeled or in_img):
-                self.svgs.append(f"an <svg> (line {self.getpos()[0]}) is neither labeled nor hidden")
+                self.svgs.append(
+                    f"an <svg> (line {self.getpos()[0]}) is neither labeled nor hidden"
+                )
             if labeled:
                 for item in self.open:
                     item[1] += a.get("aria-label")
@@ -118,7 +130,19 @@ class Page(HTMLParser):
             self.tables[-1] += 1
         if a.get("role") == "status" and a.get("id") == "search-status":
             self.status = True
-        if tag not in ("meta", "link", "input", "img", "br", "hr", "col", "path", "circle", "rect", "use"):
+        if tag not in (
+            "meta",
+            "link",
+            "input",
+            "img",
+            "br",
+            "hr",
+            "col",
+            "path",
+            "circle",
+            "rect",
+            "use",
+        ):
             self.stack.append((tag, a))
 
     def handle_startendtag(self, tag, attrs):
@@ -148,7 +172,9 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if self.in_title:
             self.title += data
-        hidden = self.inside(lambda t, a: a.get("aria-hidden") == "true" or t == "annotation")
+        hidden = self.inside(
+            lambda t, a: a.get("aria-hidden") == "true" or t == "annotation"
+        )
         if not hidden:
             for item in self.open:
                 item[1] += data
@@ -158,7 +184,9 @@ def check_alt(page):
     problems = list(page.svgs)
     for i, (role, label) in enumerate(page.figures, 1):
         if role != "img" or not (label or "").strip():
-            problems.append(f"diagram {i} has no text alternative (role=\"img\" and an aria-label)")
+            problems.append(
+                f'diagram {i} has no text alternative (role="img" and an aria-label)'
+            )
         elif re.match(r"\s*TODO\b", label):
             problems.append(f"diagram {i}'s text alternative is still TODO")
     problems += [f"an <img> has no alt" for alt in page.imgs if alt is None]
@@ -215,23 +243,36 @@ def check_landmarks(page, titles):
 
 
 def check_names(page):
-    problems = [f"a link to {href} has no name" for href, name in page.links if not name]
+    problems = [
+        f"a link to {href} has no name" for href, name in page.links if not name
+    ]
     problems += ["a button has no name" for name in page.buttons if not name]
-    problems += ["an input has no label" for label in page.inputs if not (label or "").strip()]
+    problems += [
+        "an input has no label" for label in page.inputs if not (label or "").strip()
+    ]
     return problems
 
 
 def check_link_text(page):
-    return [f"a link to {href} says only {name!r}" for href, name in page.links
-            if name.lower().strip(" .") in GENERIC_LINK_TEXT]
+    return [
+        f"a link to {href} says only {name!r}"
+        for href, name in page.links
+        if name.lower().strip(" .") in GENERIC_LINK_TEXT
+    ]
 
 
 def check_tables(page):
-    return [f"table {i} has no header cells" for i, n in enumerate(page.tables, 1) if n == 0]
+    return [
+        f"table {i} has no header cells" for i, n in enumerate(page.tables, 1) if n == 0
+    ]
 
 
 def check_status(page):
-    return [] if page.status else ['the search status (id="search-status", role="status") is missing']
+    return (
+        []
+        if page.status
+        else ['the search status (id="search-status", role="status") is missing']
+    )
 
 
 def disc_labels(discs):
@@ -239,18 +280,30 @@ def disc_labels(discs):
 
 
 def check_diagram_colors(pages, lua):
-    allowed = {hex_rgb(h) for h in lua_palette(lua).values()} | {(0, 0, 0), (255, 255, 255)}
+    allowed = {hex_rgb(h) for h in lua_palette(lua).values()} | {
+        (0, 0, 0),
+        (255, 255, 255),
+    }
+
     def ok(c):
         if c in allowed:
             return True
-        return any(all(abs(c[i] - (255 - (255 - base[i]) * p / 100)) <= 1.01 for i in range(3))
-                   for base in allowed for p in range(0, MAX_TINT + 1))
+        return any(
+            all(abs(c[i] - (255 - (255 - base[i]) * p / 100)) <= 1.01 for i in range(3))
+            for base in allowed
+            for p in range(0, MAX_TINT + 1)
+        )
+
     problems = []
     for name, text in sorted(pages.items()):
         for fig in re.findall(r'<figure class="tikz-diagram".*?</figure>', text, re.S):
-            for h in sorted(set(re.findall(r"(?:fill|stroke)=['\"](#[0-9a-fA-F]{3,6})['\"]", fig))):
+            for h in sorted(
+                set(re.findall(r"(?:fill|stroke)=['\"](#[0-9a-fA-F]{3,6})['\"]", fig))
+            ):
                 if not ok(hex_rgb(h)):
-                    problems.append(f"{name}: a diagram uses {h}, not a palette color or a light tint of one")
+                    problems.append(
+                        f"{name}: a diagram uses {h}, not a palette color or a light tint of one"
+                    )
     return problems
 
 
@@ -258,13 +311,31 @@ def check_pages(pages, discs, lua):
     parsed = {name: Page(text) for name, text in pages.items()}
     titles = [" ".join(p.title.split()) for p in parsed.values()]
     labels = disc_labels(discs)
-    results = {k: [] for k in ("alt text", "discs", "headings", "landmarks", "names", "link text",
-                               "tables", "search status", "diagram colors")}
+    results = {
+        k: []
+        for k in (
+            "alt text",
+            "discs",
+            "headings",
+            "landmarks",
+            "names",
+            "link text",
+            "tables",
+            "search status",
+            "diagram colors",
+        )
+    }
     for name, page in sorted(parsed.items()):
-        for key, problems in (("alt text", check_alt(page)), ("discs", check_discs(page, labels)),
-                              ("headings", check_headings(page)), ("landmarks", check_landmarks(page, titles)),
-                              ("names", check_names(page)), ("link text", check_link_text(page)),
-                              ("tables", check_tables(page)), ("search status", check_status(page))):
+        for key, problems in (
+            ("alt text", check_alt(page)),
+            ("discs", check_discs(page, labels)),
+            ("headings", check_headings(page)),
+            ("landmarks", check_landmarks(page, titles)),
+            ("names", check_names(page)),
+            ("link text", check_link_text(page)),
+            ("tables", check_tables(page)),
+            ("search status", check_status(page)),
+        ):
             results[key] += [f"{name}: {p}" for p in problems]
     results["diagram colors"] = check_diagram_colors(pages, lua)
     return results
@@ -292,42 +363,150 @@ def page_breaks(pages):
     other = next(n for n in sorted(pages) if n not in ("index.html", scheme))
     title = re.search(r"<title>(.*?)</title>", pages["index.html"]).group(1)
     return [
-        ("alt text", "diagram", lambda p: edit(p, diagram, 'role="img" aria-label="', 'data-x="'),
-         "has no text alternative"),
-        ("alt text", "diagram TODO", lambda p: edit(p, diagram, 'class="tikz-diagram" role="img" aria-label="',
-                                                    'class="tikz-diagram" role="img" aria-label="TODO '),
-         "still TODO"),
-        ("alt text", "unlabeled svg", lambda p: in_main(p, "<svg><path d='M0 0'/></svg>"),
-         "neither labeled nor hidden"),
+        (
+            "alt text",
+            "diagram",
+            lambda p: edit(p, diagram, 'role="img" aria-label="', 'data-x="'),
+            "has no text alternative",
+        ),
+        (
+            "alt text",
+            "diagram TODO",
+            lambda p: edit(
+                p,
+                diagram,
+                'class="tikz-diagram" role="img" aria-label="',
+                'class="tikz-diagram" role="img" aria-label="TODO ',
+            ),
+            "still TODO",
+        ),
+        (
+            "alt text",
+            "unlabeled svg",
+            lambda p: in_main(p, "<svg><path d='M0 0'/></svg>"),
+            "neither labeled nor hidden",
+        ),
         ("alt text", "img", lambda p: in_main(p, '<img src="x.png">'), "has no alt"),
-        ("discs", "disc", lambda p: edit(p, "index.html", 'class="scheme-disc" viewBox="0 0 20 20" role="img" '
-                                         'aria-label="', 'class="scheme-disc" viewBox="0 0 20 20" role="img" '
-                                         'aria-label="nonsense '), "not labeled with its techniques"),
-        ("headings", "skipped level", lambda p: edit(p, scheme, "</h2>", "</h2><h4>Deep</h4>"),
-         "a level is skipped"),
-        ("headings", "two h1", lambda p: in_main(p, "<h1>Again</h1>"), "exactly one <h1>"),
-        ("headings", "empty", lambda p: edit(p, scheme, "</h2>", "</h2><h3></h3>"), "an empty <h3>"),
-        ("landmarks", "lang", lambda p: edit(p, "index.html", ' lang="en"', ""), "no lang"),
-        ("landmarks", "title", lambda p: edit(p, other, re.search(r"<title>.*?</title>", p[other]).group(0),
-                                              f"<title>{title}</title>"), "used by another page"),
-        ("landmarks", "skip link", lambda p: edit(p, "index.html", 'class="skip" href="#content"',
-                                                  'class="skip" href="#nothere"'), "the skip link points at"),
-        ("landmarks", "nav label", lambda p: edit(p, "index.html", 'aria-label="Site"', ""), "has no aria-label"),
-        ("landmarks", "shared label", lambda p: in_main(p, '<nav aria-label="Site"></nav>'), "share a label"),
-        ("names", "empty link", lambda p: in_main(p, '<a href="#content"></a>'), "has no name"),
-        ("names", "button", lambda p: in_main(p, "<button></button>"), "a button has no name"),
-        ("names", "input", lambda p: edit(p, "index.html", 'aria-label="Search the wiki"', ""), "no label"),
-        ("link text", "here", lambda p: in_main(p, '<a href="#content">here</a>'), "says only 'here'"),
-        ("tables", "no th", lambda p: in_main(p, "<table><tr><td>x</td></tr></table>"), "no header cells"),
-        ("search status", "status", lambda p: edit(p, "index.html", 'role="status"', ""),
-         "search status"),
-        ("diagram colors", "red", lambda p: edit(p, diagram, "fill='#000'", "fill='#f00'"),
-         "#f00, not a palette color"),
+        (
+            "discs",
+            "disc",
+            lambda p: edit(
+                p,
+                "index.html",
+                'class="scheme-disc" viewBox="0 0 20 20" role="img" ' 'aria-label="',
+                'class="scheme-disc" viewBox="0 0 20 20" role="img" '
+                'aria-label="nonsense ',
+            ),
+            "not labeled with its techniques",
+        ),
+        (
+            "headings",
+            "skipped level",
+            lambda p: edit(p, scheme, "</h2>", "</h2><h4>Deep</h4>"),
+            "a level is skipped",
+        ),
+        (
+            "headings",
+            "two h1",
+            lambda p: in_main(p, "<h1>Again</h1>"),
+            "exactly one <h1>",
+        ),
+        (
+            "headings",
+            "empty",
+            lambda p: edit(p, scheme, "</h2>", "</h2><h3></h3>"),
+            "an empty <h3>",
+        ),
+        (
+            "landmarks",
+            "lang",
+            lambda p: edit(p, "index.html", ' lang="en"', ""),
+            "no lang",
+        ),
+        (
+            "landmarks",
+            "title",
+            lambda p: edit(
+                p,
+                other,
+                re.search(r"<title>.*?</title>", p[other]).group(0),
+                f"<title>{title}</title>",
+            ),
+            "used by another page",
+        ),
+        (
+            "landmarks",
+            "skip link",
+            lambda p: edit(
+                p,
+                "index.html",
+                'class="skip" href="#content"',
+                'class="skip" href="#nothere"',
+            ),
+            "the skip link points at",
+        ),
+        (
+            "landmarks",
+            "nav label",
+            lambda p: edit(p, "index.html", 'aria-label="Site"', ""),
+            "has no aria-label",
+        ),
+        (
+            "landmarks",
+            "shared label",
+            lambda p: in_main(p, '<nav aria-label="Site"></nav>'),
+            "share a label",
+        ),
+        (
+            "names",
+            "empty link",
+            lambda p: in_main(p, '<a href="#content"></a>'),
+            "has no name",
+        ),
+        (
+            "names",
+            "button",
+            lambda p: in_main(p, "<button></button>"),
+            "a button has no name",
+        ),
+        (
+            "names",
+            "input",
+            lambda p: edit(p, "index.html", 'aria-label="Search the wiki"', ""),
+            "no label",
+        ),
+        (
+            "link text",
+            "here",
+            lambda p: in_main(p, '<a href="#content">here</a>'),
+            "says only 'here'",
+        ),
+        (
+            "tables",
+            "no th",
+            lambda p: in_main(p, "<table><tr><td>x</td></tr></table>"),
+            "no header cells",
+        ),
+        (
+            "search status",
+            "status",
+            lambda p: edit(p, "index.html", 'role="status"', ""),
+            "search status",
+        ),
+        (
+            "diagram colors",
+            "red",
+            lambda p: edit(p, diagram, "fill='#000'", "fill='#f00'"),
+            "#f00, not a palette color",
+        ),
     ]
 
 
 def main():
-    pages = {p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8") for p in OUT.rglob("*.html")}
+    pages = {
+        p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8")
+        for p in OUT.rglob("*.html")
+    }
     if not pages:
         sys.exit(f"test_accessibility: no built site in {OUT}; run `make build` first.")
     lua, discs = (f.read_text(encoding="utf-8") for f in (TIKZ, DISCS))
@@ -347,7 +526,11 @@ def main():
     for key, label, change, expected in page_breaks(pages):
         found = check_pages(change(dict(pages)), discs, lua)[key]
         hit = any(expected in p for p in found)
-        report(hit, f"broken: {key}, {label}", [] if hit else [f"expected {expected!r}; found:"] + found[:5])
+        report(
+            hit,
+            f"broken: {key}, {label}",
+            [] if hit else [f"expected {expected!r}; found:"] + found[:5],
+        )
 
     if failures:
         sys.exit(f"{failures} accessibility test(s) failed.")

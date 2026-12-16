@@ -47,7 +47,7 @@ from new_page import page_text  # noqa: E402
 ROOT = wiki.ROOT
 LINT = TESTS.parent / "tools" / "lint.py"
 SOURCES = ["references.bib", "schemes.yml", "index.md", "schemes"]
-PAGE = "schemes/key-establishment/sidh.md"   # a page with every section written
+PAGE = "schemes/key-establishment/sidh.md"  # a page with every section written
 
 
 def copy_sources(dest):
@@ -57,7 +57,9 @@ def copy_sources(dest):
 
 
 def lint(root):
-    result = subprocess.run([sys.executable, str(LINT), str(root)], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(LINT), str(root)], capture_output=True, text=True
+    )
     return result.returncode, result.stdout + result.stderr
 
 
@@ -68,29 +70,52 @@ def edit(root, rel, change):
 
 def section(name, body):
     """A change that replaces the body of a page's `## name` section."""
+
     def change(text):
-        new, n = re.subn(rf"(^## {name}[^\n]*\n).*?(?=^## |\Z)", lambda m: m.group(1) + "\n" + body + "\n\n",
-                         text, count=1, flags=re.S | re.M)
+        new, n = re.subn(
+            rf"(^## {name}[^\n]*\n).*?(?=^## |\Z)",
+            lambda m: m.group(1) + "\n" + body + "\n\n",
+            text,
+            count=1,
+            flags=re.S | re.M,
+        )
         assert n == 1, f"no section {name}"
         return new
+
     return change
 
 
 def misformat_first_entry(root):
-    edit(root, "references.bib", lambda t: re.sub(r"\n  title = ", "\n      title = ", t, count=1))
-    entry = next(item for item in parse((ROOT / "references.bib").read_text(encoding="utf-8"))
-                 if item[0] == "entry")
+    edit(
+        root,
+        "references.bib",
+        lambda t: re.sub(r"\n  title = ", "\n      title = ", t, count=1),
+    )
+    entry = next(
+        item
+        for item in parse((ROOT / "references.bib").read_text(encoding="utf-8"))
+        if item[0] == "entry"
+    )
     return format_entry(*entry[1:])
 
 
 def new_page(root, written=False):
     entries, _ = wiki.parse_schemes((ROOT / "schemes.yml").read_text(encoding="utf-8"))
-    scheme = next(e for e in entries
-                  if not (ROOT / "schemes" / e["list"] / f"{wiki.normalize(e['name'])}.md").exists())
+    scheme = next(
+        e
+        for e in entries
+        if not (
+            ROOT / "schemes" / e["list"] / f"{wiki.normalize(e['name'])}.md"
+        ).exists()
+    )
     text = page_text(scheme, "2026-12-15")
     if written:
-        text = text.replace('subtitle: "Expanded Name"', 'subtitle: "A Written Subtitle"')
-        text = section("Overview", f"The scheme, as introduced in [@{scheme['bib']}].")(text)
+        text = text.replace(
+            'subtitle: "Expanded Name"', 'subtitle: "A Written Subtitle"'
+        )
+        text = section("Overview", f"The scheme, as introduced in [@{scheme['bib']}].")(
+            text
+        )
     path = root / "schemes" / scheme["list"] / f"{wiki.normalize(scheme['name'])}.md"
     path.write_text(text, encoding="utf-8")
 
@@ -109,42 +134,123 @@ def todo_alt(text):
 
 def indented_diagram(alt):
     header = f'{{.tikz fig-alt="{alt}"}}' if alt else "{.tikz}"
-    return section("Scheme Design", "1. A step with a diagram.\n\n   ```" + header +
-                   "\n   \\begin{tikzpicture}\\draw (0,0) -- (1,0);\\end{tikzpicture}\n   ```")
+    return section(
+        "Scheme Design",
+        "1. A step with a diagram.\n\n   ```"
+        + header
+        + "\n   \\begin{tikzpicture}\\draw (0,0) -- (1,0);\\end{tikzpicture}\n   ```",
+    )
 
 
 # (label, change to the copy, messages the output must hold; none: lint must pass)
 CASES = [
     ("control", lambda r: None, []),
-    ("draft", lambda r: edit(r, PAGE, lambda t: t.replace("\n---\n", "\ndraft: true\n---\n", 1)),
-     ["remove `draft:`"]),
-    ("empty section", lambda r: edit(r, PAGE, section("Security Assumptions", "")),
-     ["section 'Security Assumptions' is empty"]),
-    ("TODO and text", lambda r: edit(r, PAGE, section("Scheme Design", "TODO\n\nThe public parameters are ...")),
-     ["section 'Scheme Design' is not yet written"]),
-    ("TODO hints", lambda r: edit(r, PAGE, section("Scheme Design",
-                                                   "TODO\n\nTODO: the key generation,\nwrapped over two lines.")),
-     []),
-    ("Overview TODO", lambda r: edit(r, PAGE, section("Overview", "TODO")), ["the Overview is required"]),
-    ("Overview cite", lambda r: edit(r, PAGE, section("Overview", "An overview that cites nothing.")),
-     ["the Overview must cite the paper"]),
-    ("Progress prose", lambda r: edit(r, PAGE, section("Progress", "- **2022**: an attack.\n\nSome prose.")),
-     ["Progress holds bullets only"]),
-    ("Progress bullets", lambda r: edit(r, PAGE, section(
-        "Progress", "- **2022**: a result,\n  wrapped.\n\n  More on it.\n\n* **2023**: another.\n    - a detail.")),
-     []),
+    (
+        "draft",
+        lambda r: edit(
+            r, PAGE, lambda t: t.replace("\n---\n", "\ndraft: true\n---\n", 1)
+        ),
+        ["remove `draft:`"],
+    ),
+    (
+        "empty section",
+        lambda r: edit(r, PAGE, section("Security Assumptions", "")),
+        ["section 'Security Assumptions' is empty"],
+    ),
+    (
+        "TODO and text",
+        lambda r: edit(
+            r, PAGE, section("Scheme Design", "TODO\n\nThe public parameters are ...")
+        ),
+        ["section 'Scheme Design' is not yet written"],
+    ),
+    (
+        "TODO hints",
+        lambda r: edit(
+            r,
+            PAGE,
+            section(
+                "Scheme Design",
+                "TODO\n\nTODO: the key generation,\nwrapped over two lines.",
+            ),
+        ),
+        [],
+    ),
+    (
+        "Overview TODO",
+        lambda r: edit(r, PAGE, section("Overview", "TODO")),
+        ["the Overview is required"],
+    ),
+    (
+        "Overview cite",
+        lambda r: edit(r, PAGE, section("Overview", "An overview that cites nothing.")),
+        ["the Overview must cite the paper"],
+    ),
+    (
+        "Progress prose",
+        lambda r: edit(
+            r, PAGE, section("Progress", "- **2022**: an attack.\n\nSome prose.")
+        ),
+        ["Progress holds bullets only"],
+    ),
+    (
+        "Progress bullets",
+        lambda r: edit(
+            r,
+            PAGE,
+            section(
+                "Progress",
+                "- **2022**: a result,\n  wrapped.\n\n  More on it.\n\n* **2023**: another.\n    - a detail.",
+            ),
+        ),
+        [],
+    ),
     ("bib layout", lambda r: ["Write it exactly as", misformat_first_entry(r)], None),
     ("new page", lambda r: new_page(r), ["the Overview is required", "Expanded Name"]),
     ("new page written", lambda r: new_page(r, written=True), []),
-    ("no fig-alt", lambda r: edit(r, PAGE, drop_alt), ["diagram 1 has no fig-alt text"]),
-    ("fig-alt TODO", lambda r: edit(r, PAGE, todo_alt), ["diagram 1: its fig-alt text is still TODO"]),
-    ("indented diagram", lambda r: edit(r, PAGE, indented_diagram(None)), ["has no fig-alt text"]),
+    (
+        "no fig-alt",
+        lambda r: edit(r, PAGE, drop_alt),
+        ["diagram 1 has no fig-alt text"],
+    ),
+    (
+        "fig-alt TODO",
+        lambda r: edit(r, PAGE, todo_alt),
+        ["diagram 1: its fig-alt text is still TODO"],
+    ),
+    (
+        "indented diagram",
+        lambda r: edit(r, PAGE, indented_diagram(None)),
+        ["has no fig-alt text"],
+    ),
     ("indented alt", lambda r: edit(r, PAGE, indented_diagram("A line.")), []),
-    ("page comment", lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
-    ("home comment", lambda r: edit(r, "index.md", lambda t: t + "\n<!-- a note -->\n"), ["would show as text"]),
-    (".qmd file", lambda r: shutil.copy(r / PAGE, r / "schemes/key-establishment/pike.qmd"), ["rename it to .md"]),
-    ("old disc key", lambda r: edit(r, "schemes.yml", lambda t: t.replace("disc: torsion=100,", "disc: r=100,", 1)),
-     ["must be technique percentages", "the techniques are torsion, quaternion, group-action"]),
+    (
+        "page comment",
+        lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"),
+        ["would show as text"],
+    ),
+    (
+        "home comment",
+        lambda r: edit(r, "index.md", lambda t: t + "\n<!-- a note -->\n"),
+        ["would show as text"],
+    ),
+    (
+        ".qmd file",
+        lambda r: shutil.copy(r / PAGE, r / "schemes/key-establishment/pike.qmd"),
+        ["rename it to .md"],
+    ),
+    (
+        "old disc key",
+        lambda r: edit(
+            r,
+            "schemes.yml",
+            lambda t: t.replace("disc: torsion=100,", "disc: r=100,", 1),
+        ),
+        [
+            "must be technique percentages",
+            "the techniques are torsion, quaternion, group-action",
+        ],
+    ),
 ]
 
 
@@ -163,8 +269,15 @@ def main():
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         if not ok:
-            want = "to pass" if not expected else "to fail with: " + "; ".join(missing or expected)
-            print(f"        expected lint {want}; it said:\n" + "\n".join("        " + l for l in out.splitlines()))
+            want = (
+                "to pass"
+                if not expected
+                else "to fail with: " + "; ".join(missing or expected)
+            )
+            print(
+                f"        expected lint {want}; it said:\n"
+                + "\n".join("        " + l for l in out.splitlines())
+            )
     if failures:
         sys.exit(f"{failures} lint test(s) failed.")
     print("all lint tests passed")

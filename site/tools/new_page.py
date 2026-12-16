@@ -11,27 +11,35 @@ Overview: `make lint` fails until both are done. A section not yet written
 keeps its TODO. Rules: STYLE.md, "Page structure". Preview with `make preview`.
 (A broken scheme's banner is added when the site renders, from schemes.yml.)
 """
+
 import argparse
 import datetime
 import sys
 
 import wiki
 
+
 def page_text(scheme, today):
     """The new page for a schemes.yml entry, from its list's template."""
     text = (wiki.TEMPLATES / f"{scheme['list']}.md").read_text(encoding="utf-8")
     name = scheme["name"]
-    title = f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'  # YAML: no escapes in '...'
+    title = (
+        f"'{name}'" if "\\" in name or '"' in name else f'"{name}"'
+    )  # YAML: no escapes in '...'
     text = text.replace('title: "SHORTNAME"', f"title: {title}", 1)
     text = text.replace("date: YYYY-MM-DD", f"date: {today}", 1)
     return text.replace("[@key]", f"[@{scheme['bib']}]", 1)
 
+
 def fail(msg):
     sys.exit(f"new_page: {msg}")
 
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                 epilog="Details: see the top of site/tools/new_page.py.")
+    ap = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[0],
+        epilog="Details: see the top of site/tools/new_page.py.",
+    )
     ap.add_argument("name", help="the scheme's name, as in schemes.yml")
     args = ap.parse_args()
 
@@ -45,11 +53,18 @@ def main():
     if path.exists():
         fail(f"{path.relative_to(wiki.ROOT)} already exists")
 
-    path.write_text(page_text(scheme, datetime.date.today().isoformat()), encoding="utf-8")
+    path.write_text(
+        page_text(scheme, datetime.date.today().isoformat()), encoding="utf-8"
+    )
     rel = path.relative_to(wiki.ROOT).as_posix()
-    print(f"Created {rel}. Write the subtitle and the Overview: the page is published as soon as it is merged.")
-    print(f"Each section's TODO says what to write; keep it where a section is not yet written "
-          f"(see {wiki.DOCS['page structure']}). Then: make lint, make preview")
+    print(
+        f"Created {rel}. Write the subtitle and the Overview: the page is published as soon as it is merged."
+    )
+    print(
+        f"Each section's TODO says what to write; keep it where a section is not yet written "
+        f"(see {wiki.DOCS['page structure']}). Then: make lint, make preview"
+    )
+
 
 if __name__ == "__main__":
     main()

@@ -1,14 +1,15 @@
 """Shared helpers for the wiki's Python scripts (standard library only).
 
-  Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
-  Names       normalize(), lua_slug(): scheme name -> bib key / page filename
-  Pages       frontmatter(): a page's title, subtitle, date
-  schemes.yml parse_schemes(), scheme_line(), technique_keys(), disc_problem()
-  Text        clean(), fold(), apply_case(): comparing and fixing titles
-  Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
-              crossref_fields(): Crossref and IACR ePrint metadata, cached in
-              .cache/http.json for a week (set wiki.USE_CACHE = False to skip)
+Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
+Names       normalize(), lua_slug(): scheme name -> bib key / page filename
+Pages       frontmatter(): a page's title, subtitle, date
+schemes.yml parse_schemes(), scheme_line(), technique_keys(), disc_problem()
+Text        clean(), fold(), apply_case(): comparing and fixing titles
+Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
+            crossref_fields(): Crossref and IACR ePrint metadata, cached in
+            .cache/http.json for a week (set wiki.USE_CACHE = False to skip)
 """
+
 import atexit
 import difflib
 import html
@@ -28,7 +29,10 @@ ROOT = Path(__file__).resolve().parents[2]  # this file is <root>/site/tools/wik
 BIB = ROOT / "references.bib"
 SCHEMES_YML = ROOT / "schemes.yml"
 TEMPLATES = ROOT / "site" / "templates"  # page templates, one per list
-LISTS = ["key-establishment", "digital-signature"]  # schemes.yml lists = schemes/ folders
+LISTS = [
+    "key-establishment",
+    "digital-signature",
+]  # schemes.yml lists = schemes/ folders
 
 # The published site and its repository. A move to another address or host
 # changes these, and the link rule for leaving the wiki in site/css/style.css
@@ -37,7 +41,7 @@ SITE_URL = "https://isogeny-crypto.github.io/"
 REPO = "isogeny-crypto/isogeny-crypto.github.io"
 REPO_URL = "https://github.com/" + REPO
 
-GIT = os.environ.get("GIT", "git")   # set by the Makefile (make GIT=...)
+GIT = os.environ.get("GIT", "git")  # set by the Makefile (make GIT=...)
 
 # The sections of the contribution guides that the tools' messages point to.
 # Sections are referred to by name, never by number, so that reordering the
@@ -55,24 +59,37 @@ DOCS = {
 
 # --- names -------------------------------------------------------------------
 
+
 def normalize(name):
     """Scheme name -> bib key and page filename: 'POKÉ' -> 'poke', '$\\Pi$-SIDE' -> 'piside'."""
     name = name.replace("\\Pi", "pi")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
+
 # site/filters/schemes.lua can't do Unicode normalization, so it folds accented letters
 # with this table (keep the two in sync); lint.py checks that it agrees with normalize().
-FOLD = {"a": "àáâãäåÀÁÂÃÄÅ", "c": "çÇ", "e": "èéêëÈÉÊË", "i": "ìíîïÌÍÎÏ",
-        "n": "ñÑ", "o": "òóôõöÒÓÔÕÖ", "u": "ùúûüÙÚÛÜ", "y": "ýÿÝ"}
+FOLD = {
+    "a": "àáâãäåÀÁÂÃÄÅ",
+    "c": "çÇ",
+    "e": "èéêëÈÉÊË",
+    "i": "ìíîïÌÍÎÏ",
+    "n": "ñÑ",
+    "o": "òóôõöÒÓÔÕÖ",
+    "u": "ùúûüÙÚÛÜ",
+    "y": "ýÿÝ",
+}
 FOLD_MAP = {c: base for base, chars in FOLD.items() for c in chars}
+
 
 def lua_slug(name):
     """normalize() as site/filters/schemes.lua computes it."""
     name = "".join(FOLD_MAP.get(c, c) for c in name.replace("\\Pi", "pi"))
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
+
 # --- pages -------------------------------------------------------------------
+
 
 def frontmatter(text):
     """The frontmatter's fields, as {name: value} with quotes removed, and where
@@ -83,6 +100,7 @@ def frontmatter(text):
     meta = dict(re.findall(r"^(\w[\w-]*):\s*(.*?)\s*$", m.group(1), re.M))
     return {k: v.strip("\"'") for k, v in meta.items()}, m.end()
 
+
 # --- schemes.yml -------------------------------------------------------------
 # A strict subset of YAML, so the standard library reads it exactly as Pandoc
 # (site/filters/schemes.lua) does: "<list>:" headings, then one
@@ -90,6 +108,7 @@ def frontmatter(text):
 
 SCHEME_FIELDS = ["name", "bib", "disc", "broken"]
 REQUIRED_FIELDS = ["name", "bib", "disc"]
+
 
 def value_problem(value):
     """Why value can't be a plain YAML flow value, or None."""
@@ -99,7 +118,9 @@ def value_problem(value):
         return f"'{value}': values can't be quoted or contain {{ }} [ ] , ': ' or ' #'"
     return None
 
+
 DISCS_LUA = ROOT / "site" / "filters" / "discs.lua"
+
 
 def technique_keys():
     """The disc's technique keys, in order, from TECHNIQUES in site/filters/discs.lua,
@@ -107,8 +128,11 @@ def technique_keys():
     text = DISCS_LUA.read_text(encoding="utf-8")
     keys = re.findall(r'\{\s*key\s*=\s*"([a-z-]+)",', text)
     if not keys:
-        raise SystemExit(f"wiki.py: no techniques found in {DISCS_LUA.relative_to(ROOT)}")
+        raise SystemExit(
+            f"wiki.py: no techniques found in {DISCS_LUA.relative_to(ROOT)}"
+        )
     return keys
+
 
 def disc_problem(disc):
     """Why disc is invalid ('torsion=50 quaternion=50': technique percentages
@@ -116,11 +140,18 @@ def disc_problem(disc):
     keys = technique_keys()
     parts = disc.split(" ")
     pct = [re.fullmatch(r"([a-z-]+)=(\d+)", p) for p in parts]
-    if (not all(pct) or any(m[1] not in keys for m in pct) or len({m[1] for m in pct}) != len(pct)
-            or sum(int(m[2]) for m in pct) != 100):
-        return (f"disc '{disc}' must be technique percentages summing to 100, e.g. 'torsion=50 quaternion=50'; "
-                f"the techniques are {', '.join(keys)}")
+    if (
+        not all(pct)
+        or any(m[1] not in keys for m in pct)
+        or len({m[1] for m in pct}) != len(pct)
+        or sum(int(m[2]) for m in pct) != 100
+    ):
+        return (
+            f"disc '{disc}' must be technique percentages summing to 100, e.g. 'torsion=50 quaternion=50'; "
+            f"the techniques are {', '.join(keys)}"
+        )
     return None
+
 
 def parse_schemes(text):
     """Return (entries, problems). Each entry: {"list", "line", and its fields};
@@ -133,22 +164,42 @@ def parse_schemes(text):
         if heading:
             current = heading.group(1)
             if current not in LISTS:
-                problems.append((lineno, f"unknown list '{current}' (expected one of: {', '.join(LISTS)})"))
+                problems.append(
+                    (
+                        lineno,
+                        f"unknown list '{current}' (expected one of: {', '.join(LISTS)})",
+                    )
+                )
                 current = None
             continue
         entry = re.fullmatch(r"  - \{(.*)\}\s*", line)
         if not entry or current is None:
-            problems.append((lineno, "expected '  - {name: ..., bib: ..., disc: ...}' under a list heading"))
+            problems.append(
+                (
+                    lineno,
+                    "expected '  - {name: ..., bib: ..., disc: ...}' under a list heading",
+                )
+            )
             continue
         fields = {"list": current, "line": lineno}
         for part in entry.group(1).split(", "):
             kv = re.fullmatch(r"(\w+): (\S.*)", part.strip())
             if not kv:
-                problems.append((lineno, f"can't read '{part.strip()}': write 'field: value', separated by ', '"))
+                problems.append(
+                    (
+                        lineno,
+                        f"can't read '{part.strip()}': write 'field: value', separated by ', '",
+                    )
+                )
                 continue
             name, value = kv.group(1), kv.group(2).strip()
             if name not in SCHEME_FIELDS:
-                problems.append((lineno, f"unknown field '{name}' (expected: {', '.join(SCHEME_FIELDS)})"))
+                problems.append(
+                    (
+                        lineno,
+                        f"unknown field '{name}' (expected: {', '.join(SCHEME_FIELDS)})",
+                    )
+                )
             elif name in fields:
                 problems.append((lineno, f"field '{name}' given twice"))
             if value_problem(value):
@@ -161,11 +212,18 @@ def parse_schemes(text):
             entries.append(fields)
     return entries, problems
 
+
 def scheme_line(fields):
     """One schemes.yml line, fields in the canonical order."""
-    return "  - {" + ", ".join(f"{k}: {fields[k]}" for k in SCHEME_FIELDS if fields.get(k)) + "}"
+    return (
+        "  - {"
+        + ", ".join(f"{k}: {fields[k]}" for k in SCHEME_FIELDS if fields.get(k))
+        + "}"
+    )
+
 
 # --- text --------------------------------------------------------------------
+
 
 def clean(s):
     """Readable form: no BibTeX braces, maths dollars or HTML tags."""
@@ -173,18 +231,24 @@ def clean(s):
     s = re.sub(r"[{}$^]|\\[a-zA-Z]+\s*", "", s)
     return re.sub(r"\s+", " ", s).strip()
 
+
 def fold(s):
     """Comparison key: no case, accents, spaces or punctuation."""
     s = unicodedata.normalize("NFKD", clean(s)).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
+
 def strip_braces(s):
     """Remove BibTeX braces outside $maths$."""
     parts = re.split(r"(\$[^$]*\$)", s)
-    return "".join(p if i % 2 else p.replace("{", "").replace("}", "") for i, p in enumerate(parts))
+    return "".join(
+        p if i % 2 else p.replace("{", "").replace("}", "") for i, p in enumerate(parts)
+    )
+
 
 def _base(c):
     return unicodedata.normalize("NFKD", c)[0].lower()
+
 
 def apply_case(ours, theirs):
     """ours with the letter case of theirs, keeping our punctuation and maths.
@@ -208,25 +272,36 @@ def apply_case(ours, theirs):
             out.append(c)
     return "".join(out) if k == len(src) else None
 
+
 # --- network -----------------------------------------------------------------
 
 MAILTO = os.environ.get("BIBCHECK_MAILTO", "").strip()
-USER_AGENT = f"isogeny-crypto-wiki scripts ({REPO_URL}" + (f"; mailto:{MAILTO}" if MAILTO else "") + ")"
+USER_AGENT = (
+    f"isogeny-crypto-wiki scripts ({REPO_URL}"
+    + (f"; mailto:{MAILTO}" if MAILTO else "")
+    + ")"
+)
 CACHE_FILE = ROOT / ".cache" / "http.json"
 CACHE_DAYS = 7
 USE_CACHE = True
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s?#\"<>{}]+")
 EPRINT_RE = re.compile(r"eprint\.iacr\.org/(?:archive/)?(\d{4})/(\d+)")
 
+
 def eprint_id(s):
     """(year, number) from an ePrint URL or a bare ID like 2026/1014, or None."""
     m = EPRINT_RE.search(s) or re.fullmatch(r"\s*((?:19|20)\d\d)/(\d{3,5})\s*", s)
     return m.groups() if m else None
 
+
 # Crossref record types for each BibTeX type (Springer proceedings papers are "book-chapter").
-TYPES = {"inproceedings": {"proceedings-article", "book-chapter"}, "article": {"journal-article"}}
+TYPES = {
+    "inproceedings": {"proceedings-article", "book-chapter"},
+    "article": {"journal-article"},
+}
 
 _cache, _cache_dirty, _last_request = None, False, 0.0
+
 
 def _load_cache():
     global _cache
@@ -238,10 +313,12 @@ def _load_cache():
         atexit.register(_save_cache)
     return _cache
 
+
 def _save_cache():
     if _cache_dirty:
         CACHE_FILE.parent.mkdir(exist_ok=True)
         CACHE_FILE.write_text(json.dumps(_cache), encoding="utf-8")
+
 
 def fetch(url):
     """GET url as text (None if 404), cached and rate-limited to ~4 requests a second."""
@@ -266,14 +343,20 @@ def fetch(url):
                 break
             if e.code not in (429, 500, 502, 503, 504) or attempt == 3:
                 raise
-        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            ConnectionError,
+            TimeoutError,
+        ) as e:
             # Dropped connections and timeouts: retry, then report as a network error.
             if attempt == 3:
                 raise urllib.error.URLError(e)
-        time.sleep(2 ** attempt)
+        time.sleep(2**attempt)
     cache[url] = [time.time(), body]
     _cache_dirty = True
     return body
+
 
 def _crossref(path, **params):
     if MAILTO:
@@ -282,40 +365,68 @@ def _crossref(path, **params):
     body = fetch("https://api.crossref.org/" + path + query)
     return json.loads(body)["message"] if body else None
 
+
 def crossref_work(doi):
     return _crossref("works/" + urllib.parse.quote(doi, safe="/"))
 
+
 def crossref_search(query, rows=15):
-    found = _crossref("works", **{"query.bibliographic": query, "rows": str(rows),
-                                  "select": "DOI,title,subtitle,author,container-title,page,published,"
-                                            "issued,published-print,type,volume,issue,publisher"})
+    found = _crossref(
+        "works",
+        **{
+            "query.bibliographic": query,
+            "rows": str(rows),
+            "select": "DOI,title,subtitle,author,container-title,page,published,"
+            "issued,published-print,type,volume,issue,publisher",
+        },
+    )
     return (found or {}).get("items", [])
+
 
 def eprint_record(year, number):
     """{"title", "authors", "url"} of an IACR ePrint, or None."""
-    body = fetch("https://eprint.iacr.org/oai?verb=GetRecord&metadataPrefix=oai_dc"
-                 f"&identifier=oai:eprint.iacr.org:{year}/{number}")
+    body = fetch(
+        "https://eprint.iacr.org/oai?verb=GetRecord&metadataPrefix=oai_dc"
+        f"&identifier=oai:eprint.iacr.org:{year}/{number}"
+    )
     if not body:
         return None
     ns = {"dc": "http://purl.org/dc/elements/1.1/"}
     title = ET.fromstring(body).find(".//dc:title", ns)
     if title is None:
         return None
-    return {"title": re.sub(r"\s+", " ", title.text or "").strip(),
-            "authors": [re.sub(r"\s+", " ", c.text or "").strip()
-                        for c in ET.fromstring(body).findall(".//dc:creator", ns)],
-            "url": f"https://eprint.iacr.org/{year}/{number}"}
+    return {
+        "title": re.sub(r"\s+", " ", title.text or "").strip(),
+        "authors": [
+            re.sub(r"\s+", " ", c.text or "").strip()
+            for c in ET.fromstring(body).findall(".//dc:creator", ns)
+        ],
+        "url": f"https://eprint.iacr.org/{year}/{number}",
+    }
+
 
 def full_title(work):
     """Crossref keeps a subtitle separately: 'SQIsign2D-West' + 'The Fast, the Small, ...'."""
     title = (work.get("title") or [""])[0]
     subtitle = (work.get("subtitle") or [""])[0]
-    return f"{title}: {subtitle}" if subtitle and fold(subtitle) not in fold(title) else title
+    return (
+        f"{title}: {subtitle}"
+        if subtitle and fold(subtitle) not in fold(title)
+        else title
+    )
+
 
 def crossref_authors(work):
     """[(full name, family name)] in order."""
-    return [(" ".join(filter(None, [a.get("given"), a.get("family")])) or a.get("name", ""),
-             a.get("family", "")) for a in work.get("author", [])]
+    return [
+        (
+            " ".join(filter(None, [a.get("given"), a.get("family")]))
+            or a.get("name", ""),
+            a.get("family", ""),
+        )
+        for a in work.get("author", [])
+    ]
+
 
 def crossref_year(work, etype):
     """Conference year from the proceedings title if it has one, else the issue year."""
@@ -331,6 +442,7 @@ def crossref_year(work, etype):
             pass
     return None
 
+
 def find_doi(title, authors, etype=None, year=None):
     """Search Crossref for a paper. Returns (work, status): status is 'match'
     (same title and first author), 'check' (similar title) or 'none'."""
@@ -340,12 +452,16 @@ def find_doi(title, authors, etype=None, year=None):
     for it in crossref_search(query):
         # Same kind of publication (not a later journal version), same year give
         # or take one, and the first author among its authors.
-        if it.get("type") not in TYPES.get(etype, TYPES["inproceedings"] | TYPES["article"]):
+        if it.get("type") not in TYPES.get(
+            etype, TYPES["inproceedings"] | TYPES["article"]
+        ):
             continue
         cyear = crossref_year(it, etype or "inproceedings")
         if year and cyear and abs(cyear - year) > 1:
             continue
-        if first and not any(f and first.endswith(fold(f)) for _, f in crossref_authors(it)):
+        if first and not any(
+            f and first.endswith(fold(f)) for _, f in crossref_authors(it)
+        ):
             continue
         ratio = difflib.SequenceMatcher(None, fold(title), fold(full_title(it))).ratio()
         if ratio > best_ratio:
@@ -356,19 +472,32 @@ def find_doi(title, authors, etype=None, year=None):
         return best, "check"
     return None, "none"
 
+
 # Crossref container titles -> the short venue names used in references.bib.
 VENUES = [
-    (r"\bASIACRYPT\b", "ASIACRYPT"), (r"\bEUROCRYPT\b", "EUROCRYPT"), (r"\bCRYPTO\b", "CRYPTO"),
-    (r"\bPKC\b|Public-Key Cryptography", "PKC"), (r"Post-Quantum Cryptography|PQCrypto", "PQCrypto"),
-    (r"\bSAC\b|Selected Areas in Cryptography", "SAC"), (r"Financial Cryptography", "FC"),
+    (r"\bASIACRYPT\b", "ASIACRYPT"),
+    (r"\bEUROCRYPT\b", "EUROCRYPT"),
+    (r"\bCRYPTO\b", "CRYPTO"),
+    (r"\bPKC\b|Public-Key Cryptography", "PKC"),
+    (r"Post-Quantum Cryptography|PQCrypto", "PQCrypto"),
+    (r"\bSAC\b|Selected Areas in Cryptography", "SAC"),
+    (r"Financial Cryptography", "FC"),
     (r"\bICISC\b|Information Security and Cryptology", "ICISC"),
     (r"\bProvSec\b|Provable (and Practical )?Security", "ProvSec"),
-    (r"\bACISP\b|Information Security and Privacy", "ACISP"), (r"\bCANS\b|Cryptology and Network Security", "CANS"),
-    (r"\bTCC\b|Theory of Cryptography", "TCC"), (r"\bCHES\b|Cryptographic Hardware", "CHES"),
-    (r"\bANTS\b|Algorithmic Number Theory", "ANTS"), (r"\bACNS\b|Applied Cryptography and Network", "ACNS"),
-    (r"\bAFRICACRYPT\b", "AFRICACRYPT"), (r"\bINDOCRYPT\b", "INDOCRYPT"), (r"\bLATINCRYPT\b", "LATINCRYPT"),
-    (r"\bCT-RSA\b", "CT-RSA"), (r"\bESORICS\b", "ESORICS"), (r"\bWAIFI\b|Arithmetic of Finite Fields", "WAIFI"),
+    (r"\bACISP\b|Information Security and Privacy", "ACISP"),
+    (r"\bCANS\b|Cryptology and Network Security", "CANS"),
+    (r"\bTCC\b|Theory of Cryptography", "TCC"),
+    (r"\bCHES\b|Cryptographic Hardware", "CHES"),
+    (r"\bANTS\b|Algorithmic Number Theory", "ANTS"),
+    (r"\bACNS\b|Applied Cryptography and Network", "ACNS"),
+    (r"\bAFRICACRYPT\b", "AFRICACRYPT"),
+    (r"\bINDOCRYPT\b", "INDOCRYPT"),
+    (r"\bLATINCRYPT\b", "LATINCRYPT"),
+    (r"\bCT-RSA\b", "CT-RSA"),
+    (r"\bESORICS\b", "ESORICS"),
+    (r"\bWAIFI\b|Arithmetic of Finite Fields", "WAIFI"),
 ]
+
 
 def short_venue(containers):
     text = " / ".join(containers)
@@ -377,6 +506,7 @@ def short_venue(containers):
             return short
     return None
 
+
 def short_publisher(publisher):
     if re.search(r"springer", publisher or "", re.I):
         return "Springer"
@@ -384,21 +514,34 @@ def short_publisher(publisher):
         return "De Gruyter"
     return publisher or ""
 
+
 def crossref_fields(work):
     """(BibTeX type, {field: value}) for a Crossref record, in references.bib's conventions.
     Unknown venues keep Crossref's name; the caller should shorten it."""
     etype = "article" if work.get("type") == "journal-article" else "inproceedings"
-    containers = [c for c in work.get("container-title", []) if c != "Lecture Notes in Computer Science"]
-    fields = {"author": " and ".join(full for full, _ in crossref_authors(work)),
-              "title": re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", full_title(work)))).strip()}
+    containers = [
+        c
+        for c in work.get("container-title", [])
+        if c != "Lecture Notes in Computer Science"
+    ]
+    fields = {
+        "author": " and ".join(full for full, _ in crossref_authors(work)),
+        "title": re.sub(
+            r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", full_title(work)))
+        ).strip(),
+    }
     if etype == "article":
         fields["journal"] = (work.get("container-title") or [""])[0]
         for name, key in (("volume", "volume"), ("number", "issue")):
             if work.get(key):
                 fields[name] = str(work[key])
     else:
-        fields["booktitle"] = short_venue(containers) or (containers[-1] if containers else "")
-    page = re.sub(r"^(\d+)\s*[-–]+\s*(\d+)$", r"\1--\2", (work.get("page") or "").strip())
+        fields["booktitle"] = short_venue(containers) or (
+            containers[-1] if containers else ""
+        )
+    page = re.sub(
+        r"^(\d+)\s*[-–]+\s*(\d+)$", r"\1--\2", (work.get("page") or "").strip()
+    )
     if page:
         fields["pages"] = page
     fields["year"] = str(crossref_year(work, etype) or "")

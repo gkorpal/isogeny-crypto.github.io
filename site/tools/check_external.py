@@ -22,6 +22,7 @@ User-Agent names no person. It needs the network, so `make test` doesn't run it.
 
 Python standard library only. Written from scratch for the wiki.
 """
+
 import argparse
 import socket
 import sys
@@ -62,7 +63,9 @@ def external_links(site):
 
 
 def request(url, method, timeout):
-    req = urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    req = urllib.request.Request(
+        url, method=method, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}
+    )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         if method == "GET":
             r.read(1024)
@@ -116,12 +119,24 @@ def check(links, timeout=20.0, delay=1.0, workers=8):
 def report(links, results):
     dead = sorted(u for u, (v, _) in results.items() if v == "dead")
     unchecked = sorted(u for u, (v, _) in results.items() if v == "unchecked")
-    lines = [f"Checked {len(results)} external links: {len(dead)} dead, {len(unchecked)} could not be checked.", ""]
+    lines = [
+        f"Checked {len(results)} external links: {len(dead)} dead, {len(unchecked)} could not be checked.",
+        "",
+    ]
     for title, urls, note in (
-            ("Dead links", dead, "Each needs fixing: find the new address, or a copy (for example on the "
-                                 "Internet Archive), and change the page."),
-            ("Could not check", unchecked, "These sites refused or didn't answer an automated visit. Open each "
-                                           "in a browser: if it works, nothing needs doing.")):
+        (
+            "Dead links",
+            dead,
+            "Each needs fixing: find the new address, or a copy (for example on the "
+            "Internet Archive), and change the page.",
+        ),
+        (
+            "Could not check",
+            unchecked,
+            "These sites refused or didn't answer an automated visit. Open each "
+            "in a browser: if it works, nothing needs doing.",
+        ),
+    ):
         if urls:
             lines += [f"## {title}", "", note, ""]
             for u in urls:
@@ -132,12 +147,15 @@ def report(links, results):
 
 def main():
     from wiki import ROOT
+
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("site", nargs="?", default=str(ROOT / "docs"))
     ap.add_argument("--report", help="also write the report to this file")
     args = ap.parse_args()
     if not (Path(args.site) / "index.html").exists():
-        sys.exit(f"check_external: no built site in {args.site}; run `make build` first.")
+        sys.exit(
+            f"check_external: no built site in {args.site}; run `make build` first."
+        )
     links = external_links(Path(args.site))
     text, failed = report(links, check(links))
     print(text)

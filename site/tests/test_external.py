@@ -35,7 +35,14 @@ sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_external import check, external_links, report  # noqa: E402
 
 TIMEOUT = 1.0
-STATUS = {"/ok": 200, "/gone": 404, "/removed": 410, "/forbidden": 403, "/busy": 429, "/broken": 500}
+STATUS = {
+    "/ok": 200,
+    "/gone": 404,
+    "/removed": 410,
+    "/forbidden": 403,
+    "/busy": 429,
+    "/broken": 500,
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,8 +79,17 @@ def free_port():
         return s.getsockname()[1]
 
 
-EXPECTED = {"/ok": "ok", "/moved": "ok", "/no-head": "ok", "/gone": "dead", "/removed": "dead",
-            "/forbidden": "unchecked", "/busy": "unchecked", "/broken": "unchecked", "/slow": "unchecked"}
+EXPECTED = {
+    "/ok": "ok",
+    "/moved": "ok",
+    "/no-head": "ok",
+    "/gone": "dead",
+    "/removed": "dead",
+    "/forbidden": "unchecked",
+    "/busy": "unchecked",
+    "/broken": "unchecked",
+    "/slow": "unchecked",
+}
 
 
 def main():
@@ -82,14 +98,19 @@ def main():
     base = f"http://127.0.0.1:{server.server_address[1]}"
     refused = f"http://127.0.0.1:{free_port()}/nothing"
     unresolved = "http://no-such-site.invalid/"
-    urls = {base + p: v for p, v in EXPECTED.items()} | {refused: "dead", unresolved: "dead"}
+    urls = {base + p: v for p, v in EXPECTED.items()} | {
+        refused: "dead",
+        unresolved: "dead",
+    }
     failures = 0
 
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp)
         links = "".join(f'<a href="{u}">x</a>' for u in urls)
-        (site / "index.html").write_text(f"<!DOCTYPE html><p>{links}<a href='#local'>in page</a></p>",
-                                         encoding="utf-8")
+        (site / "index.html").write_text(
+            f"<!DOCTYPE html><p>{links}<a href='#local'>in page</a></p>",
+            encoding="utf-8",
+        )
         found = external_links(site)
         results = check(found, timeout=TIMEOUT, delay=0)
     server.shutdown()
@@ -98,16 +119,23 @@ def main():
         got, reason = results.get(url, ("missing", ""))
         ok = got == want
         failures += not ok
-        print(f"{'ok  ' if ok else 'FAIL'}  {url.replace(base, '') or url}: {got} ({reason})")
+        print(
+            f"{'ok  ' if ok else 'FAIL'}  {url.replace(base, '') or url}: {got} ({reason})"
+        )
         if not ok:
             print(f"        expected {want}")
 
     text, failed = report(found, results)
     checks = [
         (failed, "the report fails when a link is dead"),
-        (f"- {base}/gone (HTTP 404): on index.html" in text, "the report lists a dead link with its page"),
-        ("## Could not check" in text and f"{base}/busy (HTTP 429)" in text,
-         "the report lists what could not be checked"),
+        (
+            f"- {base}/gone (HTTP 404): on index.html" in text,
+            "the report lists a dead link with its page",
+        ),
+        (
+            "## Could not check" in text and f"{base}/busy (HTTP 429)" in text,
+            "the report lists what could not be checked",
+        ),
         ("#local" not in text, "links inside the site are left out"),
     ]
     only_ok = {u: r for u, r in results.items() if r[0] != "dead"}

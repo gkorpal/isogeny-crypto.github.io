@@ -19,26 +19,42 @@ check_authorship.py's checks on it, adding what only GitHub knows:
 Uses GITHUB_REPOSITORY and GITHUB_TOKEN. Python standard library only.
 Written from scratch for the wiki.
 """
+
 import json
 import os
 import sys
 import urllib.request
 
-from check_authorship import SEE, check, commits_in, is_bot, is_exempt_bot, only_exempt_paths
+from check_authorship import (
+    SEE,
+    check,
+    commits_in,
+    is_bot,
+    is_exempt_bot,
+    only_exempt_paths,
+)
 
 API = "https://api.github.com"
 ZERO = "0" * 40
-LINK_EMAIL = ("add the email to your GitHub account (Settings → Emails), or set git's user.email "
-              "to your GitHub noreply address, and make the commit again")
+LINK_EMAIL = (
+    "add the email to your GitHub account (Settings → Emails), or set git's user.email "
+    "to your GitHub noreply address, and make the commit again"
+)
 
 
 def github_api(token):
     def get(path):
-        req = urllib.request.Request(API + path, headers={
-            "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-            **({"Authorization": f"Bearer {token}"} if token else {})})
+        req = urllib.request.Request(
+            API + path,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                **({"Authorization": f"Bearer {token}"} if token else {}),
+            },
+        )
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.load(r)
+
     return get
 
 
@@ -58,30 +74,50 @@ def check_pull_request(event, repo, api):
     number = pr["number"]
     raw = paged(api, f"/repos/{repo}/pulls/{number}/commits")
     files = {f["filename"] for f in paged(api, f"/repos/{repo}/pulls/{number}/files")}
-    commits = [{"sha": c["sha"], "name": c["commit"]["author"]["name"],
-                "email": c["commit"]["author"]["email"], "message": c["commit"]["message"]} for c in raw]
-    texts = [("the pull request's title", pr.get("title") or ""),
-             ("the pull request's description", pr.get("body") or "")]
+    commits = [
+        {
+            "sha": c["sha"],
+            "name": c["commit"]["author"]["name"],
+            "email": c["commit"]["author"]["email"],
+            "message": c["commit"]["message"],
+        }
+        for c in raw
+    ]
+    texts = [
+        ("the pull request's title", pr.get("title") or ""),
+        ("the pull request's description", pr.get("body") or ""),
+    ]
     problems = check(commits, texts, files)
     exempt = is_exempt_bot(opener, "") and only_exempt_paths(files)
     if pr["user"].get("type") == "Bot" and not exempt:
-        problems.append(f"the pull request was opened by a bot, @{opener}. Only people author changes {SEE}.")
+        problems.append(
+            f"the pull request was opened by a bot, @{opener}. Only people author changes {SEE}."
+        )
     for c, commit in zip(raw, commits):
         where = f"commit {c['sha'][:7]}"
         account = c.get("author")
         if account is None:
-            problems.append(f"{where}: its email, {commit['email']}, belongs to no GitHub account, so GitHub "
-                            f"can't tell who made it. To fix it, {LINK_EMAIL} {SEE}.")
+            problems.append(
+                f"{where}: its email, {commit['email']}, belongs to no GitHub account, so GitHub "
+                f"can't tell who made it. To fix it, {LINK_EMAIL} {SEE}."
+            )
             continue
         login = account.get("login", "")
         bot = account.get("type") == "Bot" or login.lower().endswith("[bot]")
-        if bot and not is_bot(commit["name"], commit["email"]) and not (
-                is_exempt_bot(login, "") and only_exempt_paths(files)):
-            problems.append(f"{where}: GitHub says its author, @{login}, is a bot. Only people author "
-                            f"changes {SEE}.")
+        if (
+            bot
+            and not is_bot(commit["name"], commit["email"])
+            and not (is_exempt_bot(login, "") and only_exempt_paths(files))
+        ):
+            problems.append(
+                f"{where}: GitHub says its author, @{login}, is a bot. Only people author "
+                f"changes {SEE}."
+            )
         if login.lower() != opener.lower():
-            problems.append(f"{where}: it is by @{login}, but @{opener} opened the pull request. Every "
-                            f"commit in a pull request is by the person who opened it {SEE}.")
+            problems.append(
+                f"{where}: it is by @{login}, but @{opener} opened the pull request. Every "
+                f"commit in a pull request is by the person who opened it {SEE}."
+            )
     return len(commits), problems
 
 
@@ -92,9 +128,21 @@ def check_push(event):
     if len(listed) >= 20 and before != ZERO:
         commits, files = commits_in(f"{before}..{after}")
     else:
-        commits = [{"sha": c["id"], "name": c["author"].get("name", ""), "email": c["author"].get("email", ""),
-                    "message": c.get("message", "")} for c in listed]
-        files = {f for c in listed for key in ("added", "modified", "removed") for f in c.get(key, [])}
+        commits = [
+            {
+                "sha": c["id"],
+                "name": c["author"].get("name", ""),
+                "email": c["author"].get("email", ""),
+                "message": c.get("message", ""),
+            }
+            for c in listed
+        ]
+        files = {
+            f
+            for c in listed
+            for key in ("added", "modified", "removed")
+            for f in c.get(key, [])
+        }
     return len(commits), check(commits, (), files)
 
 
@@ -109,12 +157,18 @@ def run(event_name, event, repo, api):
 def main():
     path = os.environ.get("GITHUB_EVENT_PATH")
     if not path:
-        sys.exit("github_authorship: GITHUB_EVENT_PATH is not set; this runs in GitHub Actions. "
-                 "Locally, run `make check-authorship`.")
+        sys.exit(
+            "github_authorship: GITHUB_EVENT_PATH is not set; this runs in GitHub Actions. "
+            "Locally, run `make check-authorship`."
+        )
     with open(path, encoding="utf-8") as f:
         event = json.load(f)
-    count, problems = run(os.environ.get("GITHUB_EVENT_NAME", ""), event, os.environ.get("GITHUB_REPOSITORY", ""),
-                          github_api(os.environ.get("GITHUB_TOKEN")))
+    count, problems = run(
+        os.environ.get("GITHUB_EVENT_NAME", ""),
+        event,
+        os.environ.get("GITHUB_REPOSITORY", ""),
+        github_api(os.environ.get("GITHUB_TOKEN")),
+    )
     for p in problems:
         print(p)
     print(f"github_authorship: {count} commit(s), {len(problems)} problem(s).")

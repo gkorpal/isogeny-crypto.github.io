@@ -41,7 +41,13 @@ TESTS = Path(__file__).resolve().parent
 SITE = TESTS.parent
 FILTER = SITE / "filters" / "maths.lua"
 sys.path.insert(0, str(SITE))
-from build import ROOT, check_tools, pages, stop_on_warnings, undo_rewrites  # noqa: E402
+from build import (
+    ROOT,
+    check_tools,
+    pages,
+    stop_on_warnings,
+    undo_rewrites,
+)  # noqa: E402
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 
@@ -65,7 +71,10 @@ CASES = [
     (r"\left(\begin{array}{c} P_A \\ Q_A \end{array}\right)", [T, T]),
     (r"50\% \text{ of } [x]", [F, F]),
     (r"(p+1)^2 + [\phi]_* \psi + a_{|c_i|}", [F, F, F, F, F, F]),
-    (r"\binom{n}{k} \begin{pmatrix} a & (b) \\ c & d \end{pmatrix}", [T, T, T, F, F, T]),
+    (
+        r"\binom{n}{k} \begin{pmatrix} a & (b) \\ c & d \end{pmatrix}",
+        [T, T, T, F, F, T],
+    ),
     (r"x \pmod{2^e}", None),
 ]
 # The symbol fixes: (TeX, what the filter's MathML must contain, what Pandoc's own has instead).
@@ -73,9 +82,17 @@ FIXES = [
     (r"a * b", "<mo>∗</mo>", "<mo>*</mo>"),
     (r"E^* + [\phi]_*", "<mo>∗</mo></msub>", "<mo>*</mo></msub>"),
     (r"A \setminus B", "<mo>∖</mo>", "<mo>\\</mo>"),
-    (r"\tilde{E} + \tilde x", '<mo accent="true">˜</mo>', '<mo accent="true">\u0303</mo>'),
+    (
+        r"\tilde{E} + \tilde x",
+        '<mo accent="true">˜</mo>',
+        '<mo accent="true">\u0303</mo>',
+    ),
     (r"\widetilde{xy}", '<mo accent="true">\u0303</mo>', None),
-    (r"\text{a*b} \operatorname*{arg\,max} \begin{gather*} x \\* y \end{gather*}", None, None),
+    (
+        r"\text{a*b} \operatorname*{arg\,max} \begin{gather*} x \\* y \end{gather*}",
+        None,
+        None,
+    ),
 ]
 # Symbols counted the same in the comparison with Pandoc's own MathML: what Pandoc
 # writes, and what the filter makes it write instead.
@@ -87,7 +104,9 @@ BROKEN = r"E_0[2](x) + \frac{1}"
 FENCES = set("()[]|{}⟨⟩‖⌊⌋⌈⌉")
 MATH = re.compile(r"<math\b.*?</math>", re.S)
 MO = re.compile(r"<mo([^>]*)>([^<]*)</mo>")
-ANNOTATION = re.compile(r'<annotation encoding="application/x-tex">(.*?)</annotation>', re.S)
+ANNOTATION = re.compile(
+    r'<annotation encoding="application/x-tex">(.*?)</annotation>', re.S
+)
 STRETCHING = re.compile(r"\\(?:left|right|middle)(?![A-Za-z])\s*(\\[A-Za-z]+|\\.|.)")
 # Matrices and binomials with brackets: each brings a pair that stretches.
 PAIRS = re.compile(r"\\begin\{[pbBvV]matrix\}|\\[dt]?binom(?![A-Za-z])")
@@ -99,17 +118,26 @@ def convert(source, use_filter, from_file=False):
     """Pandoc's MathML for source (Markdown text, or a page's path): (formulas, warnings)."""
     args = [PANDOC, "--from", "markdown", "--to", "html5", "--mathml"]
     args += ["--lua-filter", str(FILTER)] if use_filter else []
-    r = subprocess.run(args + ([str(source)] if from_file else []),
-                       input=None if from_file else source, capture_output=True, encoding="utf-8")
+    r = subprocess.run(
+        args + ([str(source)] if from_file else []),
+        input=None if from_file else source,
+        capture_output=True,
+        encoding="utf-8",
+    )
     if r.returncode:
         sys.exit(f"pandoc failed:\n{r.stderr}")
-    return MATH.findall(r.stdout), [line for line in r.stderr.splitlines() if line.strip()]
+    return MATH.findall(r.stdout), [
+        line for line in r.stderr.splitlines() if line.strip()
+    ]
 
 
 def stretch(math):
     """Whether each bracket in a formula stretches, in order."""
-    return [(re.search(r'stretchy="true"', attrs) is not None)
-            for attrs, text in MO.findall(math) if html.unescape(text).strip() in FENCES]
+    return [
+        (re.search(r'stretchy="true"', attrs) is not None)
+        for attrs, text in MO.findall(math)
+        if html.unescape(text).strip() in FENCES
+    ]
 
 
 def shape(math):
@@ -134,11 +162,15 @@ def compare(filtered, plain):
     problems = []
     for n, (f, p) in enumerate(zip(filtered, plain), 1):
         if shape(f) != shape(p):
-            problems.append(f"formula {n} ({html.unescape(tex(p) or '?')}): the filter changed "
-                            "more than brackets and the symbols it fixes")
+            problems.append(
+                f"formula {n} ({html.unescape(tex(p) or '?')}): the filter changed "
+                "more than brackets and the symbols it fixes"
+            )
         if undo_rewrites(tex(f) or "") != tex(p):
-            problems.append(f"formula {n}: its TeX does not come back as written: "
-                            f"{html.unescape(undo_rewrites(tex(f) or ''))!r}")
+            problems.append(
+                f"formula {n}: its TeX does not come back as written: "
+                f"{html.unescape(undo_rewrites(tex(f) or ''))!r}"
+            )
     return problems
 
 
@@ -158,20 +190,31 @@ def main():
     filtered, warned = convert(page, True)
     plain, _ = convert(page, False)
     report(not warned, "cases: Pandoc does not warn", warned)
-    report(len(filtered) == len(plain) == len(CASES), f"cases: {len(CASES)} formulas convert",
-           [f"{len(filtered)} with the filter, {len(plain)} without"])
+    report(
+        len(filtered) == len(plain) == len(CASES),
+        f"cases: {len(CASES)} formulas convert",
+        [f"{len(filtered)} with the filter, {len(plain)} without"],
+    )
     if len(filtered) == len(plain) == len(CASES):
         for (t, want), f, p in zip(CASES, filtered, plain):
             problems = compare([f], [p])
             if want is None and f != p:
-                problems.append("the filter changed this formula, which it must leave alone")
+                problems.append(
+                    "the filter changed this formula, which it must leave alone"
+                )
             if want is not None and stretch(f) != want:
                 problems.append(f"brackets stretch as {stretch(f)}, expected {want}")
             report(not problems, f"case: {t}", problems)
-        plain_brackets = [p for (t, want), p in zip(CASES, plain) if want is not None and F in want]
-        report(any(T in stretch(p) for p in plain_brackets),
-               "control: without the filter, Pandoc makes plain brackets stretch",
-               ["Pandoc no longer does: check whether site/filters/maths.lua is still needed"])
+        plain_brackets = [
+            p for (t, want), p in zip(CASES, plain) if want is not None and F in want
+        ]
+        report(
+            any(T in stretch(p) for p in plain_brackets),
+            "control: without the filter, Pandoc makes plain brackets stretch",
+            [
+                "Pandoc no longer does: check whether site/filters/maths.lua is still needed"
+            ],
+        )
 
     # 2. Every page of the wiki.
     for path in pages():
@@ -181,19 +224,26 @@ def main():
         problems = list(warned) + compare(filtered, plain)
         stretching = sum(stretch(f).count(True) for f in filtered)
         sources = [html.unescape(tex(p) or "") for p in plain]
-        expected = sum(sum(d != "." for d in STRETCHING.findall(t)) + 2 * len(PAIRS.findall(t))
-                       for t in sources)
+        expected = sum(
+            sum(d != "." for d in STRETCHING.findall(t)) + 2 * len(PAIRS.findall(t))
+            for t in sources
+        )
         if stretching != expected:
-            problems.append(f"{stretching} brackets stretch, but \\left, \\right, \\middle, "
-                            f"matrices and binomials account for {expected}")
+            problems.append(
+                f"{stretching} brackets stretch, but \\left, \\right, \\middle, "
+                f"matrices and binomials account for {expected}"
+            )
         report(not problems, f"{name}: {len(filtered)} formulas", problems)
 
     # 3. The symbol fixes.
     page = "\n\n".join(f"${t}$" for t, _, _ in FIXES)
     filtered, warned = convert(page, True)
     plain, _ = convert(page, False)
-    report(not warned and len(filtered) == len(plain) == len(FIXES),
-           f"fixes: {len(FIXES)} formulas convert without warnings", warned)
+    report(
+        not warned and len(filtered) == len(plain) == len(FIXES),
+        f"fixes: {len(FIXES)} formulas convert without warnings",
+        warned,
+    )
     if len(filtered) == len(plain) == len(FIXES):
         for (t, want, before), f, p in zip(FIXES, filtered, plain):
             problems = compare([f], [p])
@@ -201,10 +251,14 @@ def main():
             if want and want not in text:
                 problems.append(f"the MathML does not contain {want}")
             if before and before not in html.unescape(ANNOTATION.sub("", p)):
-                problems.append(f"control: Pandoc alone no longer writes {before}; "
-                                "check whether this fix is still needed")
+                problems.append(
+                    f"control: Pandoc alone no longer writes {before}; "
+                    "check whether this fix is still needed"
+                )
             if not want and not before and f != p:
-                problems.append("the filter changed this formula, which it must leave alone")
+                problems.append(
+                    "the filter changed this formula, which it must leave alone"
+                )
             report(not problems, f"fix: {t}", problems)
 
     # 4. A formula Pandoc cannot convert.
@@ -219,8 +273,14 @@ def main():
         problems.append("Pandoc did not warn")
     if "schemes/example.md:" not in message:
         problems.append("the message does not name the page")
-    if not plain_warned or "\n".join(f"    {line}" for line in plain_warned) + "\n" not in message + "\n":
-        problems.append("the message does not quote Pandoc's warning for the formula as written")
+    if (
+        not plain_warned
+        or "\n".join(f"    {line}" for line in plain_warned) + "\n"
+        not in message + "\n"
+    ):
+        problems.append(
+            "the message does not quote Pandoc's warning for the formula as written"
+        )
     if problems:
         problems.append("message:\n          " + message.replace("\n", "\n          "))
     report(not problems, "a formula Pandoc cannot convert stops the build", problems)

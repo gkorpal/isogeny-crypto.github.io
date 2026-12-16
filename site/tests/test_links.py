@@ -36,8 +36,11 @@ SITE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 def add_to_home(snippet):
     def change(site):
         home = site / "index.html"
-        home.write_text(home.read_text(encoding="utf-8").replace("</main>", snippet + "</main>", 1),
-                        encoding="utf-8")
+        home.write_text(
+            home.read_text(encoding="utf-8").replace("</main>", snippet + "</main>", 1),
+            encoding="utf-8",
+        )
+
     return change
 
 
@@ -48,25 +51,41 @@ def delete(*paths):
             assert matches, f"nothing to delete at {pattern}"
             for p in matches:
                 p.unlink()
+
     return change
 
 
 # (label, change to the copy, text the check's message must contain)
 CASES = [
-    ("missing page", add_to_home('<a href="schemes/key-establishment/nothere.html">x</a>'),
-     "missing page schemes/key-establishment/nothere.html"),
-    ("missing anchor", add_to_home('<a href="schemes/key-establishment/sidh.html#nothere">x</a>'),
-     "missing anchor schemes/key-establishment/sidh.html#nothere"),
-    ("source link", add_to_home('<a href="schemes/key-establishment/sidh.md">x</a>'),
-     "link to a source file schemes/key-establishment/sidh.md"),
-    ("old .qmd link", add_to_home('<a href="/schemes/key-establishment/sidh.qmd">x</a>'),
-     "missing file /schemes/key-establishment/sidh.qmd"),
+    (
+        "missing page",
+        add_to_home('<a href="schemes/key-establishment/nothere.html">x</a>'),
+        "missing page schemes/key-establishment/nothere.html",
+    ),
+    (
+        "missing anchor",
+        add_to_home('<a href="schemes/key-establishment/sidh.html#nothere">x</a>'),
+        "missing anchor schemes/key-establishment/sidh.html#nothere",
+    ),
+    (
+        "source link",
+        add_to_home('<a href="schemes/key-establishment/sidh.md">x</a>'),
+        "link to a source file schemes/key-establishment/sidh.md",
+    ),
+    (
+        "old .qmd link",
+        add_to_home('<a href="/schemes/key-establishment/sidh.qmd">x</a>'),
+        "missing file /schemes/key-establishment/sidh.qmd",
+    ),
     ("stylesheet", delete("css/style.css"), "missing file css/style.css"),
     ("script", delete("js/site.js"), "missing file js/site.js"),
     ("font", delete("fonts/*.otf"), "missing file ../fonts/"),
     ("search index", delete("search.json"), "search.json is missing"),
-    ("url reference", add_to_home('<svg><rect fill="url(#nothere)"/></svg>'),
-     "url(#nothere) points at an id the page doesn't have"),
+    (
+        "url reference",
+        add_to_home('<svg><rect fill="url(#nothere)"/></svg>'),
+        "url(#nothere) points at an id the page doesn't have",
+    ),
 ]
 
 
@@ -90,7 +109,9 @@ def main():
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         if not ok:
-            print(f"        expected a problem containing {expected!r}; the check said:")
+            print(
+                f"        expected a problem containing {expected!r}; the check said:"
+            )
             for p in problems or ["(nothing)"]:
                 print(f"        {p}")
     if failures:

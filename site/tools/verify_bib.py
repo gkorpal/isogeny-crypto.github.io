@@ -30,6 +30,7 @@ Needs network access the first time; answers are cached for a week. Optional:
 set BIBCHECK_MAILTO to an email address to use Crossref's faster "polite"
 pool (sent to Crossref only).
 """
+
 import argparse
 import re
 import subprocess
@@ -40,24 +41,36 @@ import urllib.error
 import wiki
 from format_bib import format_items, parse
 
+
 def bib_authors(fields):
-    return [a.strip() for a in re.split(r"\s+and\s+", wiki.clean(fields.get("author", ""))) if a.strip()]
+    return [
+        a.strip()
+        for a in re.split(r"\s+and\s+", wiki.clean(fields.get("author", "")))
+        if a.strip()
+    ]
+
 
 def _nfc(s):
     return unicodedata.normalize("NFC", s)
 
+
 def compare_authors(ours, theirs, level):
     """theirs: [(full name, family name)]. Yields (level, message, fix)."""
     if len(ours) != len(theirs):
-        yield level, f"{len(ours)} authors, source has {len(theirs)}: " + "; ".join(f for f, _ in theirs), None
+        yield level, f"{len(ours)} authors, source has {len(theirs)}: " + "; ".join(
+            f for f, _ in theirs
+        ), None
         return
-    if sorted(map(wiki.fold, ours)) == sorted(wiki.fold(f) for f, _ in theirs) and \
-            [wiki.fold(a) for a in ours] != [wiki.fold(f) for f, _ in theirs]:
+    if sorted(map(wiki.fold, ours)) == sorted(wiki.fold(f) for f, _ in theirs) and [
+        wiki.fold(a) for a in ours
+    ] != [wiki.fold(f) for f, _ in theirs]:
         yield level, "author order differs: " + "; ".join(f for f, _ in theirs), None
         return
     fixed, changes = list(ours), []
     for i, (mine, (full, family)) in enumerate(zip(ours, theirs)):
-        if _nfc(mine) == _nfc(full) or re.sub(r"\W", "", mine) == re.sub(r"\W", "", full):
+        if _nfc(mine) == _nfc(full) or re.sub(r"\W", "", mine) == re.sub(
+            r"\W", "", full
+        ):
             continue
         if _nfc(mine).lower() == _nfc(full).lower() and level == "diff":
             fixed[i] = full
@@ -71,7 +84,11 @@ def compare_authors(ours, theirs, level):
         else:
             yield level, f"author {i + 1}: '{mine}', source writes '{full}'", None
     if changes:
-        yield "fix", "author capitalization: " + ", ".join(changes), ("author", " and ".join(fixed))
+        yield "fix", "author capitalization: " + ", ".join(changes), (
+            "author",
+            " and ".join(fixed),
+        )
+
 
 def compare_title(title, theirs, level):
     if wiki.fold(title) != wiki.fold(theirs):
@@ -80,6 +97,7 @@ def compare_title(title, theirs, level):
         cased = wiki.apply_case(title, theirs)
         if cased and cased != wiki.strip_braces(title):
             yield "fix", f"title capitalization: '{cased}'", ("title", cased)
+
 
 def check_crossref(etype, fields, work):
     """Yield (level, message, fix) comparing an entry with its Crossref record."""
@@ -91,7 +109,9 @@ def check_crossref(etype, fields, work):
     if year and year != ours and not (etype == "inproceedings" and year == ours + 1):
         yield "diff", f"year {ours}, Crossref has {year}", None
 
-    page = re.sub(r"^(\d+)\s*[-–]+\s*(\d+)$", r"\1--\2", (work.get("page") or "").strip())
+    page = re.sub(
+        r"^(\d+)\s*[-–]+\s*(\d+)$", r"\1--\2", (work.get("page") or "").strip()
+    )
     if page and not fields.get("pages"):
         yield "fix", f"add pages = {{{page}}}", ("pages", page)
     elif page and fields.get("pages") != page:
@@ -103,6 +123,7 @@ def check_crossref(etype, fields, work):
                 yield "fix", f"add {name} = {{{work[key]}}}", (name, str(work[key]))
             elif fields[name] != str(work[key]):
                 yield "diff", f"{name} {fields[name]}, Crossref has {work[key]}", None
+
 
 def check_entry(etype, key, fields):
     """Yield (level, message, fix) for one entry."""
@@ -118,9 +139,14 @@ def check_entry(etype, key, fields):
         return
     if not doi:
         year = int(fields["year"]) if fields.get("year", "").isdigit() else None
-        work, status = wiki.find_doi(fields.get("title", ""), bib_authors(fields), etype, year)
+        work, status = wiki.find_doi(
+            fields.get("title", ""), bib_authors(fields), etype, year
+        )
         if status == "match":
-            yield "fix", f"add doi = {{{work['DOI']}}} (same title and first author)", ("doi", work["DOI"])
+            yield "fix", f"add doi = {{{work['DOI']}}} (same title and first author)", (
+                "doi",
+                work["DOI"],
+            )
         elif status == "check":
             yield "note", f"possibly doi {work['DOI']}: {wiki.clean(wiki.full_title(work))}", None
             work = None
@@ -132,32 +158,58 @@ def check_entry(etype, key, fields):
     record = wiki.eprint_record(*ids) if ids else None
     if record:
         yield "note", "no Crossref record yet; checked against the ePrint", None
-        yield from compare_authors(bib_authors(fields), [(a, a.split()[-1] if a.split() else "")
-                                                         for a in record["authors"]], "note")
+        yield from compare_authors(
+            bib_authors(fields),
+            [(a, a.split()[-1] if a.split() else "") for a in record["authors"]],
+            "note",
+        )
         yield from compare_title(fields.get("title", ""), record["title"], "note")
     else:
         yield "note", "not found in Crossref, and the url is not an ePrint", None
 
+
 def changed_keys(base):
     """Keys whose entry is new or different from references.bib at git revision base."""
     try:
-        old = subprocess.run([wiki.GIT, "show", f"{base}:references.bib"], cwd=wiki.ROOT,
-                             capture_output=True, encoding="utf-8", check=True).stdout
+        old = subprocess.run(
+            [wiki.GIT, "show", f"{base}:references.bib"],
+            cwd=wiki.ROOT,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
     except (OSError, subprocess.CalledProcessError):
-        print(f"verify_bib: can't read references.bib at '{base}'; checking every entry")
+        print(
+            f"verify_bib: can't read references.bib at '{base}'; checking every entry"
+        )
         return None
     before = {it[2]: (it[1], it[3]) for it in parse(old) if it[0] == "entry"}
-    return {it[2] for it in parse(wiki.BIB.read_text(encoding="utf-8"))
-            if it[0] == "entry" and before.get(it[2]) != (it[1], it[3])}
+    return {
+        it[2]
+        for it in parse(wiki.BIB.read_text(encoding="utf-8"))
+        if it[0] == "entry" and before.get(it[2]) != (it[1], it[3])
+    }
+
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                 epilog="Details: see the top of site/tools/verify_bib.py.")
+    ap = argparse.ArgumentParser(
+        description=__doc__.split("\n\n")[0],
+        epilog="Details: see the top of site/tools/verify_bib.py.",
+    )
     ap.add_argument("keys", nargs="*", help="only check these references.bib keys")
-    ap.add_argument("--fix", action="store_true", help="write the safe fixes to references.bib")
-    ap.add_argument("--changed", nargs="?", const="origin/main", metavar="BASE",
-                    help="only entries added or changed since git BASE (default origin/main)")
-    ap.add_argument("--no-cache", action="store_true", help="ignore cached Crossref/ePrint answers")
+    ap.add_argument(
+        "--fix", action="store_true", help="write the safe fixes to references.bib"
+    )
+    ap.add_argument(
+        "--changed",
+        nargs="?",
+        const="origin/main",
+        metavar="BASE",
+        help="only entries added or changed since git BASE (default origin/main)",
+    )
+    ap.add_argument(
+        "--no-cache", action="store_true", help="ignore cached Crossref/ePrint answers"
+    )
     args = ap.parse_args()
     wiki.USE_CACHE = not args.no_cache
 
@@ -165,7 +217,9 @@ def main():
     entries = [it for it in items if it[0] == "entry"]
     keys = {it[2] for it in entries}
     if set(args.keys) - keys:
-        sys.exit(f"verify_bib: no such key(s): {', '.join(sorted(set(args.keys) - keys))}")
+        sys.exit(
+            f"verify_bib: no such key(s): {', '.join(sorted(set(args.keys) - keys))}"
+        )
     selected = set(args.keys) or keys
     if args.changed:
         changed = changed_keys(args.changed)
@@ -199,21 +253,33 @@ def main():
 
     if args.fix and counts["fix"]:
         wiki.BIB.write_text(format_items(items), encoding="utf-8")
-    print(f"\nverify_bib: {len(selected)} entries checked: {counts['diff']} diff, {counts['note']} note, "
-          + (f"{counts['fix']} fixed." if args.fix else
-             f"{counts['fix']} fix" + (" (apply with --fix)." if counts["fix"] else ".")))
+    print(
+        f"\nverify_bib: {len(selected)} entries checked: {counts['diff']} diff, {counts['note']} note, "
+        + (
+            f"{counts['fix']} fixed."
+            if args.fix
+            else f"{counts['fix']} fix"
+            + (" (apply with --fix)." if counts["fix"] else ".")
+        )
+    )
     if args.changed and differ:
-        print(f"verify_bib: warning: {', '.join(differ)} {'differs' if len(differ) == 1 else 'differ'} "
-              f"from Crossref; the reviewer decides "
-              f"(see {wiki.DOCS['bibliography']}).")
+        print(
+            f"verify_bib: warning: {', '.join(differ)} {'differs' if len(differ) == 1 else 'differ'} "
+            f"from Crossref; the reviewer decides "
+            f"(see {wiki.DOCS['bibliography']})."
+        )
         return 0
     return 1 if counts["diff"] else 0
+
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
     except urllib.error.URLError as e:
         # With --changed (CI, make test) the check is advisory: don't fail on an outage.
-        print(f"verify_bib: {'warning: ' if '--changed' in sys.argv else ''}network error ({e}); "
-              "try again later.", file=sys.stderr)
+        print(
+            f"verify_bib: {'warning: ' if '--changed' in sys.argv else ''}network error ({e}); "
+            "try again later.",
+            file=sys.stderr,
+        )
         sys.exit(0 if "--changed" in sys.argv else 1)
