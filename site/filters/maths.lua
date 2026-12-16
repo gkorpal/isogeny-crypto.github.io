@@ -104,6 +104,47 @@ local function verbatim_group(s, i)
   return s:sub(i, e - 1), e
 end
 
+-- The command \name, whose name ends just before i, with what it governs:
+-- the text to write, and the position after it.
+local function command(s, i, name)
+  local out = { "\\" .. name }
+  local text
+  -- \operatorname*{...}: the star kept as written
+  if s:sub(i, i) == "*" and TEXT[name] then
+    out[2] = "*"
+    i = i + 1
+  end
+  if name == "tilde" then
+    out[1] = "\\overset{˜}"
+  elseif name == "setminus" then
+    out[1] = "{\\smallsetminus}"
+  elseif takes_delimiter(name) then
+    -- The delimiter: one character, or a command such as \{ or \langle.
+    local j = skip_spaces(s, i)
+    local escaped = s:sub(j, j) == "\\" and 1 or 0
+    local d = s:match("^\\%a+", j) or s:sub(j, j + escaped)
+    out[#out + 1] = s:sub(i, j - 1) .. d
+    i = j + #d
+  elseif name == "sqrt" then
+    text, i = optional(s, i, true)
+    out[#out + 1] = text
+  elseif TEXT[name] or name == "end" then
+    text, i = verbatim_group(s, i)
+    out[#out + 1] = text
+  elseif name == "begin" then
+    local env = s:match("^%s*{([^}]*)}", i)
+    text, i = verbatim_group(s, i)
+    out[#out + 1] = text
+    text, i = optional(s, i, false)
+    out[#out + 1] = text
+    if env and COLUMNS[env] then
+      text, i = verbatim_group(s, i)
+      out[#out + 1] = text
+    end
+  end
+  return table.concat(out), i
+end
+
 rewrite = function(s)
   local out, i = {}, 1
   while i <= #s do
@@ -111,44 +152,9 @@ rewrite = function(s)
     if c == "\\" then
       local name = s:match("^%a+", i + 1)
       if name then
-        out[#out + 1] = "\\" .. name
-        i = i + 1 + #name
-        -- \operatorname*{...}: the star kept as written
-        if s:sub(i, i) == "*" and TEXT[name] then
-          out[#out + 1] = "*"
-          i = i + 1
-        end
-        if name == "tilde" then
-          out[#out] = "\\overset{˜}"
-        elseif name == "setminus" then
-          out[#out] = "{\\smallsetminus}"
-        elseif takes_delimiter(name) then
-          -- The delimiter: one character, or a command such as \{ or \langle.
-          local j = skip_spaces(s, i)
-          local escaped = s:sub(j, j) == "\\" and 1 or 0
-          local d = s:match("^\\%a+", j) or s:sub(j, j + escaped)
-          out[#out + 1] = s:sub(i, j - 1) .. d
-          i = j + #d
-        elseif name == "sqrt" then
-          local text
-          text, i = optional(s, i, true)
-          out[#out + 1] = text
-        elseif TEXT[name] or name == "end" then
-          local text
-          text, i = verbatim_group(s, i)
-          out[#out + 1] = text
-        elseif name == "begin" then
-          local env = s:match("^%s*{([^}]*)}", i)
-          local text
-          text, i = verbatim_group(s, i)
-          out[#out + 1] = text
-          text, i = optional(s, i, false)
-          out[#out + 1] = text
-          if env and COLUMNS[env] then
-            text, i = verbatim_group(s, i)
-            out[#out + 1] = text
-          end
-        end
+        local text
+        text, i = command(s, i + 1 + #name, name)
+        out[#out + 1] = text
       else
         -- A control symbol: \{ \| \, \\ ...
         local sym = s:sub(i, i + 1)

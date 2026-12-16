@@ -120,32 +120,7 @@ class Page(HTMLParser):
             self.open.append(Naming("button", a.get("aria-label") or ""))
         if tag == "input":
             self.inputs.append(a.get("aria-label") or a.get("title"))
-        if tag == "img":
-            self.imgs.append(a.get("alt"))
-            for item in self.open:
-                item.text += a.get("alt") or ""
-        if tag == "figure" and "tikz-diagram" in (a.get("class") or ""):
-            self.figures.append((a.get("role"), a.get("aria-label")))
-        if tag == "svg":
-            classes = (a.get("class") or "").split()
-            if "scheme-disc" in classes:
-                self.discs.append(a.get("aria-label"))
-            hidden = a.get("aria-hidden") == "true"
-            labeled = a.get("role") == "img" and (a.get("aria-label") or "").strip()
-            in_img = self.inside(lambda t, x: x.get("role") == "img")
-            if not (hidden or labeled or in_img):
-                self.svgs.append(
-                    f"an <svg> (line {self.getpos()[0]}) is neither labeled nor hidden"
-                )
-            if labeled:
-                for item in self.open:
-                    item.text += a.get("aria-label") or ""
-        if tag == "table":
-            self.tables.append(0)
-        if tag == "th" and self.tables:
-            self.tables[-1] += 1
-        if a.get("role") == "status" and a.get("id") == "search-status":
-            self.status = True
+        self.content(tag, a)
         if tag not in (
             "meta",
             "link",
@@ -160,6 +135,37 @@ class Page(HTMLParser):
             "use",
         ):
             self.stack.append((tag, a))
+
+    def content(self, tag: str, a: Attrs) -> None:
+        """Images, diagrams, tables and the search status."""
+        if tag == "img":
+            self.imgs.append(a.get("alt"))
+            for item in self.open:
+                item.text += a.get("alt") or ""
+        if tag == "figure" and "tikz-diagram" in (a.get("class") or ""):
+            self.figures.append((a.get("role"), a.get("aria-label")))
+        if tag == "svg":
+            self.svg(a)
+        if tag == "table":
+            self.tables.append(0)
+        if tag == "th" and self.tables:
+            self.tables[-1] += 1
+        if a.get("role") == "status" and a.get("id") == "search-status":
+            self.status = True
+
+    def svg(self, a: Attrs) -> None:
+        if "scheme-disc" in (a.get("class") or "").split():
+            self.discs.append(a.get("aria-label"))
+        hidden = a.get("aria-hidden") == "true"
+        labeled = a.get("role") == "img" and (a.get("aria-label") or "").strip()
+        in_img = self.inside(lambda t, x: x.get("role") == "img")
+        if not (hidden or labeled or in_img):
+            self.svgs.append(
+                f"an <svg> (line {self.getpos()[0]}) is neither labeled nor hidden"
+            )
+        if labeled:
+            for item in self.open:
+                item.text += a.get("aria-label") or ""
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)

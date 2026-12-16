@@ -13,6 +13,7 @@ which must pass.
 Python standard library only. Written from scratch for the wiki.
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -60,12 +61,25 @@ CHARACTERS: list[tuple[str, str, str | None]] = [
 
 # (label, file name, whole text, part of the expected message, or None)
 LAYOUT: list[tuple[str, str, str, str | None]] = [
+    ("no opening comment", "x.py", "x = 1\n", 'open with a """ comment'),
+    ("no opening comment, Lua", "x.lua", "local x = 1\n", "open with a -- comment"),
+    (
+        "plan reference",
+        "x.py",
+        '"""A file."""\n# st' "ep 10a\n",
+        "refers to the launch plan",
+    ),
     ("trailing spaces", "x.py", "x = 1  \n", "trailing spaces"),
     ("no final newline", "x.py", "x = 1", "doesn't end with a newline"),
     ("CR line endings", "x.py", "x = 1\r\n", "CR (Windows) line endings"),
     ("tab", "x.lua", "\tlocal x = 1\n", "a tab"),
-    ("control: Makefile tab", "Makefile", "build:\n\tpython3 x\n", None),
-    ("control: clean file", "x.py", "x = 1\n", None),
+    ("control: Makefile tab", "Makefile", "# Build.\nbuild:\n\tpython3 x\n", None),
+    (
+        "control: clean file",
+        "x.py",
+        '#!/usr/bin/env python3\n"""A file."""\nx = 1\n',
+        None,
+    ),
 ]
 
 
@@ -92,10 +106,15 @@ def in_repository(data: bytes) -> list[str]:
         return check(root, ["page.md"], code=False)
 
 
-def name_not_utf8() -> list[str]:
-    """Problems found in a repository holding a file whose name isn't UTF-8."""
+def name_not_utf8() -> list[str] | None:
+    """Problems found in a repository holding a file whose name isn't UTF-8;
+    None where the file system refuses such a name (macOS, Windows)."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        try:
+            (root / b"POK\xc9.md".decode("utf-8", "surrogateescape")).touch()
+        except (OSError, UnicodeEncodeError):
+            return None
         # The bytes POK\xc9.md, as Python holds a name that isn't UTF-8.
         (root / b"POK\xc9.md".decode("utf-8", "surrogateescape")).write_text(
             "x\n", encoding="utf-8"
@@ -126,12 +145,17 @@ def main() -> None:
         many if len(many) == MAX_REPORTED + 1 else [],
         "page.md: and 90 more like these",
     )
-    failed += not report("a file name not UTF-8", name_not_utf8(), "is not valid UTF-8")
+    found = name_not_utf8()
+    if found is None:
+        print("skip  a file name not UTF-8: this file system refuses one")
+    else:
+        failed += not report("a file name not UTF-8", found, "is not valid UTF-8")
     for mode in ([], ["--code"]):
         run = subprocess.run(
             [sys.executable, str(ROOT / "site" / "tools" / "check_text.py"), *mode],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             check=False,
         )
         failed += not report(

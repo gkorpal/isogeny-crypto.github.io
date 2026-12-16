@@ -5,7 +5,7 @@
 
 Runs codespell on the pages and prints each finding as a "warning:" line, so
 that CI's Summary page lists it under Warnings. It never fails on a finding:
-contributors are not held to a spelling check (MAINTAINING.md, step 10a). It
+contributors are not held to a spelling check. It
 fails only if codespell can't be run.
 
 Python standard library only. Written from scratch for the wiki.

@@ -125,9 +125,11 @@ def run_page(
         return r.returncode, r.stdout + r.stderr, html, cached
 
 
-def left_running(folder: str) -> list[str]:
-    """Programs still working in `folder` or below it (Linux only: read from
-    /proc; elsewhere, an empty list)."""
+def left_running(folder: str) -> list[str] | None:
+    """Programs still working in `folder` or below it; None where /proc, which
+    lists them, doesn't exist (not Linux)."""
+    if not Path("/proc/self").exists():
+        return None
     found = []
     for proc in Path("/proc").glob("[0-9]*"):
         try:
@@ -173,6 +175,8 @@ def check_time_limit() -> list[str]:
         problems.append("the diagram was cached")
     if still:
         problems.append(f"still running: {', '.join(still)}")
+    elif still is None:
+        print("note  programs left running are not checked here (no /proc)")
     return problems
 
 
@@ -258,6 +262,48 @@ def check_bad_cache() -> list[str]:
     return problems
 
 
+def check_rejected(
+    name: str,
+    header: str,
+    attrs: dict[str, str],
+    src: str,
+    fill: Callable[[str], str],
+    canary: str,
+    marker: Path,
+) -> list[str]:
+    """Problems with one diagram that must be rejected."""
+    marker.unlink(missing_ok=True)
+    code, messages, html, cached = run_page(
+        name,
+        f"```{{.tikz{header}}}\n{src}\n```",
+        fill,
+        float(attrs["limit"]) if "limit" in attrs else None,
+    )
+    problems = []
+    if code == 0:
+        problems.append("the diagram built, but it must be rejected")
+    if f"{name}, diagram 1 (" not in messages:
+        problems.append("the message does not name the page and the diagram")
+    if attrs.get("error", "") not in messages:
+        problems.append(f"the message does not contain {attrs.get('error')!r}")
+    if cached:
+        problems.append("the rejected diagram was cached")
+    if any(canary in t for t in (messages, html, *cached)):
+        problems.append("the canary leaked: the file outside was read")
+    if marker.exists():
+        problems.append("the file the diagram tried to create exists")
+    if attrs.get("control") == "read" and not control(src, fill):
+        problems.append(
+            "control: plain LaTeX could not read the file either, so this test "
+            "proves nothing on this system"
+        )
+    if problems:
+        problems.append(
+            "messages:\n          " + messages.strip().replace("\n", "\n          ")
+        )
+    return problems
+
+
 def main() -> None:
     check_tools()
     failures = 0
@@ -315,38 +361,7 @@ def main() -> None:
 
             for h, a, s in bad:
                 label = f"{md.name}: {a.get('fig-alt', h.strip())}"
-                marker.unlink(missing_ok=True)
-                code, messages, html, cached = run_page(
-                    md.name,
-                    f"```{{.tikz{h}}}\n{s}\n```",
-                    fill,
-                    float(a["limit"]) if "limit" in a else None,
-                )
-                problems = []
-                if code == 0:
-                    problems.append("the diagram built, but it must be rejected")
-                if f"{md.name}, diagram 1 (" not in messages:
-                    problems.append(
-                        "the message does not name the page and the diagram"
-                    )
-                if a.get("error", "") not in messages:
-                    problems.append(f"the message does not contain {a.get('error')!r}")
-                if cached:
-                    problems.append("the rejected diagram was cached")
-                if any(canary in t for t in (messages, html, *cached)):
-                    problems.append("the canary leaked: the file outside was read")
-                if marker.exists():
-                    problems.append("the file the diagram tried to create exists")
-                if a.get("control") == "read" and not control(s, fill):
-                    problems.append(
-                        "control: plain LaTeX could not read the file either, so this "
-                        "test proves nothing on this system"
-                    )
-                if problems:
-                    problems.append(
-                        "messages:\n          "
-                        + messages.strip().replace("\n", "\n          ")
-                    )
+                problems = check_rejected(md.name, h, a, s, fill, canary, marker)
                 report(not problems, label, problems)
 
     problems = check_bad_cache()

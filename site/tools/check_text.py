@@ -20,12 +20,13 @@ assistant a reviewer uses, sees something other than what is merged: hidden
 instructions, a different link, code that runs differently ("Trojan Source").
 Nobody can see them, so a page can't mean to contain them (SECURITY.md).
 
-A file name must be valid UTF-8 too. Each file reports its first
-MAX_REPORTED problems, then how many more it has.
+File names must be valid UTF-8 too. Each file shows its first MAX_REPORTED
+problems, then how many more it has.
 
 With --code, code and configuration files must also have no trailing spaces,
 no tabs (except in the Makefile), LF line endings and a final newline, as
-.editorconfig says.
+.editorconfig says; each code file opens with a comment saying what it does,
+and none refers to the launch plan's steps, which are deleted at launch.
 
 Python standard library only. Written from scratch for the wiki.
 """
@@ -50,8 +51,6 @@ CODE_NAMES = {
     ".git-blame-ignore-revs",
 }
 GREEK_LOOKALIKES = set("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαιονρτυχ")
-# Problems shown per file: a file full of hidden characters would otherwise
-# print one line for each.
 MAX_REPORTED = 10
 WORD = re.compile(r"\w+")
 
@@ -107,8 +106,29 @@ def is_code(path: str) -> bool:
     return Path(path).suffix in CODE or Path(path).name in CODE_NAMES
 
 
+# The comment each kind of code file opens with.
+OPENING = {".py": '"""', ".lua": "--", ".js": "//", ".css": "/*", ".html": "$--"}
+PLAN_STEP = re.compile(r"\bstep \d+[a-z]?\b", re.I)
+
+
+def opening(path: str) -> str | None:
+    p = Path(path)
+    if p.name == "Makefile" or p.parent.as_posix() == ".github/workflows":
+        return "#"
+    return OPENING.get(p.suffix)
+
+
 def check_layout(path: str, text: str) -> list[str]:
     problems = []
+    lead = opening(path)
+    first = next((x for x in text.splitlines() if x and not x.startswith("#!")), "")
+    if lead and not first.startswith(lead):
+        problems.append(f"{path}: open with a {lead} comment saying what the file does")
+    for n, line in enumerate(text.split("\n"), 1):
+        if PLAN_STEP.search(line):
+            problems.append(
+                f"{path}:{n}: refers to the launch plan, which code outlives"
+            )
     if "\r" in text:
         problems.append(f"{path}: has CR (Windows) line endings: use LF")
     if text and not text.endswith("\n"):

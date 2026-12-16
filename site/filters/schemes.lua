@@ -75,6 +75,30 @@ end
 
 local lists -- list name -> pandoc.BulletList, built on first use
 
+-- One scheme's line: its disc, its name (linked if it has a page) and its years.
+local function line(list, e, year)
+  local name = stringify(e.name or "")
+  if not year then
+    warn("schemes.yml: '" .. name .. "' has no year (bib key '"
+      .. stringify(e.bib or "") .. "' not in references.bib)")
+  end
+  local attrs = {}
+  for k, v in stringify(e.disc or ""):gmatch("([%w-]+)=(%d+)") do
+    table.insert(attrs, { k, v })
+  end
+  local disc = pandoc.Span({}, pandoc.Attr("", {}, attrs))
+  local inlines = pandoc.List({ disc, pandoc.Space() })
+  local page = "schemes/" .. list .. "/" .. slug(name) .. ".md"
+  if exists(page) then
+    inlines:insert(pandoc.Link(e.name, "/" .. page))
+  else
+    inlines:extend(e.name)
+  end
+  local broken = e.broken and ("\u{2013}" .. stringify(e.broken)) or ""
+  inlines:extend({ pandoc.Space(), pandoc.Str("(" .. (year or "?") .. broken .. ")") })
+  return inlines
+end
+
 local function build_lists()
   local years = {}
   local bib = pandoc.read(read("references.bib"), "bibtex")
@@ -86,32 +110,9 @@ local function build_lists()
   for list, entries in pairs(load_schemes()) do
     local rows = {}
     for i, e in ipairs(entries) do
-      local name, key = stringify(e.name or ""), stringify(e.bib or "")
-      local year = years[key]
-      if not year then
-        warn("schemes.yml: '" .. name .. "' has no year (bib key '" .. key
-          .. "' not in references.bib)")
-      end
-
-      local attrs = {}
-      for k, v in stringify(e.disc or ""):gmatch("([%w-]+)=(%d+)") do
-        table.insert(attrs, { k, v })
-      end
-
-      local disc = pandoc.Span({}, pandoc.Attr("", {}, attrs))
-      local inlines = pandoc.List({ disc, pandoc.Space() })
-      local page = "schemes/" .. list .. "/" .. slug(name) .. ".md"
-      if exists(page) then
-        inlines:insert(pandoc.Link(e.name, "/" .. page))
-      else
-        inlines:extend(e.name)
-      end
-      local broken = e.broken and ("\u{2013}" .. stringify(e.broken)) or ""
-      local span = (year or "?") .. broken
-      inlines:extend({ pandoc.Space(), pandoc.Str("(" .. span .. ")") })
-
-      table.insert(rows,
-        { year = tonumber(year) or 0, i = i, item = { pandoc.Plain(inlines) } })
+      local year = years[stringify(e.bib or "")]
+      local item = { pandoc.Plain(line(list, e, year)) }
+      table.insert(rows, { year = tonumber(year) or 0, i = i, item = item })
     end
     table.sort(rows, function(a, b)
       if a.year ~= b.year then return a.year < b.year end
@@ -143,8 +144,7 @@ end
 -- 2. Broken banners ----------------------------------------------------------
 
 function Pandoc(doc)
-  -- The page, relative to the root with / as the separator: site/build.py
-  -- gives the page on standard input, and its name in PAGE_SOURCE.
+  -- build.py passes the page's path, relative to the root, in PAGE_SOURCE.
   local rel = os.getenv("PAGE_SOURCE")
   if not rel then return nil end
   local list, page = rel:match("^schemes/([^/]+)/([^/]+)%.md$")

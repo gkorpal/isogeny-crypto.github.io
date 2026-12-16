@@ -50,9 +50,8 @@ class Page(HTMLParser):
         # http(s) links in the page's content: (url, in the References)
         self.outside: list[tuple[str, bool]] = []
         self.in_main = False
-        # (element, depth) of a template part, and of the References' <div>
-        self.skipping: tuple[str, int] | None = None
-        self.references = 0
+        self.skipping: tuple[str, int] | None = None  # template part: (element, depth)
+        self.references = 0  # depth inside the References' <div>
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         given = dict(attrs)
@@ -103,8 +102,7 @@ def source_of(rel: str) -> str:
 
 
 def check_outside(pages: dict[str, Page], policy: wiki.LinkPolicy) -> list[str]:
-    """Links in the pages' content that leave the wiki without being allowed,
-    and exceptions that no page uses."""
+    """Outside links not allowed, and exceptions no page uses."""
     problems = []
     used: set[tuple[str, str]] = set()
     for rel, page in sorted(pages.items()):
@@ -158,25 +156,37 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
                     f"{rel}: url(#{ref}) points at an id the page doesn't have"
                 )
         for href in page.links:
-            url = urlsplit(href)
-            if url.scheme or url.netloc:
-                continue  # external, or mailto:
-            target = resolve(site, path, url) if url.path else path
-            if not target.is_relative_to(site):
-                problems.append(f"{rel}: link {href} points outside the site")
-            elif target.suffix in SOURCE_SUFFIXES:
-                problems.append(
-                    f"{rel}: link to a source file {href}; link to the page from the "
-                    f"repository root, as in /schemes/key-establishment/sidh.md"
-                )
-            elif target.suffix == ".html":
-                if target not in pages:
-                    problems.append(f"{rel}: missing page {href}")
-                elif url.fragment and unquote(url.fragment) not in pages[target].ids:
-                    problems.append(f"{rel}: missing anchor {href}")
-            elif not target.is_file():
-                problems.append(f"{rel}: missing file {href}")
+            problem = link_problem(site, path, href, pages)
+            if problem:
+                problems.append(f"{rel}: {problem}")
+    return len(pages), problems + check_css(site)
 
+
+def link_problem(site: Path, path: Path, href: str, pages: dict[Path, Page]) -> str:
+    """What is wrong with a link inside the site, or ""."""
+    url = urlsplit(href)
+    if url.scheme or url.netloc:
+        return ""  # external, or mailto:
+    target = resolve(site, path, url) if url.path else path
+    if not target.is_relative_to(site):
+        return f"link {href} points outside the site"
+    if target.suffix in SOURCE_SUFFIXES:
+        return (
+            f"link to a source file {href}; link to the page from the repository "
+            "root, as in /schemes/key-establishment/sidh.md"
+        )
+    if target.suffix == ".html":
+        if target not in pages:
+            return f"missing page {href}"
+        if url.fragment and unquote(url.fragment) not in pages[target].ids:
+            return f"missing anchor {href}"
+        return ""
+    return "" if target.is_file() else f"missing file {href}"
+
+
+def check_css(site: Path) -> list[str]:
+    """Files the stylesheets load that are missing."""
+    problems = []
     for css in sorted(site.rglob("*.css")):
         for ref in CSS_URL.findall(css.read_text(encoding="utf-8")):
             url = urlsplit(ref)
@@ -186,7 +196,7 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
                 problems.append(
                     f"{css.relative_to(site).as_posix()}: missing file {ref}"
                 )
-    return len(pages), problems
+    return problems
 
 
 def main() -> None:

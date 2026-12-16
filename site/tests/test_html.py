@@ -203,32 +203,9 @@ class Checker(HTMLParser):
             )
         if tag in FORMS and "main" in self.stack:
             self.problems.append(f"{self.where()}: <{tag}> inside the page's content")
-        for name, value in attrs:
-            value = value or ""
-            if name.startswith("on"):
-                self.problems.append(
-                    f"{self.where()}: <{tag}> has an event handler, {name}"
-                )
-            if (tag, name) in LOADS and not own_file(value):
-                self.problems.append(
-                    f"{self.where()}: <{tag}> {name}={value[:60]!r} loads from "
-                    "another site: pages load only the wiki's own files"
-                )
-            if (
-                name in ("href", "src", "xlink:href", "action", "formaction")
-                and value
-                and not SAFE_URL.match(value.strip())
-            ):
-                self.problems.append(
-                    f"{self.where()}: <{tag}> {name}={value[:40]!r} is not a safe link"
-                )
-            classes = (dict(attrs).get("class") or "").split()
-            pandoc_style = tag in ("col", "th", "td", "mtd") or (
-                tag == "div" and "column" in classes
-            )
-            if name == "style" and not (pandoc_style and PANDOC_STYLE.match(value)):
-                self.problems.append(f"{self.where()}: <{tag}> has a style attribute")
         given = dict(attrs)
+        for name, value in attrs:
+            self.check_attribute(tag, name, value or "", given)
         if tag == "meta" and (given.get("http-equiv") or "").lower() == (
             "content-security-policy"
         ):
@@ -246,6 +223,30 @@ class Checker(HTMLParser):
                 self.foreign -= 1
             return
         self.stack.append(tag)
+
+    def check_attribute(
+        self, tag: str, name: str, value: str, given: dict[str, str | None]
+    ) -> None:
+        where = f"{self.where()}: <{tag}>"
+        if name.startswith("on"):
+            self.problems.append(f"{where} has an event handler, {name}")
+        if (tag, name) in LOADS and not own_file(value):
+            self.problems.append(
+                f"{where} {name}={value[:60]!r} loads from another site: pages load "
+                "only the wiki's own files"
+            )
+        if (
+            name in ("href", "src", "xlink:href", "action", "formaction")
+            and value
+            and not SAFE_URL.match(value.strip())
+        ):
+            self.problems.append(f"{where} {name}={value[:40]!r} is not a safe link")
+        classes = (given.get("class") or "").split()
+        pandoc_style = tag in ("col", "th", "td", "mtd") or (
+            tag == "div" and "column" in classes
+        )
+        if name == "style" and not (pandoc_style and PANDOC_STYLE.match(value)):
+            self.problems.append(f"{where} has a style attribute")
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.start(tag, attrs, False)

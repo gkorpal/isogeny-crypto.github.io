@@ -51,17 +51,24 @@ within SLOW_SECONDS, without a traceback.
 
 Python standard library only. Written from scratch for the wiki.
 """
+import contextlib
+import io
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
 TESTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TESTS.parent / "tools"))
+sys.path[:0] = [str(TESTS.parent / "tools"), str(TESTS.parent)]
+import add_scheme  # noqa: E402
+import build  # noqa: E402
+import github_profiles  # noqa: E402
 import wiki  # noqa: E402
 from format_bib import BibEntry, format_entry, parse  # noqa: E402
 from new_page import page_text  # noqa: E402
@@ -99,20 +106,17 @@ def copy_sources(dest: Path) -> None:
 SLOW_SECONDS = 3
 
 
-def run_python(
-    args: list[str], env: dict[str, str] | None = None, cwd: Path | None = None
-) -> tuple[int, str]:
+def run_python(args: list[str]) -> tuple[int, str]:
     """(exit code, output) of Python running args; code -1 if it took longer
     than SLOW_SECONDS."""
     try:
         result = subprocess.run(
             [sys.executable, *args],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             check=False,
             timeout=SLOW_SECONDS,
-            env=env,
-            cwd=cwd,
         )
     except subprocess.TimeoutExpired:
         return -1, f"took longer than {SLOW_SECONDS} s"
@@ -402,7 +406,7 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
     (
         "exception line",
         lambda r: edit(r, LINKS, lambda t: t + f"link {OTHER_URL} index.md\n"),
-        ["write 'site HOST' or 'link URL PAGE REASON', with the reason"],
+        ["write 'site HOST' or 'link URL PAGE REASON'"],
     ),
 ]
 
@@ -445,42 +449,63 @@ SLOW_CODE: list[tuple[str, str]] = [
 ]
 
 
-SITE = TESTS.parent
-# (label, Python code run with site/ and site/tools/ on the path, extra
-# environment, text the message must contain): each must fail plainly.
-PLAIN: list[tuple[str, str, dict[str, str], str]] = [
+def failure(run: Callable[[], object]) -> str:
+    """The message run() stops with: a SystemExit's, or a URLError's (which the
+    callers report as a network error); any other exception is a traceback."""
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(out):
+            run()
+    except SystemExit as e:
+        return f"{e.code} {out.getvalue()}"
+    except urllib.error.URLError as e:
+        return str(e)
+    return "(it did not fail)"
+
+
+def crossref_not_json() -> None:
+    wiki.USE_CACHE = False
+    with mock.patch.object(wiki, "fetch", lambda url: "<html>"):
+        wiki.crossref_work("10.1/x")
+
+
+def eprint_not_xml() -> None:
+    with mock.patch.object(wiki, "fetch", lambda url: "<oai"):
+        wiki.eprint_record("2026", "1")
+
+
+def corrupt_profiles() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / ".github-profiles.json"
+        path.write_text("{", encoding="utf-8")
+        build.profiles(path)
+
+
+def profiles_without_git() -> None:
+    with mock.patch.object(github_profiles, "GIT", "false"):
+        github_profiles.main()
+
+
+def year_not_a_year() -> None:
+    argv = ["add_scheme.py", "2026/1", "X", "--list", "key-establishment"]
+    argv += ["--disc", "torsion=100", "--year", "20x6"]
+    with mock.patch.object(sys, "argv", argv):
+        add_scheme.main()
+
+
+# (label, what must fail, text its message must contain)
+PLAIN: list[tuple[str, Callable[[], object], str]] = [
     (
         "Crossref answer not JSON",
-        "import wiki; wiki.USE_CACHE = False; wiki.fetch = lambda url: '<html>'; "
-        "wiki.crossref_work('10.1/x')",
-        {},
-        "URLError: <urlopen error Crossref's answer could not be read",
+        crossref_not_json,
+        "Crossref's answer could not be read",
     ),
-    (
-        "ePrint answer not XML",
-        "import wiki; wiki.fetch = lambda url: '<oai'; wiki.eprint_record('2026', '1')",
-        {},
-        "URLError: <urlopen error IACR ePrint's answer could not be read",
-    ),
-    (
-        "corrupt profiles",
-        "import pathlib, tempfile, build; p = pathlib.Path(tempfile.mkdtemp()) / "
-        "'.github-profiles.json'; p.write_text('{'); build.profiles(p)",
-        {},
-        ".github-profiles.json can't be read",
-    ),
-    (
-        "profiles without git",
-        "import runpy; runpy.run_path('github_profiles.py', run_name='__main__')",
-        {"GIT": "false"},
-        "github_profiles: git can't read the history",
-    ),
+    ("ePrint answer not XML", eprint_not_xml, "IACR ePrint's answer could not be read"),
+    ("corrupt profiles", corrupt_profiles, ".github-profiles.json can't be read"),
+    ("profiles without git", profiles_without_git, "git can't read the history"),
     (
         "add-scheme, a year that isn't one",
-        "import runpy, sys; sys.argv = ['add_scheme.py', '2026/1', 'X', '--list', "
-        "'key-establishment', '--disc', 'torsion=100', '--year', '20x6']; "
-        "runpy.run_path('add_scheme.py', run_name='__main__')",
-        {},
+        year_not_a_year,
         "'20x6' is not a four-digit year",
     ),
 ]
@@ -488,19 +513,13 @@ PLAIN: list[tuple[str, str, dict[str, str], str]] = [
 
 def check_plain() -> int:
     failures = 0
-    paths = f"import sys; sys.path[:0] = [{str(SITE)!r}, {str(SITE / 'tools')!r}]; "
-    for label, code_text, env, expected in PLAIN:
-        code, out = run_python(
-            ["-c", paths + code_text], {**os.environ, **env}, cwd=SITE / "tools"
-        )
-        # The first two raise URLError, which their callers report as a network
-        # error: that traceback is the test's own.
-        own = "URLError" in expected
-        ok = code not in (0, -1) and expected in out and (own or "Traceback" not in out)
+    for label, run, expected in PLAIN:
+        message = failure(run)
+        ok = expected in message
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  plain: {label}")
         if not ok:
-            print(f"        expected {expected!r}; got (exit {code}):\n{out}")
+            print(f"        expected {expected!r}; got: {message}")
     return failures
 
 

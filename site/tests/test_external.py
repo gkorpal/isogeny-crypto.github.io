@@ -20,9 +20,16 @@ path as a real site might.
 Then the report must list the dead links with their pages, say the others
 could not be checked, and fail; a site whose links all work must pass.
 
+Last, github_issue.py, which opens the monthly job's issue, posts to the same
+server as if it were GitHub's API: the issue must arrive with its title, label,
+text and token, and a refusal must end with a plain message.
+
 Python standard library only. Written from scratch for the wiki.
 """
+import json
+import os
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -93,6 +100,79 @@ EXPECTED = {
 }
 
 
+class FakeGitHub(BaseHTTPRequestHandler):
+    """GitHub's API for opening issues: accepts repository o/r, refuses others."""
+
+    received: list[tuple[str, dict[str, object], str]] = []  # (path, JSON, token)
+
+    def do_POST(self) -> None:
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeGitHub.received.append(
+            (self.path, data, self.headers.get("Authorization", ""))
+        )
+        ok = self.path == "/repos/o/r/issues"
+        self.send_response(201 if ok else 422)
+        self.end_headers()
+        self.wfile.write(b'{"html_url": "https://github.com/o/r/issues/1"}')
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+def open_issue(api: str, repo: str, report: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(TESTS.parent / "tools" / "github_issue.py")]
+        + ["Dead links", "error", str(report)],
+        env={
+            **os.environ,
+            "GITHUB_API_URL": api,
+            "GITHUB_REPOSITORY": repo,
+            "GITHUB_TOKEN": "t0ken",
+            "PYTHONIOENCODING": "utf-8",
+        },
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def check_issue() -> list[str]:
+    """Problems with opening the issue on a fake GitHub."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    api = f"http://127.0.0.1:{server.server_address[1]}"
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "links.md"
+        report.write_text("Checked 3 links: 1 dead.\n", encoding="utf-8")
+        opened = open_issue(api, "o/r", report)
+        refused = open_issue(api, "o/other", report)
+    server.shutdown()
+    want = (
+        "/repos/o/r/issues",
+        {
+            "title": "Dead links",
+            "body": "Checked 3 links: 1 dead.\n",
+            "labels": ["error"],
+        },
+        "Bearer t0ken",
+    )
+    problems = []
+    if (
+        opened.returncode
+        or "opened https://github.com/o/r/issues/1" not in opened.stdout
+    ):
+        problems.append(
+            f"the issue was not reported as opened: {opened.stdout}{opened.stderr}"
+        )
+    if not FakeGitHub.received or FakeGitHub.received[0] != want:
+        problems.append(f"GitHub received {FakeGitHub.received[:1]}, not {want}")
+    if refused.returncode != 1 or "could not open the issue" not in refused.stderr:
+        problems.append(f"a refusal ended with: {refused.stderr}")
+    if "Traceback" in opened.stderr + refused.stderr:
+        problems.append("a traceback")
+    return problems
+
+
 def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -143,6 +223,11 @@ def main() -> None:
     for ok, label in checks:
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
+    problems = check_issue()
+    failures += bool(problems)
+    print(f"{'ok  ' if not problems else 'FAIL'}  the link job's issue is opened")
+    for p in problems:
+        print(f"        {p}")
     if failures:
         print(text)
         sys.exit(f"{failures} external link test(s) failed.")

@@ -76,8 +76,6 @@ MIN_TEXLIVE = 2022
 DEBIAN_IMAGE = debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 DEBIAN_PACKAGES = git make pandoc python3 texlive-latex-base texlive-latex-recommended \
                   texlive-pictures texlive-fonts-recommended dvisvgm
-# The GitHub layer only: the monthly link job opens its issue with gh.
-DEBIAN_PACKAGES_GITHUB = gh
 # Code checks, for maintainers and CI only (make lint-code); contributors don't
 # need them. shellcheck, for make lint-extra, is a Debian package too.
 DEBIAN_PACKAGES_CODE = black flake8 mypy bandit lua-check yamllint codespell
@@ -111,9 +109,7 @@ OUT  = docs
 PORT = 8000
 ARGS =
 
-# The longest one Pandoc run may take, in seconds (site/build.py): past it, the
-# page's build is stopped, with LaTeX and dvisvgm. The largest page, with 8
-# diagrams, takes about 4 s from an empty cache. Change it when needed.
+# Seconds one page's build may take (the largest took 4 s on 2026-12-16).
 PAGE_TIME_LIMIT = 60
 
 # The code checks' settings. Lines are at most 88 characters, black's default,
@@ -122,9 +118,12 @@ PAGE_TIME_LIMIT = 60
 PY_FILES   = site/build.py site/tools/*.py site/tests/*.py
 LUA_FILES  = site/filters/*.lua
 YAML_FILES = .github schemes.yml CITATION.cff
-# E203 and E701/E704: black's layout, which pycodestyle would flag.
-FLAKE8_FLAGS = --max-line-length 88 --extend-ignore E203,E701,E704
-MYPY_FLAGS   = --strict --python-version 3.12
+# Functions stay under a complexity of 15 in every language (flake8, luacheck,
+# Biome). E203 and E701/E704: black's layout, which pycodestyle would flag.
+FLAKE8_FLAGS = --max-line-length 88 --max-complexity 15 --extend-ignore E203,E701,E704
+MYPY_FLAGS   = --strict --python-version 3.12 --warn-unreachable \
+               --enable-error-code redundant-expr --enable-error-code truthy-bool \
+               --enable-error-code possibly-undefined --enable-error-code ignore-without-code
 # B404, B603: every program is run with a list of arguments and no shell, so
 # nothing a contributor writes can become a shell command. B314, B405: the XML
 # read (IACR ePrint's metadata) is parsed by Python's expat, which refuses the
@@ -133,7 +132,8 @@ BANDIT_FLAGS = --quiet --recursive --skip B101,B314,B404,B405,B603
 # Pandoc's filter API is global, and each filter defines its handlers (Para,
 # CodeBlock, ...) at the top, for Pandoc to call: so W131, "unused global", is
 # ignored.
-LUACHECK_FLAGS = --no-color --max-line-length 88 --allow-defined-top --ignore 131 \
+LUACHECK_FLAGS = --no-color --std lua54 --max-line-length 88 --max-cyclomatic-complexity 15 \
+                 --allow-defined-top --ignore 131 \
                  --read-globals pandoc PANDOC_VERSION PANDOC_STATE FORMAT
 # GitHub's workflows start without "---" and use the key `on:`.
 YAMLLINT_FLAGS = --strict -d "{extends: default, rules: {document-start: disable, \
@@ -178,6 +178,9 @@ lint:
 check:
 	$(PYTHON) site/tools/check_links.py $(OUT)
 
+# Our Python must say how it reads text (PEP 597): a missing encoding fails.
+test: export PYTHONWARNDEFAULTENCODING = 1
+test: export PYTHONWARNINGS = error::EncodingWarning
 test: lint test-lint test-text verify-changed check-authorship test-authorship test-workflows test-diagrams \
       test-maths test-colors test-external build check test-links test-layout test-html test-accessibility
 	$(info make test passed. make lint-code checks the code too: maintainers and CI run it.)
@@ -265,7 +268,11 @@ lint-code:
 format-code:
 	$(BLACK) --quiet $(PY_FILES)
 
+# Biome reports its complexity rule only as advice from the command line, so the
+# second line fails on any report.
 lint-extra:
 	$(BIOME) check $(BIOME_FLAGS) site/js site/css
+	$(BIOME) lint --only=complexity/noExcessiveCognitiveComplexity site/js 2>&1 \
+	  | { ! grep -A12 noExcessiveCognitiveComplexity; }
 	$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
 	$(ZIZMOR) --offline --no-progress --persona=auditor .github/workflows

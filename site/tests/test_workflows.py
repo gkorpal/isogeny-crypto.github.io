@@ -8,8 +8,8 @@ it, so each workflow in .github/workflows/ holds copies, and this checks them:
 
   * every container image is DEBIAN_IMAGE, and every workflow has one, so
     each job runs on the reference platform;
-  * every package a workflow installs with apt-get is in DEBIAN_PACKAGES,
-    DEBIAN_PACKAGES_GITHUB or DEBIAN_PACKAGES_CODE;
+  * every package a workflow installs with apt-get is in DEBIAN_PACKAGES or
+    DEBIAN_PACKAGES_CODE;
   * the build (build.yml) installs exactly DEBIAN_PACKAGES and
     DEBIAN_PACKAGES_CODE, so CI builds with the toolchain the docs list, and
     runs `make test lint-code`, so every push checks the code too;
@@ -69,8 +69,7 @@ def check(makefile: str, workflows: dict[str, str]) -> list[str]:
     image = pins.get("DEBIAN_IMAGE", "")
     packages = pins.get("DEBIAN_PACKAGES", "").split()
     code = pins.get("DEBIAN_PACKAGES_CODE", "").split()
-    github = pins.get("DEBIAN_PACKAGES_GITHUB", "").split()
-    allowed = set(packages) | set(code) | set(github)
+    allowed = set(packages) | set(code)
     problems = []
     if not image or not packages:
         problems.append("the Makefile has no DEBIAN_IMAGE or DEBIAN_PACKAGES")
@@ -93,9 +92,8 @@ def check(makefile: str, workflows: dict[str, str]) -> list[str]:
             for p in got:
                 if p not in allowed:
                     problems.append(
-                        f"{name}: installs {p}, which is in none of "
-                        "DEBIAN_PACKAGES, DEBIAN_PACKAGES_GITHUB and "
-                        "DEBIAN_PACKAGES_CODE in the Makefile"
+                        f"{name}: installs {p}, which is in neither "
+                        "DEBIAN_PACKAGES nor DEBIAN_PACKAGES_CODE in the Makefile"
                     )
             if name == BUILD and sorted(got) != sorted(packages + code):
                 problems.append(
@@ -210,7 +208,7 @@ def main() -> None:
             "unlisted package",
             makefile,
             {**workflows, BUILD: build.replace(" dvisvgm", " dvisvgm curl", 1)},
-            "installs curl, which is in none of",
+            "installs curl, which is in neither",
         ),
         (
             "package missing from the build",

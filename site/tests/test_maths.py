@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -184,18 +184,12 @@ def compare(filtered: list[str], plain: list[str]) -> list[str]:
     return problems
 
 
-def main() -> None:
-    check_tools()
-    failures = 0
+# report(ok, label, problems): one test's result.
+Report = Callable[..., None]
 
-    def report(ok: bool, label: str, problems: Iterable[str] = ()) -> None:
-        nonlocal failures
-        print(f"{'ok  ' if ok else 'FAIL'}  {label}")
-        for p in () if ok else problems:
-            print(f"        {p}")
-        failures += not ok
 
-    # 1. The cases, all on one page.
+def check_cases(report: Report) -> None:
+    """The cases, all on one page."""
     page = "\n\n".join(f"${t}$" for t, _ in CASES)
     filtered, warned = convert(page, True)
     plain, _ = convert(page, False)
@@ -227,7 +221,9 @@ def main() -> None:
             ],
         )
 
-    # 2. Every page of the wiki.
+
+def check_pages(report: Report) -> None:
+    """Every page of the wiki."""
     for path in pages():
         name = path.relative_to(ROOT).as_posix()
         filtered, warned = convert(path, True, from_file=True)
@@ -246,7 +242,9 @@ def main() -> None:
             )
         report(not problems, f"{name}: {len(filtered)} formulas", problems)
 
-    # 3. The symbol fixes.
+
+def check_fixes(report: Report) -> None:
+    """The symbol fixes."""
     page = "\n\n".join(f"${t}$" for t, _, _ in FIXES)
     filtered, warned = convert(page, True)
     plain, _ = convert(page, False)
@@ -272,7 +270,9 @@ def main() -> None:
                 )
             report(not problems, f"fix: {t}", problems)
 
-    # 4. A formula Pandoc cannot convert.
+
+def check_broken(report: Report) -> None:
+    """A formula Pandoc cannot convert stops the build."""
     _, warned = convert(f"${BROKEN}$", True)
     _, plain_warned = convert(f"$${BROKEN}$$", False)
     try:
@@ -295,6 +295,23 @@ def main() -> None:
     if problems:
         problems.append("message:\n          " + message.replace("\n", "\n          "))
     report(not problems, "a formula Pandoc cannot convert stops the build", problems)
+
+
+def main() -> None:
+    check_tools()
+    failures = 0
+
+    def report(ok: bool, label: str, problems: Iterable[str] = ()) -> None:
+        nonlocal failures
+        print(f"{'ok  ' if ok else 'FAIL'}  {label}")
+        for p in () if ok else problems:
+            print(f"        {p}")
+        failures += not ok
+
+    check_cases(report)
+    check_pages(report)
+    check_fixes(report)
+    check_broken(report)
 
     if failures:
         sys.exit(f"{failures} maths test(s) failed.")

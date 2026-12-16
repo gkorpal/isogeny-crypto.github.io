@@ -31,7 +31,7 @@ import urllib.error
 from typing import NoReturn
 
 import wiki
-from format_bib import BibEntry, format_entry, format_items, parse
+from format_bib import BibEntry, Item, format_entry, format_items, parse
 
 
 def fail(msg: str) -> NoReturn:
@@ -39,7 +39,7 @@ def fail(msg: str) -> NoReturn:
 
 
 def year_arg(text: str) -> str:
-    """A four-digit year, for argparse (which reports anything else plainly)."""
+    """argparse type: a four-digit year."""
     if not re.fullmatch(r"(?:19|20)\d\d", text):
         raise argparse.ArgumentTypeError(f"'{text}' is not a four-digit year")
     return text
@@ -113,46 +113,10 @@ def paper_fields(
     return etype, fields, notes
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(
-        description=(__doc__ or "").split("\n\n")[0],
-        epilog="Details and examples: see the top of site/tools/add_scheme.py.",
-    )
-    ap.add_argument(
-        "paper", help="ePrint ID or URL, DOI, or existing references.bib key"
-    )
-    ap.add_argument(
-        "names",
-        nargs="+",
-        metavar="name",
-        help="scheme name(s), exactly as the paper writes them",
-    )
-    ap.add_argument("--list", required=True, choices=wiki.LISTS)
-    ap.add_argument(
-        "--disc",
-        required=True,
-        help='technique shares, e.g. "torsion=50 quaternion=50" (techniques: '
-        + ", ".join(wiki.technique_keys())
-        + ")",
-    )
-    ap.add_argument(
-        "--broken", type=year_arg, help="year the scheme was broken beyond repair"
-    )
-    ap.add_argument(
-        "--venue", help="short venue name (CRYPTO, PKC, ...), if not in Crossref yet"
-    )
-    ap.add_argument(
-        "--year", type=year_arg, help="conference year, if not in Crossref yet"
-    )
-    ap.add_argument(
-        "--dry-run", action="store_true", help="print the changes without writing them"
-    )
-    args = ap.parse_args()
-
-    problem = wiki.disc_problem(args.disc)
-    if problem:
-        fail(problem)
-    for name in args.names:
+def check_names(names: list[str], listed: list[wiki.Entry]) -> None:
+    """Stop if a name can't go into schemes.yml, or is already there."""
+    taken = {wiki.normalize(e["name"]): e for e in listed}
+    for name in names:
         problem = wiki.value_problem(name)
         if problem:
             fail(f"name {problem}")
@@ -161,16 +125,15 @@ def main() -> None:
                 f"'{name}' has a letter site/filters/schemes.lua can't fold; add it "
                 "to FOLD there and in site/tools/wiki.py"
             )
-
-    yml_text = wiki.SCHEMES_YML.read_text(encoding="utf-8")
-    listed, _ = wiki.parse_schemes(yml_text)
-    taken = {wiki.normalize(e["name"]): e for e in listed}
-    for name in args.names:
         if wiki.normalize(name) in taken:
             line = taken[wiki.normalize(name)]["line"]
             fail(f"'{name}' is already in schemes.yml (line {line})")
 
-    items = list(parse(wiki.BIB.read_text(encoding="utf-8")))
+
+def bib_entry(
+    args: argparse.Namespace, items: list[Item]
+) -> tuple[str, BibEntry | None, list[str]]:
+    """(key, the new entry inserted in items in year order or None, notes)."""
     entries = {it.key: it for it in items if isinstance(it, BibEntry)}
     slugs = [wiki.normalize(n) for n in args.names]
     notes: list[str] = []
@@ -218,6 +181,54 @@ def main() -> None:
             + 1
         )
         items.insert(pos, new_entry)
+    return key, new_entry, notes
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(
+        description=(__doc__ or "").split("\n\n")[0],
+        epilog="Details and examples: see the top of site/tools/add_scheme.py.",
+    )
+    ap.add_argument(
+        "paper", help="ePrint ID or URL, DOI, or existing references.bib key"
+    )
+    ap.add_argument(
+        "names",
+        nargs="+",
+        metavar="name",
+        help="scheme name(s), exactly as the paper writes them",
+    )
+    ap.add_argument("--list", required=True, choices=wiki.LISTS)
+    ap.add_argument(
+        "--disc",
+        required=True,
+        help='technique shares, e.g. "torsion=50 quaternion=50" (techniques: '
+        + ", ".join(wiki.technique_keys())
+        + ")",
+    )
+    ap.add_argument(
+        "--broken", type=year_arg, help="year the scheme was broken beyond repair"
+    )
+    ap.add_argument(
+        "--venue", help="short venue name (CRYPTO, PKC, ...), if not in Crossref yet"
+    )
+    ap.add_argument(
+        "--year", type=year_arg, help="conference year, if not in Crossref yet"
+    )
+    ap.add_argument(
+        "--dry-run", action="store_true", help="print the changes without writing them"
+    )
+    args = ap.parse_args()
+
+    problem = wiki.disc_problem(args.disc)
+    if problem:
+        fail(problem)
+    yml_text = wiki.SCHEMES_YML.read_text(encoding="utf-8")
+    listed, _ = wiki.parse_schemes(yml_text)
+    check_names(args.names, listed)
+
+    items = list(parse(wiki.BIB.read_text(encoding="utf-8")))
+    key, new_entry, notes = bib_entry(args, items)
 
     lines = [
         wiki.scheme_line(

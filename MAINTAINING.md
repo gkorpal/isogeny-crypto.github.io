@@ -807,7 +807,7 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 - **Content-Security-Policy** in the template's `<meta>`, checked by `test_html.py`. The session checks pages opened from disk (`file://`) in Firefox and Edge; the maintainer checks again in step 10b.
 - **Hidden characters** in commit messages and a pull request's title and description fail the authorship check, as they do in files.
 - **A failed build's `docs/` is left as it is:** make stops, and CI doesn't publish it.
-- **The CodeQL alert** (`py/clear-text-storage-sensitive-data`, `test_diagrams.py`): a false positive, since the value is a random marker written to a temporary folder on purpose. First try renaming it (`secret` → `canary`); if the alert stays after the push, dismiss it as "Used in tests".
+- **The CodeQL alert** (`py/clear-text-storage-sensitive-data`, `test_diagrams.py`): a false positive, since the value is a random marker written to a temporary folder on purpose. Renamed (`secret` → `canary`); CodeQL closed the alert on the next push (`5023727`).
 - **Links that leave the wiki.** External links and content are discouraged. Every page, the home page included, and every `url` in `references.bib` may link only to eprint.iacr.org, HAL (hal.science), arXiv, doi.org, the wiki's own site and repository, and the exceptions listed in `site/external-links.txt`: each one link on one page, with its reason (for example an attack described only on a blog). Pages load nothing from other sites, with no exception. Today's other links become exceptions (the home page's 13 resources; SIDH's sike.org; B-SIDH's velusqrt.isogeny.org), and the 8 `link.springer.com` urls in `references.bib` become doi.org links, in a content commit of their own. *Why:* a link to a stable archive outlives the site it points to, and every other link is a choice a reviewer makes, in one place.
 
 **How part 2 was done** (step 10a, 2026-12-16). Each suspicion was tested before it was fixed, and each fix has a test. The tests for the time limit, the slow patterns, the `git ls-files` names, the Summary's fences and the metadata file were also seen to fail on the old code or a control.
@@ -824,8 +824,17 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 - **Tools:** `make test`, `make lint-code` and `make lint-extra` (Biome 2.6.11, actionlint 1.7.12 with shellcheck, zizmor 1.33.1, each matching its `_SHA256`) pass.
 - **For the session's own record:** to check the policy in Firefox, the session started Firefox on Windows, headless, with a profile in the Windows temporary folder; the screenshots failed, and the maintainer stopped it. A headless Firefox it started may still hold `C:\Users\…\AppData\Local\Temp\wiki-csp-check`, for the maintainer to end and delete. The working rules now keep agents inside Debian.
 
+3. **Maintainability and portability of parts 1 and 2** (agreed 2026-12-16): everything they changed or added, against step 8's rules. CI on `5023727` passed with no silent warning of ours (`deploy-pages` prints a `punycode` deprecation of GitHub's own).
+   - `site/external-links.txt` keeps its format, with a short header and short reasons.
+   - Code explains itself: short names and messages, comments only for a reason the code can't show.
+   - **How it was done:** comments and docstrings added in parts 1 and 2 shortened throughout, and the references to this plan removed from the code ("step 10a", "today's" without a date). `test_lint.py`'s plain-failure cases were Python in strings; they are functions now, run in the test's own process, so flake8 and mypy check them. Off Linux, the check for LaTeX left running and the test of a file name that isn't UTF-8 say they were not run, instead of passing or crashing. README.md lists `PAGE_TIME_LIMIT`; `site/README.md` lists `external-links.txt` and says how the build hands pages to Pandoc (environment variables, limits). Kept as it is: `run_limited` in `build.py` (a module of its own would add a file for three functions). The code and tests grew from 9,916 to 11,391 lines since part 1 (tests 3,896 → 4,747). `make test`, `make lint-code` and `make lint-extra` pass.
+
+4. **Checks for what parts 2 and 3 found by hand** (agreed 2026-12-16; kept lean, no new tool): `check_text.py --code` requires each code file to open with a comment saying what it does, and no plan step in code; `make test` makes Python's missing-encoding warning an error (PEP 597), which found two tests reading their tools' output in the system encoding (now UTF-8 both ways); the rules no tool can check are in the permanent section *Writing code*. Rejected: vulture (another tool) and a generic stress test of lint (hundreds of runs to find what the specific cases find).
+   - **Each tool used fully, none for a one-off job** (approved 2026-12-16): a complexity limit of 15, tests included (flake8's `--max-complexity`, luacheck's `--max-cyclomatic-complexity`), with the 8 Python and 3 Lua functions above it split; luacheck checks against Lua 5.4; mypy also reports unreachable code, redundant and always-true conditions, possibly undefined variables and `ignore` without its code; Biome's complexity rule, if the Makefile can turn it on; `gh`, used only to open the link job's issue, is replaced by a few lines of Python, and `DEBIAN_PACKAGES_GITHUB` goes. Kept as they are: bandit, black, codespell, yamllint (YAML needs a parser), actionlint, zizmor, shellcheck.
+   - **How it was done:** 11 functions split (in Python `lint.check_page` and `check_bib`, `check_links.check`, `add_scheme.main`, and the tests' `test_accessibility` parser, `test_html` checker, `test_maths` and `test_diagrams` mains; in Lua `maths.lua`'s `rewrite`, `tikz.lua`'s `check_svg`, `schemes.lua`'s `build_lists`), with the same messages; the built site, diagrams drawn again from an empty cache, was byte-for-byte unchanged. The new mypy checks and Lua 5.4 found nothing. Biome reports its complexity rule from the command line only as advice, so `make lint-extra` fails on its report (seen to fail on a crafted function). `site/tools/github_issue.py` (about 50 lines) opens the link job's issue through GitHub's API; `test_external.py` checks it against a local server that stands in for the API.
+
 **Status for the next session** (2026-12-16; update it as work goes on):
-- Done: part 0 (`SECURITY.md`, approved), part 1 (above), committed as `d9b4352`, `0762fc6` and `d2609ff`; CI is green on `d2609ff` (Build, with `make lint-code`, and Authorship). Part 2 (above), waiting for the maintainer: approving SECURITY.md's changed rows, committing (the `references.bib` doi.org change on its own), pushing, and checking CI. Then: if CodeQL still shows the alert on `test_diagrams.py`, dismiss it as "Used in tests"; delete the lint-extra tools; step 10a is done.
+- Done: parts 0 and 1 (`d9b4352`, `0762fc6`, `d2609ff`), part 2 (`5023727`, CI green; SECURITY.md's rows approved), parts 3 and 4 (above; keep or cut: everything kept, 2026-12-16), waiting for commit and CI. Then: delete the lint-extra tools; step 10a is done.
 - Then **10b**, in a new session: the maintainer follows the trial card above (CONTRIBUTING.md, *In the browser*), from a fresh fork, and checks the Content-Security-Policy in the browsers (below).
 
 **10b. Browser trial** (maintainer)
@@ -1092,6 +1101,17 @@ These live in GitHub's settings, not in the repo. Re-check them after any transf
 | Advanced Security → Secret Protection | Secret scanning and push protection on: a token pasted by mistake is stopped before it is public |
 
 The workflows need no secrets.
+
+## Writing code
+
+Rules for the code in `site/`, the Makefile and the workflows. Checked by `make lint-code` and `make test` where a tool can; by the reviewer otherwise.
+
+- **Plain and short.** Code explains itself; a comment gives only a reason the code can't show. Each file opens by saying what it does (checked). No history and no plan steps in the code (checked): Git keeps the history.
+- **Fail plainly.** Every failure ends with a message saying what to fix, never a traceback, a hang or half a result.
+- **Contributors' input is untrusted.** Patterns that read it run in linear time; files have size limits; programs run with a time limit (`run_limited` in `build.py`); Pandoc reads no YAML from pages.
+- **Tested.** Each fix comes with a test that fails without it, or a control that shows the test can fail.
+- **Portable.** Text is read and written as UTF-8, with the encoding said (checked). Anything specific to one system is in one named place.
+- **Few dependencies, each used fully.** Every package, tool and platform is justified against the goal and used to its full power, Debian packages and Python's standard library first; a job a few lines of code can do gets no tool of its own. Functions stay under a complexity of 15 (checked).
 
 ## Reviewing a PR
 

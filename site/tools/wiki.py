@@ -3,8 +3,7 @@
 Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
 Names       normalize(), lua_slug(): scheme name -> bib key / page filename
 Pages       frontmatter(): a page's title, subtitle, date
-Links       link_policy(), link_allowed(): the links that may leave the wiki
-            (site/external-links.txt)
+Links       link_policy(), link_allowed(): site/external-links.txt
 schemes.yml parse_schemes(), scheme_line(), technique_keys(), disc_problem()
 Text        clean(), fold(), apply_case(): comparing and fixing titles
 Network     crossref_work(), crossref_search(), find_doi(), eprint_record(),
@@ -67,11 +66,8 @@ DOCS = {
 }
 
 # --- size limits -------------------------------------------------------------
-# What lint accepts (site/tools/lint.py), about 8 times today's largest of each
-# (2026-12-16: a page 13 KB, references.bib 26 KB, schemes.yml 5.6 KB, the font
-# 601 KB). A file over its limit gets that error and no other check, so it
-# can't reach slow code. The limit for a diagram's SVG is in
-# site/filters/tikz.lua. Change them when needed.
+# About 8 times the largest of each on 2026-12-16 (a page 13 KB, references.bib
+# 26 KB, schemes.yml 5.6 KB, the font 601 KB). A diagram's limit is in tikz.lua.
 
 KB = 1024
 MAX_PAGE = 100 * KB  # index.md and each page in schemes/
@@ -86,9 +82,8 @@ def size_problem(path: Path, limit: int) -> str | None:
     if size <= limit:
         return None
     return (
-        f"the file is {size // KB} KB, over its size limit of {limit // KB} KB, so "
-        "nothing else in it was checked: make it smaller (the limits are in "
-        "site/tools/wiki.py)"
+        f"the file is {size // KB} KB, over its size limit of {limit // KB} KB, "
+        "so nothing else in it was checked"
     )
 
 
@@ -128,14 +123,12 @@ def lua_slug(name: str) -> str:
 # --- pages -------------------------------------------------------------------
 
 
-# The frontmatter's fields. site/build.py gives them to Pandoc itself: Pandoc
-# reads no YAML from pages (MAINTAINING.md, step 10a).
+# build.py passes these to Pandoc itself, which reads no YAML from pages.
 FRONTMATTER_FIELDS = ("title", "subtitle", "date")
 
 
 def frontmatter_value(raw: str) -> tuple[str | None, str | None]:
-    """(value, None) for a frontmatter value as written, or (None, why not).
-    Plain, or in one pair of quotes, as YAML would read it the same way."""
+    """(value, None), or (None, why not): plain, or in one pair of quotes."""
     if len(raw) >= 2 and raw[0] == raw[-1] == '"':
         inner = raw[1:-1]
         if '"' in inner or "\\" in inner:
@@ -152,9 +145,8 @@ def frontmatter_value(raw: str) -> tuple[str | None, str | None]:
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], int, list[str]]:
-    """The frontmatter's fields ({name: value}, quotes removed), where the
-    body starts, and what breaks the rules: "---", then one "name: value" line
-    for each of FRONTMATTER_FIELDS that the page has, then "---"."""
+    """(fields, where the body starts, problems): "---", one "name: value"
+    line per field of FRONTMATTER_FIELDS, "---"."""
     if not text.startswith("---\n"):
         return {}, 0, ["the page must start with its frontmatter, between --- lines"]
     end = text.find("\n---\n", 3)
@@ -182,7 +174,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], int, list[str]]:
 
 
 def frontmatter(text: str) -> tuple[dict[str, str], int]:
-    """The frontmatter's fields, and where the body starts (parse_frontmatter)."""
+    """(fields, where the body starts), as parse_frontmatter."""
     meta, start, _ = parse_frontmatter(text)
     return meta, start
 
@@ -190,13 +182,12 @@ def frontmatter(text: str) -> tuple[dict[str, str], int]:
 # --- links that leave the wiki ----------------------------------------------
 
 EXTERNAL_LINKS = ROOT / "site" / "external-links.txt"
-HOST = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
+HOST = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 
 
 @dataclass
 class LinkPolicy:
-    """site/external-links.txt: the sites every page may link to, and the
-    exceptions, each one link on one page ({(url, page): line number})."""
+    """Allowed sites; exceptions as {(url, page): line}; problems as (line, text)."""
 
     sites: list[str] = field(default_factory=list)
     exceptions: dict[tuple[str, str], int] = field(default_factory=dict)
@@ -204,7 +195,6 @@ class LinkPolicy:
 
 
 def link_policy(text: str) -> LinkPolicy:
-    """Read site/external-links.txt; its problems carry their line numbers."""
     policy = LinkPolicy()
     for n, line in enumerate(text.splitlines(), 1):
         words = line.split()
@@ -220,12 +210,7 @@ def link_policy(text: str) -> LinkPolicy:
                 policy.problems.append((n, f"{url} on {page} is listed twice"))
             policy.exceptions[(url, page)] = n
         else:
-            policy.problems.append(
-                (
-                    n,
-                    "write 'site HOST' or 'link URL PAGE REASON', with the reason",
-                )
-            )
+            policy.problems.append((n, "write 'site HOST' or 'link URL PAGE REASON'"))
     for (url, page), n in policy.exceptions.items():
         if own_link(url) or on_site(policy, url):
             policy.problems.append((n, f"{url} needs no exception: remove the line"))
@@ -233,28 +218,24 @@ def link_policy(text: str) -> LinkPolicy:
 
 
 def own_link(url: str) -> bool:
-    """A link to the wiki's own site or repository."""
     return url.startswith(SITE_URL) or url == REPO_URL or url.startswith(REPO_URL + "/")
 
 
 def on_site(policy: LinkPolicy, url: str) -> bool:
-    """A link to one of the policy's sites, or a subdomain of one."""
     host = (urllib.parse.urlsplit(url).hostname or "").lower()
     return any(host == s or host.endswith("." + s) for s in policy.sites)
 
 
 def link_allowed(policy: LinkPolicy, url: str, page: str) -> bool:
-    """Whether page (as 'schemes/x/y.md', 'index.md' or 'references.bib') may
-    link to url. Only http(s) links leave the wiki; others are not judged here."""
+    """Whether page ('index.md', 'references.bib', ...) may link to url."""
     if not re.match(r"https?://", url, re.I):
         return True
     return own_link(url) or on_site(policy, url) or (url, page) in policy.exceptions
 
 
 LINK_ADVICE = (
-    "Link the paper's IACR ePrint, HAL, arXiv or DOI page instead. If this link "
-    "is needed (an attack described only on a blog, say), add it to "
-    "site/external-links.txt with the reason: the reviewer decides"
+    "Link the paper's ePrint, HAL, arXiv or DOI page instead, or ask the reviewer "
+    "to list it in site/external-links.txt"
 )
 
 
@@ -378,9 +359,7 @@ def scheme_line(fields: dict[str, str | None]) -> str:
 
 # --- text --------------------------------------------------------------------
 
-# An HTML tag, as in Crossref's titles (<i>...</i>). Not [^>]: a '<' never
-# closed would then be searched from every later '<', in time growing with
-# the square of the text's length.
+# An HTML tag in Crossref's titles. [^<>], not [^>], keeps it linear.
 TAG = re.compile(r"<[^<>]+>")
 
 
@@ -534,7 +513,6 @@ def _crossref(path: str, **params: str) -> Work | None:
     try:
         message: Work = json.loads(body)["message"]
     except (ValueError, KeyError, TypeError) as e:
-        # The callers report this as they report a network error.
         raise urllib.error.URLError(f"Crossref's answer could not be read: {e!r}")
     return message
 
@@ -569,7 +547,6 @@ def eprint_record(year: str, number: str) -> dict[str, Any] | None:
     try:
         record = ET.fromstring(body)
     except ET.ParseError as e:
-        # The callers report this as they report a network error.
         raise urllib.error.URLError(f"IACR ePrint's answer could not be read: {e}")
     title = record.find(".//dc:title", ns)
     if title is None:

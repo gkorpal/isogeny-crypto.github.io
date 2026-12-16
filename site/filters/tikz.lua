@@ -72,8 +72,7 @@ end
 local MAX_TINT = 20
 local PREAMBLE_LINES = select(2, PREAMBLE:gsub("\n", ""))
 
--- The largest SVG one diagram may draw: about 14 times today's largest (71 KB).
--- Change it when needed.
+-- The largest SVG a diagram may draw (the largest was 71 KB on 2026-12-16).
 local MAX_SVG = 1024 * 1024
 
 -- TeX's 10 pt in PostScript points (bp), the unit of dvisvgm's width and height.
@@ -113,7 +112,7 @@ end
 
 -- "schemes/key-establishment/sidh.md, diagram 1 ("SIDH key exchange. Alice's…")"
 local function describe(n, alt)
-  -- site/build.py gives the page on standard input, and its name in PAGE_SOURCE.
+  -- build.py passes the page's path in PAGE_SOURCE.
   local page = os.getenv("PAGE_SOURCE")
   if not page then
     page = tostring(PANDOC_STATE.input_files[1] or "(standard input)")
@@ -228,6 +227,40 @@ local function shorten(s)
   return pandoc.text.len(s) > 50 and pandoc.text.sub(s, 1, 47) .. "…" or s
 end
 
+-- One opening tag, <el rest>, at a depth in the SVG: whether it closes itself,
+-- or what is wrong.
+local function check_tag(el, rest, tag, depth)
+  if depth == 0 and el ~= "svg" then return nil, "it does not start with <svg>" end
+  if depth > 0 and el == "svg" then return nil, "it contains a nested <svg> element" end
+  local allowed = ALLOWED[el]
+  if not allowed then
+    return nil, "it contains a <" .. el .. "> element, which diagrams may not use"
+  end
+  local self_closing = rest:match("/%s*$") ~= nil
+  rest = rest:gsub("/%s*$", "")
+  local seen = {}
+  rest = rest:gsub("%s+([%w:%-]+)%s*=%s*(['\"])(.-)%2", function(attr, _, value)
+    seen[#seen + 1] = { attr, value }
+    return ""
+  end)
+  if rest:find("%S") then
+    return nil, "it has a malformed <" .. el .. "> tag: <" .. shorten(tag) .. ">"
+  end
+  for _, av in ipairs(seen) do
+    local attr, value = av[1], av[2]
+    local test = allowed[attr]
+    if not test then
+      return nil, "it has a " .. attr .. " attribute on <" .. el
+        .. ">, which diagrams may not use"
+    end
+    if not test(value) then
+      return nil, "it has " .. attr .. "='" .. shorten(value) .. "' on <" .. el
+        .. ">, which diagrams may not use"
+    end
+  end
+  return self_closing, nil
+end
+
 -- nil if the SVG uses only what ALLOWED permits, otherwise what is wrong.
 local function check_svg(svg)
   -- dvisvgm's XML declaration and its comment naming itself, at the very top,
@@ -252,34 +285,8 @@ local function check_svg(svg)
       if not el then
         return "it contains markup diagrams may not use: <" .. shorten(tag) .. ">"
       end
-      if #stack == 0 and el ~= "svg" then return "it does not start with <svg>" end
-      if #stack > 0 and el == "svg" then return "it contains a nested <svg> element" end
-      local allowed = ALLOWED[el]
-      if not allowed then
-        return "it contains a <" .. el .. "> element, which diagrams may not use"
-      end
-      local self_closing = rest:match("/%s*$") ~= nil
-      rest = rest:gsub("/%s*$", "")
-      local seen = {}
-      rest = rest:gsub("%s+([%w:%-]+)%s*=%s*(['\"])(.-)%2", function(attr, _, value)
-        seen[#seen + 1] = { attr, value }
-        return ""
-      end)
-      if rest:find("%S") then
-        return "it has a malformed <" .. el .. "> tag: <" .. shorten(tag) .. ">"
-      end
-      for _, av in ipairs(seen) do
-        local attr, value = av[1], av[2]
-        local test = allowed[attr]
-        if not test then
-          return "it has a " .. attr .. " attribute on <" .. el
-            .. ">, which diagrams may not use"
-        end
-        if not test(value) then
-          return "it has " .. attr .. "='" .. shorten(value) .. "' on <" .. el
-            .. ">, which diagrams may not use"
-        end
-      end
+      local self_closing, problem = check_tag(el, rest, tag, #stack)
+      if problem then return problem end
       if not self_closing then stack[#stack + 1] = el end
     end
     pos = e + 1

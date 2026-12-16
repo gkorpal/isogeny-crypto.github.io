@@ -5,10 +5,8 @@ $-- breadcrumb, modified and contributors. Lines starting with $-- are left out.
 <html lang="en">
 <head>
 <meta charset="utf-8">
-$-- What the page may load and run, a second line of defense behind the HTML check
-$-- (site/tests/test_html.py): only the site's own files, and of inline scripts only
-$-- the theme line below, by its hash, which test_html.py checks and gives anew when
-$-- the line changes. style-src-attr: the style attributes Pandoc writes for tables.
+$-- Only the site's own files, and the theme script below by its hash (test_html.py
+$-- gives the new hash when it changes). style-src-attr: Pandoc's table styles.
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ei8KoVOh2W1O/qZlwA5j85mSP6/acqMjVXsNCrP8BxM='; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$if(is-home)$$site-title$$else$$pagetitle$ – $site-title$$endif$</title>

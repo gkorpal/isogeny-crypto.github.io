@@ -35,7 +35,6 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    # A run takes a few minutes; a page's build has its own limit (PAGE_TIME_LIMIT).
     timeout-minutes: 30
     container:
       image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
@@ -86,9 +85,8 @@ jobs:
         env:
           OUTCOME: ${{ steps.test.outcome }}
         run: |
-          # The log quotes contributors' text, so a line of ``` in a page could
-          # end a code block below and show the rest as Markdown: each block's
-          # fence is longer than any run of backticks in the log.
+          # The log quotes contributors' text: a fence longer than any run of
+          # backticks in it keeps the text inside the code blocks.
           fence='```'
           while [ -f test.log ] && grep -qF -- "$fence" test.log; do
             fence="$fence\`"

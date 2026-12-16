@@ -12,14 +12,12 @@ name the guide's section to read (wiki.DOCS).
                   schemes.yml)
   schemes.yml     line format, fields, disc percentages, broken year, and a
                   references.bib entry for every scheme
-  site/external-links.txt   its lines, each exception's page, and that
-                  every url in references.bib is allowed by it (check_links.py
-                  checks the built pages' links against it)
+  site/external-links.txt   its lines and exceptions, and every url in
+                  references.bib against it
   index.md        a placeholder for each list in schemes.yml
   every page      no <!-- comments -->: pages are built without raw HTML, so
                   a comment would show as text
-  index.md, schemes/**  the frontmatter's layout: only title, subtitle and
-                  date, one line each (wiki.parse_frontmatter)
+  index.md, schemes/**  frontmatter: title, subtitle, date, one line each
   schemes/**      filename, frontmatter fields, section order, citations
                   that exist, no template leftovers or hand-written "Broken"
                   banner (generated from schemes.yml), page listed in
@@ -31,8 +29,7 @@ name the guide's section to read (wiki.DOCS).
                     - a written Progress holds bullets only.
   all files       no emoji, and no .qmd file: pages are .md (every file Git
                   would commit)
-  sizes           a page, references.bib, schemes.yml and any file under its
-                  size limit (wiki.py); a file over it gets no other check
+  sizes           each file under its limit (wiki.py), or not checked further
 
 Ends by printing, per list, how many schemes are listed and how many have pages.
 """
@@ -41,6 +38,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import wiki
 from format_bib import BibEntry, format_bib, format_entry, parse
@@ -106,9 +104,7 @@ class Report:
         (self.warnings if warn else self.errors).append(f"{where}: {msg}")
 
 
-# The patterns here read contributors' text, so each runs in time linear in
-# its length: no two parts of a pattern may match the same text, and nothing
-# is searched for again from every position (site/tests/test_lint.py, "slow").
+# Patterns on contributors' text must run in linear time (test_lint.py, "slow").
 
 
 def strip_comments(text: str) -> str:
@@ -194,6 +190,33 @@ def check_bib_layout(bib_text: str, report: Report) -> None:
         )
 
 
+def check_fields(
+    where: str, etype: str, fields: dict[str, str], report: Report
+) -> None:
+    """One entry's fields: names, required ones, and their formats."""
+    for name in fields:
+        if name not in BIB_FIELDS:
+            report(where, f"unknown field '{name}' (typo?)")
+    missing = BIB_REQUIRED.get(etype, {"author", "title", "year"}) - set(fields)
+    if missing:
+        report(
+            where,
+            f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}",
+        )
+    if not re.fullmatch(r"\d{4}", fields.get("year", "")):
+        report(where, "year must be four digits")
+    if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
+        report(where, "pages must look like 12--34")
+    if re.search(r"\\['\"`^~=.cuvH]", " ".join(fields.values())):
+        report(where, "write accented letters as Unicode (é), not LaTeX (\\'e)")
+    if "doi" in fields and not re.fullmatch(r"10\.\d{4,9}/\S+", fields["doi"]):
+        report(
+            where,
+            "doi must be the bare DOI, e.g. 10.1007/978-3-030-03332-3_15 "
+            "(no https://doi.org/)",
+        )
+
+
 def check_bib(
     bib_text: str, policy: wiki.LinkPolicy, report: Report
 ) -> dict[str, dict[str, str]]:
@@ -209,28 +232,7 @@ def check_bib(
         if key in bib:
             report(where, "duplicate key")
         bib[key] = fields
-        for name in fields:
-            if name not in BIB_FIELDS:
-                report(where, f"unknown field '{name}' (typo?)")
-        required = BIB_REQUIRED.get(item.type, {"author", "title", "year"})
-        missing = required - set(fields)
-        if missing:
-            report(
-                where,
-                f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}",
-            )
-        if not re.fullmatch(r"\d{4}", fields.get("year", "")):
-            report(where, "year must be four digits")
-        if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
-            report(where, "pages must look like 12--34")
-        if re.search(r"\\['\"`^~=.cuvH]", " ".join(fields.values())):
-            report(where, "write accented letters as Unicode (é), not LaTeX (\\'e)")
-        if "doi" in fields and not re.fullmatch(r"10\.\d{4,9}/\S+", fields["doi"]):
-            report(
-                where,
-                "doi must be the bare DOI, e.g. 10.1007/978-3-030-03332-3_15 "
-                "(no https://doi.org/)",
-            )
+        check_fields(where, item.type, fields, report)
         for u in {fields.get("url", "").rstrip("/"), fields.get("doi", "")} - {""}:
             if u in urls:
                 report(where, f"same url or doi as [{urls[u]}]: duplicate entry?")
@@ -412,20 +414,10 @@ def check_diagrams(rel: str, raw_body: str, report: Report) -> None:
             report(rel, f"diagram {n}: its fig-alt text is still TODO {see('math')}")
 
 
-def check_page(
-    root: Path,
-    path: Path,
-    bib: dict[str, dict[str, str]],
-    listed: dict[str, set[str]],
-    report: Report,
-) -> None:
-    rel = path.relative_to(root).as_posix()
-    lst = path.parent.name
-    text = path.read_text(encoding="utf-8")
-
-    if not re.fullmatch(r"[a-z0-9]+\.md", path.name):
-        report(rel, "filename must be lowercase letters and digits only")
-
+def check_frontmatter(
+    rel: str, path: Path, text: str, report: Report
+) -> tuple[dict[str, str], int]:
+    """A scheme page's frontmatter; returns its fields and where the body starts."""
     meta, body_start, layout = parse_frontmatter(text)
     if re.search(r"^draft:", text[:body_start], re.M):
         report(
@@ -446,6 +438,38 @@ def check_page(
             rel,
             f"filename should be '{normalize(meta['title'])}.md' to match the title",
         )
+    return meta, body_start
+
+
+def check_headings(rel: str, body: str, report: Report) -> None:
+    if re.search(r"^# ", body, re.M):
+        report(rel, "don't use '#' headings; the title comes from the frontmatter")
+    h2 = [heading_text(h) for h in re.findall(r"^## (.*)$", body, re.M)]
+    if "References" in h2:
+        report(rel, "remove the 'References' section; it is added automatically")
+    if h2 != SECTIONS:
+        report(
+            rel,
+            f"sections must be {' / '.join(SECTIONS)}, found "
+            f"{' / '.join(h2) or 'none'} {see('page structure')}",
+        )
+
+
+def check_page(
+    root: Path,
+    path: Path,
+    bib: dict[str, dict[str, str]],
+    listed: dict[str, set[str]],
+    report: Report,
+) -> None:
+    rel = path.relative_to(root).as_posix()
+    lst = path.parent.name
+    text = path.read_text(encoding="utf-8")
+
+    if not re.fullmatch(r"[a-z0-9]+\.md", path.name):
+        report(rel, "filename must be lowercase letters and digits only")
+
+    meta, body_start = check_frontmatter(rel, path, text, report)
 
     if re.search(r"^>\s*Broken", text, re.M | re.I):
         report(
@@ -462,17 +486,7 @@ def check_page(
         report(rel, COMMENT)
     body = strip_code_and_comments(raw_body)
 
-    if re.search(r"^# ", body, re.M):
-        report(rel, "don't use '#' headings; the title comes from the frontmatter")
-    h2 = [heading_text(h) for h in re.findall(r"^## (.*)$", body, re.M)]
-    if "References" in h2:
-        report(rel, "remove the 'References' section; it is added automatically")
-    if h2 != SECTIONS:
-        report(
-            rel,
-            f"sections must be {' / '.join(SECTIONS)}, found "
-            f"{' / '.join(h2) or 'none'} {see('page structure')}",
-        )
+    check_headings(rel, body, report)
 
     for key in sorted(citation_keys(body) - set(bib)):
         report(
@@ -498,7 +512,7 @@ def check_page(
 
 def repo_files(root: Path) -> list[Path]:
     try:
-        # -z: names as they are; without it, git quotes unusual ones ("\303\251.qmd").
+        # -z: git quotes unusual names without it.
         out = subprocess.run(
             [GIT, "ls-files", "-z", "-co", "--exclude-standard"],
             cwd=root,
@@ -552,7 +566,6 @@ def main() -> None:
     ]
     too_big = [(rel, wiki.size_problem(root / rel, limit)) for rel, limit in sources]
     if any(problem for _, problem in too_big):
-        # The other checks read all three together: nothing else is checked.
         for rel, problem in too_big:
             if problem:
                 report(rel, problem)
@@ -583,7 +596,7 @@ def main() -> None:
 
 def finish(
     report: Report, schemes: dict[str, list[Entry]], pages: dict[str, int]
-) -> None:
+) -> NoReturn:
     """Print what was found and exit: 1 if there are errors."""
     for w in report.warnings:
         print(f"warning: {w}")

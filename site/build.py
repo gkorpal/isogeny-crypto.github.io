@@ -15,10 +15,9 @@ The Makefile passes the tool paths (PANDOC, LATEX, DVISVGM, GIT), the
 minimum versions (MIN_PANDOC, MIN_PYTHON, MIN_TEXLIVE) and PAGE_TIME_LIMIT in
 the environment; the build checks them first and says what is missing.
 
-Every Pandoc run has a time limit, PAGE_TIME_LIMIT seconds: past it, Pandoc
-and every program it started (LaTeX, dvisvgm) are stopped, and the build ends
-with a message naming the page. So a diagram that never finishes can't hold
-CI or a reviewer's computer.
+Every Pandoc run is stopped after PAGE_TIME_LIMIT seconds, with LaTeX and
+dvisvgm, so a diagram that never finishes can't hang the build. Pandoc reads
+no YAML from pages: the build reads each page's frontmatter itself.
 """
 
 import argparse
@@ -69,9 +68,8 @@ PROFILES = ROOT / ".github-profiles.json"
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 # Pages are Pandoc Markdown without raw HTML: HTML a page contains shows as text,
-# so a page cannot add scripts, styles or frames. Nor YAML: Pandoc would read
-# a YAML block anywhere in a page, aliases and all, so build_page reads the
-# frontmatter itself (wiki.parse_frontmatter) and gives Pandoc its fields.
+# so a page cannot add scripts, styles or frames. No YAML either: Pandoc would
+# read a YAML block anywhere in a page, aliases and all.
 READER = "markdown-raw_html-raw_attribute-yaml_metadata_block"
 
 # --- tools -------------------------------------------------------------------
@@ -190,7 +188,7 @@ def check_tools() -> None:
 
 
 def time_limit() -> float:
-    """PAGE_TIME_LIMIT, in seconds (ValueError if it isn't a number above 0)."""
+    """PAGE_TIME_LIMIT in seconds; ValueError unless it is above 0."""
     limit = float(os.environ.get("PAGE_TIME_LIMIT", ""))
     if not limit > 0:
         raise ValueError(limit)
@@ -204,13 +202,9 @@ def run_limited(
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str] | None:
-    """Run a program, its output read as UTF-8. None if it ran longer than
-    `limit` seconds: it is then stopped, with every program it started.
-
-    On POSIX systems (Linux, macOS, WSL) the program runs in a process group
-    of its own, and the whole group is stopped. On native Windows (untested),
-    taskkill stops its process tree. A program left running would hold the
-    output open, so after stopping, the output is waited for 5 s at most."""
+    """Run a program, reading its output as UTF-8; None if it took longer than
+    `limit` seconds, when it is stopped with everything it started (its process
+    group on POSIX, its process tree on Windows, untested)."""
     posix = os.name == "posix"
     with subprocess.Popen(
         args,
@@ -229,10 +223,10 @@ def run_limited(
             try:
                 proc.communicate(timeout=5)
             except subprocess.TimeoutExpired:
-                pass  # something survived and holds the output: give up on it
+                pass  # a survivor holds the output open
             return None
         except BaseException:
-            # Ctrl+C: the program is in its own group, so the key doesn't reach it.
+            # Ctrl+C doesn't reach the program's own process group.
             stop(proc, posix)
             raise
     return subprocess.CompletedProcess(args, proc.returncode, out, err)
@@ -462,8 +456,7 @@ def credits(source: str, logins: dict[str, str]) -> str:
 
 
 def source_problems(pages: list[tuple[str, str]], schemes: str) -> list[str]:
-    """What breaks the rules that keep the pages' frontmatter ([(name, text)])
-    and schemes.yml plain text: Pandoc must never read anyone's YAML."""
+    """Frontmatter ([(name, text)]) and schemes.yml lines that aren't plain."""
     problems = [
         f"{name}: {p}" for name, text in pages for p in parse_frontmatter(text)[2]
     ]
@@ -471,8 +464,7 @@ def source_problems(pages: list[tuple[str, str]], schemes: str) -> list[str]:
 
 
 def check_sources(all_pages: list[Path]) -> None:
-    """Exit with lint's messages if source_problems finds any. `make lint`
-    checks the same rules and many more."""
+    """Exit with lint's messages if source_problems finds any."""
     problems = source_problems(
         [
             (p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8"))
@@ -488,9 +480,8 @@ def check_sources(all_pages: list[Path]) -> None:
 
 
 def page_input(page: Path, folder: Path) -> tuple[str, Path]:
-    """The page's body for Pandoc, and a metadata file in `folder` holding its
-    frontmatter's fields. The frontmatter's lines become blank lines, so
-    Pandoc's line numbers are the page's."""
+    """The body for Pandoc, its frontmatter blanked so line numbers stay the
+    page's, and a metadata file in `folder` with the frontmatter's fields."""
     text = page.read_text(encoding="utf-8")
     meta, start, _ = parse_frontmatter(text)
     metadata = folder / "frontmatter.json"
@@ -518,8 +509,7 @@ def build_page(
         rel = out_path(page)
         root = "../" * (len(rel.parts) - 1)
         source = page.relative_to(ROOT).as_posix()
-    # The body comes on standard input: the filters learn the page's name from
-    # PAGE_SOURCE.
+    # The body comes on standard input; the filters read PAGE_SOURCE.
     args = [
         PANDOC,
         "--metadata-file",
