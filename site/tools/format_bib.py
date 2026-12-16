@@ -13,7 +13,7 @@ Entry order and `%` comment lines are preserved.
 
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from wiki import BIB, strip_braces
 
@@ -41,11 +41,13 @@ class Text:
 
 @dataclass
 class BibEntry:
-    """One entry: @type{key, name = {value}, ...}, its fields in the file's order."""
+    """One entry: @type{key, name = {value}, ...}, its fields in the file's order,
+    and the line it starts on (0 for an entry not read from a file)."""
 
     type: str
     key: str
     fields: list[tuple[str, str]]
+    line: int = field(default=0, compare=False)
 
 
 Item = Text | BibEntry
@@ -84,10 +86,13 @@ def braced_value(text: str, i: int, key: str) -> tuple[str, int]:
 def parse(text: str) -> Iterator[Item]:
     """The file as Text chunks and BibEntry entries, in order."""
     pos = 0
+    line, counted = 1, 0  # line of text[counted], counted as we go
     # A key never spans a brace; this also keeps the search linear.
     for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s{}]+)\s*,", text):
         if m.start() < pos:
             continue
+        line += text.count("\n", counted, m.start())
+        counted = m.start()
         yield Text(text[pos : m.start()])
         key = m.group(2)
         i, fields = m.end(), []
@@ -109,7 +114,7 @@ def parse(text: str) -> Iterator[Item]:
         if not end:
             raise unclosed(key)
         pos = end.end()
-        yield BibEntry(m.group(1).lower(), key, fields)
+        yield BibEntry(m.group(1).lower(), key, fields, line)
     yield Text(text[pos:])
 
 

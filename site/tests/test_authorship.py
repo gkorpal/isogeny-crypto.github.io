@@ -7,7 +7,8 @@ layer (site/tools/github_authorship.py).
 The core is tested on a temporary git repository with one commit per case,
 the GitHub layer on made-up events and API answers, so nothing touches the
 network or the wiki's own history. Each broken case must fail with its
-message; each control must pass:
+message, written as where, Error and Fix (wiki.message); each control must
+pass:
 
   core
     human            ordinary commits by a person pass
@@ -52,7 +53,7 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_authorship import check, commits_in  # noqa: E402
 from github_authorship import Api, Json, run  # noqa: E402
-from wiki import GIT, ROOT  # noqa: E402
+from wiki import GIT, ROOT, read_messages  # noqa: E402
 
 CHECK = TESTS.parent / "tools" / "check_authorship.py"
 
@@ -180,7 +181,7 @@ CORE: list[Case] = [
             [],
             [("the pull request's description", "Thanks!\nCo-Authored-By: X <x@y.z>")],
         ),
-        "the pull request's description: it names a co-author",
+        "the pull request's description:\nError: it names a co-author",
     ),
     (
         "invisible",
@@ -310,7 +311,7 @@ GITHUB: list[Case] = [
             pr_event(title="Generated with a tool"),
             api_for([gh_commit("a", "ada", "ada@example.org")]),
         ),
-        "the pull request's title: it says it was generated",
+        "the pull request's title:\nError: it says it was generated",
     ),
     (
         "dependabot PR",
@@ -358,7 +359,8 @@ GITHUB: list[Case] = [
             pr_event(body="Fixes the degree.\u202e"),
             api_for([gh_commit("a", "ada", "ada@example.org")]),
         ),
-        "the pull request's description: line 1 has an invisible character, U+202E",
+        "the pull request's description:\n"
+        "Error: line 1 has an invisible character, U+202E",
     ),
     (
         "many commits",
@@ -367,7 +369,7 @@ GITHUB: list[Case] = [
             {"pull_request": {**pr_event()["pull_request"], "commits": 300}},
             api_for([gh_commit("a", "ada", "ada@example.org")]),
         ),
-        "the pull request has 300 commits, but GitHub's API lists only 1",
+        "the pull request:\nError: it has 300 commits, but GitHub's API lists only 1",
     ),
     (
         "many files",
@@ -376,12 +378,13 @@ GITHUB: list[Case] = [
             {"pull_request": {**pr_event()["pull_request"], "changed_files": 3500}},
             api_for([gh_commit("a", "ada", "ada@example.org")]),
         ),
-        "the pull request changes 3500 files, but GitHub's API lists only 1",
+        "the pull request:\n"
+        "Error: it changes 3500 files, but GitHub's API lists only 1",
     ),
     (
         "API error",
         lambda: layer("pull_request", pr_event(), broken_api),
-        "could not read the pull request from GitHub's API",
+        "it could not be read from GitHub's API",
     ),
 ]
 
@@ -391,7 +394,8 @@ def main() -> None:
     for group, cases in (("core", CORE), ("GitHub layer", GITHUB)):
         for label, case, expected in cases:
             problems = case()
-            ok = (
+            malformed = [p for p in problems if len(read_messages(p)) != 1]
+            ok = not malformed and (
                 not problems
                 if expected is None
                 else any(expected in p for p in problems)
@@ -400,9 +404,13 @@ def main() -> None:
             print(f"{'ok  ' if ok else 'FAIL'}  {group}: {label}")
             if not ok:
                 want = (
-                    "to pass"
-                    if expected is None
-                    else f"a problem containing {expected!r}"
+                    "each problem as where, Error and Fix"
+                    if malformed
+                    else (
+                        "to pass"
+                        if expected is None
+                        else f"a problem containing {expected!r}"
+                    )
                 )
                 print(f"        expected {want}; found:")
                 for p in problems or ["(nothing)"]:

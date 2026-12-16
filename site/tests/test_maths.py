@@ -49,6 +49,7 @@ from build import (  # noqa: E402
     stop_on_warnings,
     undo_rewrites,
 )
+from wiki import read_messages  # noqa: E402
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 
@@ -282,13 +283,9 @@ def check_broken(report: Report) -> None:
         message, problems = str(stop.code), []
     if not warned:
         problems.append("Pandoc did not warn")
-    if "schemes/example.md:" not in message:
-        problems.append("the message does not name the page")
-    if (
-        not plain_warned
-        or "\n".join(f"    {line}" for line in plain_warned) + "\n"
-        not in message + "\n"
-    ):
+    if not any(m.where == "schemes/example.md" for m in read_messages(message)):
+        problems.append("the message does not name the page, as where, Error and Fix")
+    if not plain_warned or "\n".join(plain_warned) + "\n" not in message + "\n":
         problems.append(
             "the message does not quote Pandoc's warning for the formula as written"
         )

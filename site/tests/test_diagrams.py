@@ -10,7 +10,8 @@ attributes, which the filter ignores:
   expect="build"    the block must build. All such blocks in a file are built
                     together as one page, so their ids must not clash.
   expect="reject"   the block must fail on its own page, with `error="..."`
-                    in the message, and leave nothing in the cache; with
+                    in the message, written as where, Error and Fix
+                    (wiki.message), and leave nothing in the cache; with
                     `limit="SECONDS"`, within that time.
 
 In the source, @CANARY@ becomes the absolute path of a file holding a random
@@ -45,6 +46,7 @@ SITE = TESTS.parent
 FILTER = SITE / "filters" / "tikz.lua"
 sys.path.insert(0, str(SITE))
 from build import check_tools, run_limited, time_limit, too_slow  # noqa: E402
+from wiki import read_messages  # noqa: E402
 
 PANDOC = os.environ.get("PANDOC", "pandoc")
 LATEX = os.environ.get("LATEX", "latex")
@@ -167,7 +169,10 @@ def check_time_limit() -> list[str]:
     problems = []
     if code != -1:
         problems.append(f"the build was not stopped (exit code {code}):\n{messages}")
-    elif "loop.md: building this page was stopped after 3 seconds" not in messages:
+    elif (
+        "loop.md:\nError: building this page was stopped after 3 seconds"
+        not in messages
+    ):
         problems.append(f"the message does not name the page and the limit: {messages}")
     if took > LOOP_LIMIT + 10:
         problems.append(f"stopping took {took:.0f} s for a limit of {LOOP_LIMIT:g} s")
@@ -253,7 +258,7 @@ def check_bad_cache() -> list[str]:
     problems = []
     if r.returncode != 1:
         problems.append(f"exit code {r.returncode}, not 1")
-    if "tikz.lua: could not create the diagram cache" not in r.stderr:
+    if "Error: tikz.lua could not create the diagram cache" not in r.stderr:
         problems.append("the message does not say the cache can't be created")
     if "traceback" in r.stderr.lower():
         problems.append("it printed a traceback")
@@ -284,6 +289,10 @@ def check_rejected(
         problems.append("the diagram built, but it must be rejected")
     if f"{name}, diagram 1 (" not in messages:
         problems.append("the message does not name the page and the diagram")
+    if not any(
+        m.where.startswith(f"{name}, diagram 1 (") for m in read_messages(messages)
+    ):
+        problems.append("the message is not written as where, Error and Fix")
     if attrs.get("error", "") not in messages:
         problems.append(f"the message does not contain {attrs.get('error')!r}")
     if cached:

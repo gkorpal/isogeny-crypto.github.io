@@ -2,8 +2,9 @@
 
 Run:  make lint   (or: python3 site/tools/lint.py [ROOT], ROOT being another
 copy of the wiki, as site/tests/test_lint.py uses)
-Runs before rendering in CI; exits non-zero if any error is found. Messages
-name the guide's section to read (wiki.DOCS).
+Runs before rendering in CI; exits non-zero if any error is found. Each
+message says where, the Error and its Fix (wiki.message), and many end by
+naming the guide's section to read (wiki.DOCS).
 
   references.bib  canonical format (site/tools/format_bib.py: an entry that
                   differs is printed as it should be written), duplicate
@@ -43,15 +44,18 @@ from typing import NoReturn
 import wiki
 from format_bib import BibEntry, format_bib, format_entry, parse
 from wiki import (
-    DOCS,
     GIT,
     LISTS,
     Entry,
+    Problem,
     disc_problem,
     lua_slug,
+    message,
     normalize,
     parse_frontmatter,
     parse_schemes,
+    see,
+    show,
 )
 
 SECTIONS = ["Overview", "Scheme Design", "Security Assumptions", "Progress"]
@@ -87,24 +91,59 @@ BIB_REQUIRED = {
     "misc": {"author", "title", "year", "url"},
 }
 
-COMMENT = (
-    "remove the <!-- comment -->: pages are built without raw HTML, so it would "
-    "show as text on the page"
-)
-
 
 class Report:
-    """The errors and warnings found, each as 'where: message'."""
+    """The errors and warnings found, each a message (wiki.message)."""
 
     def __init__(self) -> None:
         self.errors: list[str] = []
         self.warnings: list[str] = []
 
-    def __call__(self, where: str, msg: str, warn: bool = False) -> None:
-        (self.warnings if warn else self.errors).append(f"{where}: {msg}")
+    def __call__(self, where: str, error: str, fix: str, warn: bool = False) -> None:
+        self.add(where, Problem(error, fix), warn)
+
+    def add(self, where: str, problem: Problem, warn: bool = False) -> None:
+        (self.warnings if warn else self.errors).append(message(where, problem, warn))
+
+
+def line_at(text: str, pos: int, first: int = 1) -> int:
+    """The line number of text[pos], text starting on line `first`."""
+    return first + text.count("\n", 0, pos)
+
+
+def check_comments(rel: str, text: str, first: int, report: Report) -> None:
+    """Each <!-- comment --> (or one never closed), with its line: pages are
+    built without raw HTML, so it would show as text."""
+    pos = 0
+    while (start := text.find("<!--", pos)) >= 0:
+        end = text.find("-->", start + 4)
+        stop = len(text) if end < 0 else end + 3
+        comment = text[start:stop]
+        shown = comment if len(comment) <= 40 else comment[:37] + "..."
+        line_start = text.rfind("\n", 0, start) + 1
+        line_end = text.find("\n", stop)
+        alone = (
+            not text[line_start:start].strip()
+            and not text[stop : len(text) if line_end < 0 else line_end].strip()
+        )
+        report(
+            f"{rel}:{line_at(text, start, first)}",
+            f"the page has a comment, {shown}, which would show as text on the page.",
+            (
+                "delete that line."
+                if alone and "\n" not in comment
+                else "delete the comment, from <!-- to -->."
+            ),
+        )
+        pos = stop
 
 
 # Patterns on contributors' text must run in linear time (test_lint.py, "slow").
+
+
+def blank(text: str) -> str:
+    """Only text's line breaks, so what follows keeps its line numbers."""
+    return "\n" * text.count("\n")
 
 
 def strip_comments(text: str) -> str:
@@ -115,13 +154,14 @@ def strip_comments(text: str) -> str:
         if end < 0:
             break
         out.append(text[pos:start])
+        out.append(blank(text[start : end + 3]))
         pos = end + 3
     out.append(text[pos:])
     return "".join(out)
 
 
 def strip_code_and_comments(text: str) -> str:
-    text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
+    text = re.sub(r"^```.*?^```", lambda m: blank(m.group()), text, flags=re.S | re.M)
     return strip_comments(text)
 
 
@@ -131,10 +171,6 @@ def heading_text(heading: str) -> str:
     if heading.endswith("}") and "{" in heading:
         heading = heading[: heading.rindex("{")]
     return heading.strip()
-
-
-def see(doc: str) -> str:
-    return f"(see {DOCS[doc]})"
 
 
 def section_body(body: str, name: str) -> str | None:
@@ -177,96 +213,138 @@ def check_bib_layout(bib_text: str, report: Report) -> None:
     ]
     for entry in misformatted:
         report(
-            f"references.bib [{entry.key}]",
-            "not in the canonical layout. Write it exactly as:\n\n"
+            f"references.bib:{entry.line}",
+            f"the entry [{entry.key}] is not laid out the way the wiki writes "
+            "entries.",
+            "replace the whole entry with this, exactly:\n"
             + format_entry(entry)
-            + f"\n\nor run `make format` {see('bibliography')}",
+            + "\nOr, on your computer, run `make format`. "
+            + see("bibliography"),
         )
     if not misformatted:
         report(
             "references.bib",
-            "blank lines or comments between entries are not in the canonical "
-            f"layout; run `make format` {see('bibliography')}",
+            "there are blank lines or comments between the entries.",
+            "delete them, so each entry follows the one before it with one blank "
+            "line between, or run `make format` on your computer. "
+            + see("bibliography"),
         )
 
 
 def check_fields(
-    where: str, etype: str, fields: dict[str, str], report: Report
+    where: str, key: str, etype: str, fields: dict[str, str], report: Report
 ) -> None:
     """One entry's fields: names, required ones, and their formats."""
     for name in fields:
         if name not in BIB_FIELDS:
-            report(where, f"unknown field '{name}' (typo?)")
+            report(
+                where,
+                f"the entry [{key}] has a field '{name}', which the wiki doesn't use.",
+                "correct its name if it is a typo, or delete it. The fields used "
+                f"are: {', '.join(sorted(BIB_FIELDS))}.",
+            )
     missing = BIB_REQUIRED.get(etype, {"author", "title", "year"}) - set(fields)
     if missing:
+        names = ", ".join(sorted(missing))
         report(
             where,
-            f"missing field(s): {', '.join(sorted(missing))} {see('bibliography')}",
+            f"the entry [{key}] has no {names}.",
+            f"add {names} to it, from the paper. " + see("bibliography"),
         )
     if not re.fullmatch(r"\d{4}", fields.get("year", "")):
-        report(where, "year must be four digits")
+        report(
+            where,
+            f"the year of [{key}] is '{fields.get('year', '')}', not four digits.",
+            "write the year the paper was published, such as 2023.",
+        )
     if "pages" in fields and not re.fullmatch(r"\d+(--\d+)?", fields["pages"]):
-        report(where, "pages must look like 12--34")
+        report(
+            where,
+            f"the pages of [{key}] are '{fields['pages']}'.",
+            "write them as first and last page with two hyphens, such as 12--34, "
+            "or one page number.",
+        )
     if re.search(r"\\['\"`^~=.cuvH]", " ".join(fields.values())):
-        report(where, "write accented letters as Unicode (é), not LaTeX (\\'e)")
+        report(
+            where,
+            f"the entry [{key}] writes an accented letter in LaTeX, such as \\'e.",
+            "type the letter itself instead, such as é.",
+        )
     if "doi" in fields and not re.fullmatch(r"10\.\d{4,9}/\S+", fields["doi"]):
         report(
             where,
-            "doi must be the bare DOI, e.g. 10.1007/978-3-030-03332-3_15 "
-            "(no https://doi.org/)",
+            f"the doi of [{key}] is '{fields['doi'][:60]}', not a bare DOI.",
+            "write only the DOI itself, starting with 10., such as "
+            "10.1007/978-3-030-03332-3_15, without https://doi.org/.",
         )
 
 
 def check_bib(
     bib_text: str, policy: wiki.LinkPolicy, report: Report
-) -> dict[str, dict[str, str]]:
-    """Check each entry; return {key: {field: value}}, in file order."""
+) -> tuple[dict[str, dict[str, str]], dict[str, int]]:
+    """Check each entry; return {key: {field: value}}, in file order, and each
+    key's line."""
     check_bib_layout(bib_text, report)
     bib: dict[str, dict[str, str]] = {}
+    lines: dict[str, int] = {}
     urls: dict[str, str] = {}
     for item in parse(bib_text):
         if not isinstance(item, BibEntry):
             continue
         key, fields = item.key, dict(item.fields)
-        where = f"references.bib [{key}]"
+        where = f"references.bib:{item.line}"
         if key in bib:
-            report(where, "duplicate key")
-        bib[key] = fields
-        check_fields(where, item.type, fields, report)
+            report(
+                where,
+                f"the key [{key}] is used by two entries; the other is on line "
+                f"{lines[key]}.",
+                "delete one of them if they are the same paper, or give this one "
+                "its own key.",
+            )
+        bib[key], lines[key] = fields, item.line
+        check_fields(where, key, item.type, fields, report)
         for u in {fields.get("url", "").rstrip("/"), fields.get("doi", "")} - {""}:
             if u in urls:
-                report(where, f"same url or doi as [{urls[u]}]: duplicate entry?")
+                report(
+                    where,
+                    f"the entry [{key}] has the same url or doi as [{urls[u]}].",
+                    "if they are the same paper, delete one entry and use the "
+                    "other's key; if not, correct the url or doi.",
+                )
             urls[u] = key
 
     for key, fields in bib.items():
         url = fields.get("url", "")
         if url and not wiki.link_allowed(policy, url, "references.bib"):
             report(
-                f"references.bib [{key}]",
-                f"url {url} leaves the wiki for a site it doesn't link to. "
-                + wiki.LINK_ADVICE,
+                f"references.bib:{lines[key]}",
+                f"the url of [{key}], {url}, leaves the wiki for a site it doesn't "
+                "link to.",
+                wiki.LINK_ADVICE,
             )
 
     keys = list(bib)
     for prev, key in zip(keys, keys[1:]):
         if int(bib[key].get("year", 0) or 0) < int(bib[prev].get("year", 0) or 0):
             report(
-                f"references.bib [{key}]",
-                f"entries must be in year order (comes after [{prev}])",
+                f"references.bib:{lines[key]}",
+                f"the entry [{key}] ({bib[key].get('year')}) comes after [{prev}] "
+                f"({bib[prev].get('year')}), but entries are in year order.",
+                "move it up, to the place of its year.",
             )
-    return bib
+    return bib, lines
 
 
 # --- schemes.yml ---------------------------------------------------------------
 
 
 def check_schemes(
-    text: str, bib: dict[str, dict[str, str]], report: Report
+    text: str, bib: dict[str, dict[str, str]], lines: dict[str, int], report: Report
 ) -> tuple[dict[str, list[Entry]], dict[str, set[str]]]:
     """Check each line; return the entries of each list, and each list's page slugs."""
     entries, problems = parse_schemes(text)
-    for lineno, msg in problems:
-        report(f"schemes.yml:{lineno}", msg)
+    for lineno, problem in problems:
+        report.add(f"schemes.yml:{lineno}", problem)
     schemes = {lst: [e for e in entries if e["list"] == lst] for lst in LISTS}
 
     listed: dict[str, set[str]] = {lst: set() for lst in LISTS}
@@ -278,40 +356,61 @@ def check_schemes(
             if lua_slug(name) != slug:
                 report(
                     where,
-                    f"'{name}' has a letter site/filters/schemes.lua can't fold; add "
-                    "it to FOLD there and in site/tools/wiki.py",
+                    f"'{name}' has a letter that site/filters/schemes.lua can't turn "
+                    "into a plain one for the page's file name.",
+                    "a maintainer adds the letter to FOLD in site/filters/schemes.lua "
+                    "and in site/tools/wiki.py: ask for it in the pull request.",
                 )
             if any(slug in listed[other] for other in LISTS):
-                report(where, f"'{name}' is listed twice")
+                report(
+                    where,
+                    f"'{name}' is listed twice.",
+                    "delete one of the two lines.",
+                )
             listed[lst].add(slug)
             used_keys.setdefault(key, set()).add(slug)
             if key not in bib:
-                report(where, f"bib key '{key}' is not in references.bib")
+                report(
+                    where,
+                    f"the bib key '{key}' is not in references.bib.",
+                    "add the paper to references.bib with this key, or correct the "
+                    "key. " + see("bibliography"),
+                )
             elif slug not in key.split("-"):
                 report(
                     where,
-                    f"bib key for '{name}' should be '{slug}' (or a joint key "
-                    "containing it, like msidh-mdsidh)",
+                    f"the bib key for '{name}' is '{key}', which doesn't name it.",
+                    f"use the key '{slug}', or a joint key containing it, like "
+                    "msidh-mdsidh, here and in references.bib.",
                 )
-            problem = disc_problem(f["disc"]) if "disc" in f else None
-            if problem:
-                report(where, problem)
+            bad_disc = disc_problem(f["disc"]) if "disc" in f else None
+            if bad_disc:
+                report.add(where, bad_disc)
             if "broken" in f:
                 year = bib.get(key, {}).get("year", "0")
                 if not re.fullmatch(r"\d{4}", f["broken"]):
-                    report(where, "broken must be a four-digit year")
+                    report(
+                        where,
+                        f"broken is '{f['broken']}', not a four-digit year.",
+                        "write the year the scheme was broken, such as 2022.",
+                    )
                 elif year.isdigit() and int(f["broken"]) < int(year):
                     report(
-                        where, f"broken {f['broken']} is before the paper's year {year}"
+                        where,
+                        f"broken is {f['broken']}, before the paper's year, {year}.",
+                        "correct the year it was broken, or the paper's year in "
+                        "references.bib.",
                     )
 
     for key in bib:
         for part in key.split("-"):
             if part not in used_keys.get(key, set()):
                 report(
-                    f"references.bib [{key}]",
-                    f"'{part}' is not a scheme in schemes.yml. references.bib holds "
-                    "only scheme papers; cite follow-up work with an ePrint link "
+                    f"references.bib:{lines[key]}",
+                    f"the entry [{key}] is for '{part}', which is not a scheme in "
+                    "schemes.yml: references.bib holds only the schemes' papers.",
+                    "add the scheme to schemes.yml, or delete the entry and cite "
+                    "the paper with a link to its ePrint instead. "
                     + see("bibliography"),
                 )
     return schemes, listed
@@ -326,92 +425,135 @@ def read_or_empty(path: Path) -> str:
 
 def check_link_policy(root: Path, policy: wiki.LinkPolicy, report: Report) -> None:
     rel = wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT).as_posix()
-    for n, msg in policy.problems:
-        report(f"{rel}:{n}", msg)
+    for n, problem in policy.problems:
+        report.add(f"{rel}:{n}", problem)
     for (url, page), n in policy.exceptions.items():
         if not (root / page).is_file():
-            report(f"{rel}:{n}", f"the page {page} doesn't exist")
+            report(
+                f"{rel}:{n}",
+                f"the exception is for {page}, which doesn't exist.",
+                "correct the page's name, or delete the line.",
+            )
         elif url not in (root / page).read_text(encoding="utf-8"):
-            report(f"{rel}:{n}", f"{page} doesn't link to {url}: remove the line")
+            report(
+                f"{rel}:{n}",
+                f"{page} doesn't link to {url}, so the exception is not needed.",
+                "delete the line.",
+            )
 
 
 # --- index.md ------------------------------------------------------------------
 
 
 def check_index(text: str, report: Report) -> None:
-    for problem in parse_frontmatter(text)[2]:
-        report("index.md", problem)
+    for n, problem in parse_frontmatter(text)[2]:
+        report.add(f"index.md:{n}", problem)
     for lst in LISTS:
+        placeholder = f'::: {{.scheme-list list="{lst}"}}'
         if f'{{.scheme-list list="{lst}"}}' not in text:
             report(
-                "index.md", f'missing the placeholder ::: {{.scheme-list list="{lst}"}}'
+                "index.md",
+                f"the home page has no placeholder for the list '{lst}', so the "
+                "list would not appear.",
+                f"put back the line {placeholder}, and a line ::: after it, where "
+                "the list goes.",
             )
-    if "<!--" in text:
-        report("index.md", COMMENT)
+    check_comments("index.md", text, 1, report)
 
 
 # --- scheme pages --------------------------------------------------------------
 
 
-def check_sections(rel: str, body: str, report: Report) -> None:
+def heading_line(body: str, name: str, first: int) -> int:
+    m = re.search(rf"^## {name}", body, re.M)
+    return line_at(body, m.start(), first) if m else first
+
+
+def check_sections(rel: str, body: str, first: int, report: Report) -> None:
     for name in SECTIONS:
         text = section_body(body, name)
         if text is None:
             continue  # reported with the section order
+        where = f"{rel}:{heading_line(body, name, first)}"
         if not text:
             report(
-                rel,
-                f"section '{name}' is empty: write it, or write TODO "
+                where,
+                f"the section '{name}' is empty.",
+                "write it, or write TODO in it until someone does. "
                 + see("page structure"),
             )
         elif unwritten(text):
             if name == "Overview":
                 report(
-                    rel,
-                    "the Overview is required: replace its TODO with the Overview "
-                    + see("page structure"),
+                    where,
+                    "the Overview is still TODO, but every page needs its Overview.",
+                    "replace the TODO with the Overview: what the scheme is, citing "
+                    "its paper. " + see("page structure"),
                 )
             for para in paragraphs(text):
                 if not unwritten(para):
+                    pos = body.find(para.strip())
                     report(
-                        rel,
-                        f"section '{name}' is not yet written, so it holds only "
-                        f"paragraphs that start with TODO; found "
-                        f"'{para.strip()[:40]}'. Once you write the section, delete "
-                        f"its TODO lines {see('page structure')}",
+                        f"{rel}:{line_at(body, pos, first)}" if pos >= 0 else where,
+                        f"the section '{name}' starts with TODO, so it counts as not "
+                        f"yet written, but it also holds '{para.strip()[:40]}'.",
+                        "once the section is written, delete its TODO lines; until "
+                        "then, start each of its paragraphs with TODO. "
+                        + see("page structure"),
                     )
                     break
         elif name == "Overview" and not citation_keys(text):
             report(
-                rel,
-                "the Overview must cite the paper that introduces the scheme "
+                where,
+                "the Overview doesn't cite the paper that introduces the scheme.",
+                "cite it with its key from references.bib, such as [@sidh]. "
                 + see("citations"),
             )
         elif name == "Progress":
             for para in paragraphs(text):
                 if not re.match(r"([-*+] |\s)", para):
+                    pos = body.find(para.strip())
                     report(
-                        rel,
-                        "Progress holds bullets only (- ...); found "
-                        f"'{para.strip()[:40]}' {see('progress')}",
+                        f"{rel}:{line_at(body, pos, first)}" if pos >= 0 else where,
+                        "Progress holds only bullets, but this paragraph is not one: "
+                        f"'{para.strip()[:40]}'.",
+                        "start it with '- ' to make it a bullet, or make it part of "
+                        "the bullet before it. " + see("progress"),
                     )
                     break
 
 
-def check_diagrams(rel: str, raw_body: str, report: Report) -> None:
+def check_diagrams(rel: str, raw_body: str, first: int, report: Report) -> None:
     """Diagrams, also those indented in a list: each needs a text alternative."""
     # Pandoc's attributes are on the fence's own line.
-    blocks = re.findall(r'^[ \t]*```\{(\.tikz(?:[^}"\n]|"[^"\n]*")*)\}', raw_body, re.M)
-    for n, block in enumerate(blocks, 1):
-        alt = re.search(r'fig-alt="([^"]*)"', block)
+    fences = re.finditer(
+        r'^[ \t]*```\{(\.tikz(?:[^}"\n]|"[^"\n]*")*)\}', raw_body, re.M
+    )
+    for n, fence in enumerate(fences, 1):
+        where = f"{rel}:{line_at(raw_body, fence.start(), first)}"
+        alt = re.search(r'fig-alt="([^"]*)"', fence.group(1))
         if not alt or not alt.group(1).strip():
             report(
-                rel,
-                f"diagram {n} has no fig-alt text, which describes it to readers who "
-                f"cannot see it {see('math')}",
+                where,
+                f"diagram {n} has no fig-alt, the text that describes it to readers "
+                "who can't see it.",
+                'add one to this line, such as {.tikz fig-alt="The isogeny from E '
+                "to E', with its kernel.\"}, saying what the diagram shows. "
+                + see("math"),
             )
         elif re.match(r"\s*TODO\b", alt.group(1)):
-            report(rel, f"diagram {n}: its fig-alt text is still TODO {see('math')}")
+            report(
+                where,
+                f"the fig-alt of diagram {n} is still TODO.",
+                "replace TODO with a sentence saying what the diagram shows. "
+                + see("math"),
+            )
+
+
+def field_line(text: str, name: str) -> int:
+    """The line of the frontmatter field `name`, or 1."""
+    m = re.search(rf"^{name}:", text, re.M)
+    return line_at(text, m.start()) if m else 1
 
 
 def check_frontmatter(
@@ -421,37 +563,63 @@ def check_frontmatter(
     meta, body_start, layout = parse_frontmatter(text)
     if re.search(r"^draft:", text[:body_start], re.M):
         report(
-            rel,
-            "remove `draft:` from the frontmatter: every page is published as it "
-            f"stands, and a section not yet written reads TODO {see('page structure')}",
+            f"{rel}:{field_line(text, 'draft')}",
+            "the frontmatter has draft:, which the wiki no longer uses: every page "
+            "is published as it stands.",
+            "delete the draft: line. A section not yet written reads TODO. "
+            + see("page structure"),
         )
     else:
-        for problem in layout:
-            report(rel, f"{problem} {see('page structure')}")
+        for n, problem in layout:
+            report.add(f"{rel}:{n}", problem)
     for field in ("title", "subtitle", "date"):
         if not meta.get(field):
-            report(rel, f"frontmatter is missing '{field}'")
+            report(
+                f"{rel}:1",
+                f"the frontmatter has no {field}.",
+                f"add a line '{field}: ...' between the --- lines, as the other "
+                "pages have.",
+            )
     if meta.get("date") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta["date"]):
-        report(rel, "date must be YYYY-MM-DD")
-    if meta.get("title") and normalize(meta["title"]) != path.stem:
         report(
-            rel,
-            f"filename should be '{normalize(meta['title'])}.md' to match the title",
+            f"{rel}:{field_line(text, 'date')}",
+            f"the date is '{meta['date']}', not written as YYYY-MM-DD.",
+            "write it as year, month and day, such as 2026-12-17.",
+        )
+    if meta.get("title") and normalize(meta["title"]) != path.stem:
+        wanted = f"{normalize(meta['title'])}.md"
+        report(
+            f"{rel}:{field_line(text, 'title')}",
+            f"the file is named {path.name}, but its title, '{meta['title']}', "
+            f"names it {wanted}.",
+            f"rename the file to {wanted}, or correct the title.",
         )
     return meta, body_start
 
 
-def check_headings(rel: str, body: str, report: Report) -> None:
-    if re.search(r"^# ", body, re.M):
-        report(rel, "don't use '#' headings; the title comes from the frontmatter")
+def check_headings(rel: str, body: str, first: int, report: Report) -> None:
+    top = re.search(r"^# ", body, re.M)
+    if top:
+        report(
+            f"{rel}:{line_at(body, top.start(), first)}",
+            "the page has a heading with a single #, but the page's title comes "
+            "from its frontmatter.",
+            "make it a ## section or a ### subsection, or delete it.",
+        )
     h2 = [heading_text(h) for h in re.findall(r"^## (.*)$", body, re.M)]
     if "References" in h2:
-        report(rel, "remove the 'References' section; it is added automatically")
+        report(
+            f"{rel}:{heading_line(body, 'References', first)}",
+            "the page has a References section, but the build adds it.",
+            "delete the section.",
+        )
     if h2 != SECTIONS:
         report(
             rel,
-            f"sections must be {' / '.join(SECTIONS)}, found "
-            f"{' / '.join(h2) or 'none'} {see('page structure')}",
+            f"the page's sections are {' / '.join(h2) or 'none'}, but a page has "
+            f"{' / '.join(SECTIONS)}, in that order.",
+            "rename, add or reorder its ## headings to match. A section not yet "
+            "written reads TODO. " + see("page structure"),
         )
 
 
@@ -467,44 +635,84 @@ def check_page(
     text = path.read_text(encoding="utf-8")
 
     if not re.fullmatch(r"[a-z0-9]+\.md", path.name):
-        report(rel, "filename must be lowercase letters and digits only")
-
-    meta, body_start = check_frontmatter(rel, path, text, report)
-
-    if re.search(r"^>\s*Broken", text, re.M | re.I):
         report(
             rel,
-            "remove the hand-written 'Broken' banner: it is added from schemes.yml "
-            "('broken: YEAR')",
+            f"the file name {path.name} has characters other than lowercase letters "
+            "and digits.",
+            "rename it with lowercase letters and digits only, as its title gives, "
+            "such as ksidh.md for k-SIDH.",
+        )
+
+    meta, body_start = check_frontmatter(rel, path, text, report)
+    first = line_at(text, body_start)
+
+    banner = re.search(r"^>\s*Broken", text, re.M | re.I)
+    if banner:
+        report(
+            f"{rel}:{line_at(text, banner.start())}",
+            "the page has a hand-written Broken banner, but the build adds it.",
+            "delete the banner, and give the scheme's line in schemes.yml "
+            "'broken: YEAR'.",
         )
     if meta.get("subtitle") == "Expanded Name":
-        report(rel, "subtitle is still the template's 'Expanded Name'")
+        report(
+            f"{rel}:{field_line(text, 'subtitle')}",
+            "the subtitle is still the template's 'Expanded Name'.",
+            "write the scheme's name in full, such as Supersingular Isogeny "
+            "Diffie-Hellman.",
+        )
     raw_body = text[body_start:]
-    if re.search(r"SHORTNAME|YYYY-MM-DD", raw_body):
-        report(rel, "template placeholders (SHORTNAME, YYYY-MM-DD) left in the page")
-    if "<!--" in raw_body:
-        report(rel, COMMENT)
+    placeholder = re.search(r"SHORTNAME|YYYY-MM-DD", raw_body)
+    if placeholder:
+        report(
+            f"{rel}:{line_at(raw_body, placeholder.start(), first)}",
+            f"the page still has the template's {placeholder.group()}.",
+            "replace it with the scheme's short name, or with the date.",
+        )
+    check_comments(rel, raw_body, first, report)
     body = strip_code_and_comments(raw_body)
 
-    check_headings(rel, body, report)
+    check_headings(rel, body, first, report)
 
     for key in sorted(citation_keys(body) - set(bib)):
+        pos = body.find("@" + key)
         report(
-            rel, f"cites [@{key}], which is not in references.bib {see('citations')}"
+            f"{rel}:{line_at(body, pos, first)}" if pos >= 0 else rel,
+            f"the page cites [@{key}], which is not in references.bib.",
+            "correct the key, or add the paper to references.bib. Only schemes' "
+            "own papers go there: cite later work with a link to its ePrint. "
+            + see("citations"),
         )
 
-    check_sections(rel, body, report)
-    check_diagrams(rel, raw_body, report)
+    check_sections(rel, body, first, report)
+    check_diagrams(rel, raw_body, first, report)
 
     if lst not in LISTS:
         folders = ", ".join("schemes/" + other for other in LISTS)
-        report(rel, f"folder must be one of: {folders}")
+        report(
+            rel,
+            f"the page is in {path.parent.relative_to(root).as_posix()}, but pages "
+            f"go in {folders}.",
+            "move it into the folder of its list.",
+        )
     elif path.stem not in listed[lst]:
-        report(rel, f"not listed in schemes.yml under '{lst}' {see('adding a scheme')}")
+        report(
+            rel,
+            f"the page has no line in schemes.yml under '{lst}'.",
+            f"add the scheme to schemes.yml under '{lst}', or ask a maintainer to. "
+            + see("adding a scheme"),
+        )
 
     for name, eprint in CRS_EPRINTS.items():
-        if name in body and eprint not in body:
-            report(rel, f"mentions {name} without linking https://{eprint}", warn=True)
+        pos = body.find(name)
+        if pos >= 0 and eprint not in body:
+            report(
+                f"{rel}:{line_at(body, pos, first)}",
+                f"the page mentions {name} without linking the preprint, "
+                f"https://{eprint}.",
+                f"link the name to https://{eprint}, as the other pages do.",
+                warn=True,
+            )
 
 
 # --- every file Git would commit: emoji, .qmd files ----------------------------
@@ -536,10 +744,14 @@ def check_files(root: Path, report: Report) -> None:
     for path in repo_files(root):
         rel = path.relative_to(root).as_posix()
         if path.suffix == ".qmd" and path.is_file():
-            report(rel, "rename it to .md: pages are Markdown files")
+            report(
+                rel,
+                "the page is a .qmd file, but pages are .md files.",
+                f"rename it to {path.stem}.md.",
+            )
         too_big = path.is_file() and wiki.size_problem(path, wiki.MAX_FILE)
         if too_big:
-            report(rel, too_big)
+            report.add(rel, too_big)
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
@@ -549,7 +761,10 @@ def check_files(root: Path, report: Report) -> None:
             hit = EMOJI.search(line)
             if hit:
                 report(
-                    f"{rel}:{lineno}", f"emoji U+{ord(hit.group()):04X} is not allowed"
+                    f"{rel}:{lineno}",
+                    f"the line has an emoji, U+{ord(hit.group()):04X}, and the wiki "
+                    "uses none.",
+                    "delete it, or say what it means in words.",
                 )
 
 
@@ -568,16 +783,16 @@ def main() -> None:
     if any(problem for _, problem in too_big):
         for rel, problem in too_big:
             if problem:
-                report(rel, problem)
+                report.add(rel, problem)
         check_files(root, report)
         finish(report, {}, {})
     links = root / wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT)
     policy = wiki.link_policy(read_or_empty(links))
-    bib = check_bib(
+    bib, bib_lines = check_bib(
         (root / "references.bib").read_text(encoding="utf-8"), policy, report
     )
     schemes, listed = check_schemes(
-        (root / "schemes.yml").read_text(encoding="utf-8"), bib, report
+        (root / "schemes.yml").read_text(encoding="utf-8"), bib, bib_lines, report
     )
     check_index((root / "index.md").read_text(encoding="utf-8"), report)
     check_link_policy(root, policy, report)
@@ -587,7 +802,7 @@ def main() -> None:
             pages[path.parent.name] += 1
         page_too_big = wiki.size_problem(path, wiki.MAX_PAGE)
         if page_too_big:
-            report(path.relative_to(root).as_posix(), page_too_big)
+            report.add(path.relative_to(root).as_posix(), page_too_big)
             continue
         check_page(root, path, bib, listed, report)
     check_files(root, report)
@@ -598,10 +813,9 @@ def finish(
     report: Report, schemes: dict[str, list[Entry]], pages: dict[str, int]
 ) -> NoReturn:
     """Print what was found and exit: 1 if there are errors."""
-    for w in report.warnings:
-        print(f"warning: {w}")
-    for e in report.errors:
-        print(f"error:   {e}")
+    found = report.warnings + report.errors
+    if found:
+        print(show(found) + "\n")
     for lst in LISTS if schemes else []:
         n, plural = pages[lst], "" if pages[lst] == 1 else "s"
         print(f"{lst}: {len(schemes[lst])} schemes listed, {n} page{plural}")

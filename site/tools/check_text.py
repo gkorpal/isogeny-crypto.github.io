@@ -21,7 +21,8 @@ instructions, a different link, code that runs differently ("Trojan Source").
 Nobody can see them, so a page can't mean to contain them (SECURITY.md).
 
 File names must be valid UTF-8 too. Each file shows its first MAX_REPORTED
-problems, then how many more it has.
+problems, then how many more it has. Each problem is a message saying where,
+the Error and its Fix (wiki.message).
 
 With --code, code and configuration files must also have no trailing spaces,
 no tabs (except in the Makefile), LF line endings and a final newline, as
@@ -37,7 +38,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from wiki import GIT, MAX_FILE
+from wiki import GIT, MAX_FILE, Problem, message, show
 
 ROOT = Path(__file__).resolve().parents[2]  # this file is <root>/site/tools/
 BINARY = {".otf", ".pdf", ".png"}  # as .gitattributes marks them
@@ -90,14 +91,29 @@ def check_characters(path: str, text: str) -> list[str]:
         for col, ch in enumerate(line, 1):
             if hidden(ch) and ch != "\r":
                 problems.append(
-                    f"{path}:{n}:{col}: invisible character {describe(ch)}: delete it"
+                    message(
+                        f"{path}:{n}",
+                        Problem(
+                            f"column {col} holds an invisible character, "
+                            f"{describe(ch)}, which can make the text read "
+                            "differently from what it says.",
+                            "delete it. As it can't be seen, the simplest way is to "
+                            "type the line again.",
+                        ),
+                    )
                 )
         for m in WORD.finditer(line):
             letter = lookalike(m.group())
             if letter:
                 problems.append(
-                    f"{path}:{n}:{m.start() + 1}: '{m.group()}' has a letter that only "
-                    f"looks Latin, {describe(letter)}: type it again"
+                    message(
+                        f"{path}:{n}",
+                        Problem(
+                            f"'{m.group()}', at column {m.start() + 1}, has a letter "
+                            f"that only looks Latin, {describe(letter)}.",
+                            "type the word again with a Latin keyboard layout.",
+                        ),
+                    )
                 )
     return problems
 
@@ -120,24 +136,39 @@ def opening(path: str) -> str | None:
 
 def check_layout(path: str, text: str) -> list[str]:
     problems = []
+
+    def found(where: str, error: str, fix: str) -> None:
+        problems.append(message(where, Problem(error, fix)))
+
     lead = opening(path)
     first = next((x for x in text.splitlines() if x and not x.startswith("#!")), "")
     if lead and not first.startswith(lead):
-        problems.append(f"{path}: open with a {lead} comment saying what the file does")
+        found(
+            path,
+            f"the file doesn't open with a {lead} comment saying what it does.",
+            "add one before the code: a sentence or two on what the file is for.",
+        )
     for n, line in enumerate(text.split("\n"), 1):
         if PLAN_STEP.search(line):
-            problems.append(
-                f"{path}:{n}: refers to the launch plan, which code outlives"
+            found(
+                f"{path}:{n}",
+                "the line refers to a step of the launch plan, which the code "
+                "outlives.",
+                "say what the code does or why, without the step.",
             )
     if "\r" in text:
-        problems.append(f"{path}: has CR (Windows) line endings: use LF")
+        found(
+            path,
+            "the file has CR (Windows) line endings.",
+            "save it with LF line endings, which most editors offer.",
+        )
     if text and not text.endswith("\n"):
-        problems.append(f"{path}: doesn't end with a newline")
+        found(path, "the file doesn't end with a newline.", "add one at its end.")
     for n, line in enumerate(text.split("\n"), 1):
         if line != line.rstrip():
-            problems.append(f"{path}:{n}: trailing spaces")
+            found(f"{path}:{n}", "the line ends with spaces.", "delete them.")
         if "\t" in line and Path(path).name != "Makefile":
-            problems.append(f"{path}:{n}: a tab: indent with spaces")
+            found(f"{path}:{n}", "the line holds a tab.", "indent with spaces.")
     return problems
 
 
@@ -159,7 +190,15 @@ def check(root: Path, files: list[str], code: bool) -> list[str]:
             path.encode("utf-8")
         except UnicodeEncodeError:
             shown = path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
-            problems.append(f"{shown}: its name is not valid UTF-8: rename it")
+            problems.append(
+                message(
+                    shown,
+                    Problem(
+                        "the file's name is not valid UTF-8.",
+                        "rename the file, retyping its name.",
+                    ),
+                )
+            )
             continue
         if Path(path).suffix in BINARY or not (root / path).is_file():
             continue
@@ -170,7 +209,13 @@ def check(root: Path, files: list[str], code: bool) -> list[str]:
             text = data.decode("utf-8")
         except UnicodeDecodeError as e:
             problems.append(
-                f"{path}: not valid UTF-8 (byte {e.start}): save it as UTF-8"
+                message(
+                    path,
+                    Problem(
+                        f"the file is not valid UTF-8 (at byte {e.start}).",
+                        "save it as UTF-8: most editors offer this when saving.",
+                    ),
+                )
             )
             continue
         found = check_characters(path, text)
@@ -178,7 +223,16 @@ def check(root: Path, files: list[str], code: bool) -> list[str]:
             found += check_layout(path, text)
         if len(found) > MAX_REPORTED:
             more = len(found) - MAX_REPORTED
-            found = found[:MAX_REPORTED] + [f"{path}: and {more} more like these"]
+            found = found[:MAX_REPORTED] + [
+                message(
+                    path,
+                    Problem(
+                        f"the file has {more} more problems like these.",
+                        "fix the ones above, then run the check again to see the "
+                        "rest.",
+                    ),
+                )
+            ]
         problems += found
     return problems
 
@@ -190,8 +244,8 @@ def main() -> None:
     root = Path(rest[0]).resolve() if rest else ROOT
     files = tracked(root)
     problems = check(root, files, code)
-    for p in problems:
-        print(p)
+    if problems:
+        print(show(problems) + "\n")
     kind = "characters and layout" if code else "characters"
     print(f"check_text: {len(files)} files, {kind}: {len(problems)} problem(s).")
     sys.exit(1 if problems else 0)

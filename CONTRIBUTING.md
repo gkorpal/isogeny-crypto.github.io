@@ -32,49 +32,58 @@ What the wiki's content stands for. The rules below put them into practice; [REA
 | Report an error | **Report an issue** link on the page, or [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new/choose) |
 | Fix an error, improve a page, add a *Progress* entry | **Edit this page** link on the page, as in [In the browser](#in-the-browser) |
 | Suggest a missing scheme | *Propose a scheme* issue |
-| Write a page or a *Progress* section | First [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new) saying what you plan. Then follow [In the browser](#in-the-browser), or [§4](#4-workflow)–[§5](#5-adding-a-scheme-page) on your own computer |
+| Write a page or a *Progress* section | [In the browser](#in-the-browser), or [§4](#4-workflow)–[§5](#5-adding-a-scheme-page) on your own computer. It helps to [open an issue](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues/new) first saying what you plan, so no one else starts the same work |
 
-Check [open issues](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues) and [PRs](https://github.com/isogeny-crypto/isogeny-crypto.github.io/pulls) first so work isn't duplicated.
+To see what others are working on, look at the [open issues](https://github.com/isogeny-crypto/isogeny-crypto.github.io/issues) and [pull requests](https://github.com/isogeny-crypto/isogeny-crypto.github.io/pulls).
+
+There are two ways to work; use either, or both:
+
+- **In the browser:** nothing to install. Your preview takes about 3 minutes to update after each change.
+- **On your own computer:** a one-time install of Pandoc, TeX and a few other tools. Then a preview takes seconds, and long pages and diagrams are easier to write.
 
 ## In the browser
 
-Every change can be made in a web browser, with nothing to install. You change your own copy of the wiki on GitHub (your *fork*), check the result on your own preview site, and then ask for the change to be taken into the wiki (a *pull request*). A maintainer reviews it and merges it. [GitHub's glossary](https://docs.github.com/en/get-started/learning-about-github/github-glossary) explains GitHub's words.
+Every change can be made in a web browser, with nothing to install. You change your own copy of the wiki on GitHub (your *fork*), check the result on your own preview site if you set one up, and then ask for the change to be taken into the wiki (a *pull request*). A maintainer reviews it and merges it. [GitHub's glossary](https://docs.github.com/en/get-started/learning-about-github/github-glossary) explains GitHub's words.
 
 ### One-time setup
 
+Optional. It gives you your own preview site, where you see your change as the wiki will show it, maths and diagrams included, before you send it. It takes six steps, once. Without it you can still make changes: the pull request's checks say whether your change builds, but you don't see it. To skip it, sign in to GitHub and go to *Make a change*.
+
 1. Sign in to [GitHub](https://github.com/), or create a free account.
-2. Open the [wiki's repository](https://github.com/isogeny-crypto/isogeny-crypto.github.io) and click **Fork** (top right), then **Create fork**, keeping the settings as they are. Your fork is at `https://github.com/YOUR-USERNAME/isogeny-crypto.github.io`.
-3. In your fork, open the **Actions** tab and click **I understand my workflows, go ahead and enable them**. This lets your fork build the site.
-4. In your fork, open **Settings → Pages**. Under *Build and deployment*, set **Source** to **GitHub Actions**.
-5. Build your preview once: **Actions → Build → Run workflow → Run workflow**. (A *workflow* is GitHub's word for a task that runs by itself; *Build* is the one that checks and builds the wiki.) After a few minutes the run shows a green tick, and your preview is at `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/`. If that address doesn't work, **Settings → Pages** shows the right one ("Your site is live at …"), as does the **Deploy** box on the run's page.
-6. Open **Settings → Environments → github-pages**. Under *Deployment branches and tags*, choose **No restriction**. Each change you make goes on a *branch* of its own, a named line of changes beside `main`, which holds the wiki as it is. Without this setting, a change on any branch but `main` builds but doesn't reach your preview.
+2. Open the [wiki's repository](https://github.com/isogeny-crypto/isogeny-crypto.github.io) and click **Fork** (top right). On the next page, click **Create fork** (bottom right), leaving everything as it is. Your fork is at `https://github.com/YOUR-USERNAME/isogeny-crypto.github.io`.
+3. Click the **Actions** tab, then the green button **I understand my workflows, go ahead and enable them**. This lets your fork build the site.
+4. Click the **Settings** tab, then **Pages** in the list on the left. Under *Source*, click **Deploy from a branch** and choose **GitHub Actions**. It saves by itself. Leave the rest of the page alone: the wiki has its own workflow, so don't click **Configure**.
+5. Build your preview once: click the **Actions** tab, then **Build** in the list on the left. Click **Run workflow** (top right), then **Run workflow** again in the box that opens. The run appears in the list (reload the page if it doesn't) and takes about 3 minutes. When it shows a green tick, your preview is at `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/`.
+6. Click the **Settings** tab, then **Environments** in the list on the left, then **github-pages**. Scroll down to *Deployment branches and tags*, click **Selected branches and tags** (on its right) and choose **No restriction**. It saves by itself. This lets your preview show your changes.
 
 ### Make a change
 
-1. On the wiki, open the page and click **Edit this page**. GitHub opens the file in its editor and says that your change will go to a new branch in your fork. That is what should happen.
+1. On the wiki, open the page and click **Edit this page**. GitHub opens the file in its editor and says that your change will go to a new branch in your fork. That is what should happen. If GitHub asks you to fork the repository first, click **Fork this repository**.
 
    If you have write access to the wiki's repository (maintainers do), GitHub would change the wiki itself instead. Open the file in your fork: in the editor's address, replace `isogeny-crypto/isogeny-crypto.github.io` with `YOUR-USERNAME/isogeny-crypto.github.io`.
 2. Make the change. The **Preview** tab shows the text roughly; the maths and the diagrams appear only on your preview site.
-3. Click **Commit changes…**. Write a short message saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub asks, choose **Create a new branch for this commit**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, with a name like `patch-1` (GitHub picks it; any name works), and shows a page called *Comparing changes*, where a pull request starts. Don't open the pull request yet: check your preview first.
-4. To change another file as part of the same change, open your fork, choose your branch (`patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, choose **Add file → Create new file** on your branch.
+3. Click **Commit changes...** (top right). Replace the message with a short one saying what the change does, such as `Fix degree of phi in QFESTA keygen`. If GitHub offers a choice, choose **Create a new branch for this commit and start a pull request**. Click **Propose changes**. GitHub saves the change on a new branch in your fork, named like `YOUR-USERNAME-patch-1` (any name works), and shows a page called *Comparing changes*. Don't click **Create pull request** there yet. If you did *One-time setup*, check your preview first; if not, go to *Open a pull request*.
+4. To change another file as part of the same change, open your fork, choose your branch (`YOUR-USERNAME-patch-1`) in the branch menu at the top left, open the file, click the pencil (**Edit**), and commit to that branch. To add a file, choose **Add file → Create new file** on your branch.
 
 ### Check your preview
 
-1. Each change starts a build in your fork. Open your fork's **Actions** tab and the newest **Build** run: a yellow dot means it is running, a green tick that it passed and your preview is updated, a red cross that a check failed.
-2. If it failed, the run's page (its *Summary*) says which check failed; the messages at the end of the full output say what to fix. Fix the file on the same branch, and a new build starts.
+Only if you did *One-time setup*.
+
+1. Each change starts a build in your fork. Open your fork's **Actions** tab and the newest **Build** run: a turning circle means it is running, a green tick that it passed and your preview is updated, a red cross that a check failed.
+2. If it failed, click the run. Its page says what to fix: near the top under *Annotations*, and further down under *What to fix*. Each problem says where it is (the file, and the line), the **Error** (what causes it) and the **Fix** (how to make it go away). Make the fix on the same branch, and a new build starts.
 3. When it passes, open your preview, `https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/` (reload if it shows the old page), and check your change in light and dark mode. Your preview shows the branch you changed last.
 
 If something goes wrong:
 
 - **No Build run appears** in the **Actions** tab: Actions are off in your fork. Do step 3 of *One-time setup*.
-- **Build passes but Deploy fails,** and the run's page says your branch is not allowed to deploy to `github-pages`: do step 6 of *One-time setup*, then click **Re-run jobs** on the run's page.
+- **Build passes but Deploy fails** with *Branch "YOUR-BRANCH" is not allowed to deploy to github-pages due to environment protection rules* (under *Annotations*, at the bottom of the run's page): do step 6 of *One-time setup*, then click **Re-run all jobs** (top right of the run's page).
 - **Deploy fails for another reason:** the run's Summary says what to check.
 
 ### Open a pull request
 
 1. In your fork, click **Compare & pull request**, or **Contribute → Open pull request**. The page should read *base repository: isogeny-crypto/isogeny-crypto.github.io, base: main* and, on the right, your fork and your branch.
 2. **Title:** what the change does, as in the commit message.
-3. **Description:** GitHub fills it in from a form. Write the **Change** in a sentence, the **Source** (the paper, such as `ePrint 2024/760`), and your **Preview link** (put your username in it). Tick a box by writing `[x]` in place of `[ ]`, and only when it is true. When the pull request is merged, the title and description become the change's record in the wiki's history.
+3. **Description:** GitHub fills it in from a form. Write the **Change** in a sentence, the **Source** (the paper, such as `ePrint 2024/760`), and, if you have one, your **Preview link**. Tick a box by writing `[x]` in place of `[ ]`, and only when it is true. When the pull request is merged, the title and description become the change's record in the wiki's history.
 4. Click **Create pull request**. Two checks run: **Build**, as in your fork, and **Authorship**, which checks that the change is yours. It fails on a `Co-authored-by:` line or a "Generated with" line in a commit message, the title or the description (see [AI tools](#610-ai-tools)). On your first pull request, the checks wait until a maintainer lets them run.
 
 ### Review and merge

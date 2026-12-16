@@ -562,7 +562,11 @@ def main() -> None:
         [("a.md", "---\ntitle: A\nb: &b [*a, *a]\n---\n"), ("b.md", "Text.\n")],
         "key-establishment:\n  - {name: &x Y, bib: y, disc: torsion=100}\n",
     )
-    wanted = ["a.md: frontmatter line 3", "b.md: the page must start", "schemes.yml:2:"]
+    wanted = [
+        "a.md:3:\nError: the frontmatter can hold only",
+        "b.md:1:\nError: the page doesn't start with its frontmatter",
+        "schemes.yml:2:\nError:",
+    ]
     missing = [w for w in wanted if not any(f.startswith(w) for f in found)]
     report(
         not missing,

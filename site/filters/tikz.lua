@@ -28,8 +28,9 @@ local ROOT = os.getenv("WIKI_ROOT")
 local LATEX = os.getenv("LATEX") or "latex"
 local DVISVGM = os.getenv("DVISVGM") or "dvisvgm"
 if not pcall(pandoc.system.make_directory, cache, true) then
-  io.stderr:write("tikz.lua: could not create the diagram cache, " .. cache
-    .. ": check that its parent folder exists and can be written.\n")
+  io.stderr:write(cache .. ":\nError: tikz.lua could not create the diagram cache.\n"
+    .. "Fix: check that its parent folder exists and can be written, then build "
+    .. "again.\n")
   os.exit(1)
 end
 
@@ -104,10 +105,6 @@ local function lines(s)
   return t
 end
 
-local function indent(s)
-  return "  " .. s:gsub("\n", "\n  ")
-end
-
 -- --- error messages ----------------------------------------------------------
 
 -- "schemes/key-establishment/sidh.md, diagram 1 ("SIDH key exchange. Alice's…")"
@@ -128,9 +125,15 @@ local function describe(n, alt)
   return string.format('%s, diagram %d ("%s")', page, n, alt)
 end
 
--- Stop the build with a plain message (no Lua traceback).
-local function fail(where, msg)
-  io.stderr:write(where .. ":\n" .. indent(msg) .. "\n")
+-- Stop the build with a plain message (no Lua traceback), in the form every
+-- tool writes (site/tools/wiki.py, message): where, then "Error:", what causes
+-- it, then "Fix:", how to make it go away. A blank line would end the message.
+local function fail(where, error, fix)
+  local function clean(s)
+    return (s:gsub("\n[ \t]*\n", "\n"):gsub("^%s+", ""):gsub("%s+$", ""))
+  end
+  io.stderr:write(where .. ":\nError: " .. clean(error) .. "\nFix: " .. clean(fix)
+    .. "\n")
   os.exit(1)
 end
 
@@ -338,7 +341,7 @@ local function palette_names()
   return table.concat(t, ", ")
 end
 
--- nil if the diagram's colors are the palette's, otherwise what is wrong.
+-- nil if the diagram's colors are the palette's, otherwise the error and fix.
 local function check_colors(svg, src)
   local found = {}
   for attr, hex in svg:gmatch("%s([%w%-]+)=['\"]#(%x+)['\"]") do
@@ -347,10 +350,11 @@ local function check_colors(svg, src)
       if #hex == 3 then hex = hex:gsub(".", "%0%0") end
       found[hex] = true
       if not allowed_color(hex) then
-        return "it uses the color #" .. hex .. ", which is not in the wiki's palette.\n"
-          .. "Diagrams may use " .. palette_names() .. ", black and white, and light "
-          .. "tints of them for areas (at most " .. MAX_TINT .. "%, as in teal!15). "
-          .. "TeX's own colors, such as red and green, are not available"
+        return "the diagram uses the color #" .. hex
+            .. ", which is not in the wiki's palette.",
+          "use only " .. palette_names() .. ", black and white, or light tints of "
+            .. "them for areas (at most " .. MAX_TINT .. "%, as in teal!15). TeX's "
+            .. "own colors, such as red and green, are not available."
       end
     end
   end
@@ -360,8 +364,10 @@ local function check_colors(svg, src)
   for _, p in ipairs(PALETTE) do
     for after in code:gmatch("%f[%a]" .. p[1] .. "%f[%A](.?)") do
       if after ~= "!" and not found[p[2]] then
-        return "it asks for " .. p[1] .. ", but the drawing has no " .. p[1]
-          .. " in it: the color was lost on the way to SVG, a bug in the diagram filter"
+        return "the diagram asks for " .. p[1] .. ", but the drawing has no " .. p[1]
+            .. " in it: the color was lost on the way to SVG.",
+          "this is a bug in the diagram filter, not in the diagram: say so in the "
+            .. "pull request, so that a maintainer looks at it."
       end
     end
   end
@@ -370,13 +376,20 @@ end
 
 -- --- rendering ---------------------------------------------------------------
 
--- The SVG, or nil and what went wrong.
+-- How to fix a TeX error in a diagram.
+local TEX_FIX = "correct the diagram's TeX where the error points. To try it on "
+  .. "its own, paste it into Overleaf, in a document with \\usepackage{tikz-cd}. "
+  .. 'STYLE.md, "Maths and diagrams" says more.'
+
+-- The SVG, or nil, what went wrong and how to fix it.
 local function render(src)
   return pandoc.system.with_temporary_directory("tikz", function(dir)
     return pandoc.system.with_working_directory(dir, function()
       local written, err = write("d.tex", PREAMBLE .. src .. "\n\\end{document}\n")
       if not written then
-        return nil, "could not write the diagram to a temporary folder: " .. err
+        return nil, "could not write the diagram to a temporary folder: " .. err,
+          "check that the system's temporary folder can be written, then build "
+            .. "again."
       end
       local args = { table.unpack(LATEX_ARGS) }
       args[#args + 1] = "d.tex"
@@ -384,11 +397,15 @@ local function render(src)
       ok, err = pcall(pandoc.pipe, LATEX, args, "")
       local log = read("d.log") or ""
       if not ok then
-        return nil, tex_error(log, src) or ("LaTeX did not run: " .. tostring(err))
+        local tex = tex_error(log, src)
+        if tex then return nil, tex, TEX_FIX end
+        return nil, "LaTeX did not run: " .. tostring(err),
+          "check that LaTeX works on its own (latex --version), then build again."
       end
       if log:find("runsystem(", 1, true) then
         return nil,
-          "the diagram tries to run a command (\\write18), which diagrams may not do."
+          "the diagram tries to run a command (\\write18), which diagrams may not do.",
+          "remove the command: a diagram draws with TikZ only."
       end
       args = { table.unpack(DVISVGM_ARGS) }
       for _, a in ipairs({ "-o", "d.svg", "d.dvi" }) do args[#args + 1] = a end
@@ -396,7 +413,10 @@ local function render(src)
       local svg = read("d.svg")
       if not ok or not svg then
         return nil,
-          "dvisvgm could not convert the diagram to SVG (its message is printed above)."
+          "dvisvgm could not convert the diagram to SVG (its message is printed "
+            .. "above).",
+          "draw the diagram with plain TikZ commands; if it still fails, ask in the "
+            .. "pull request."
       end
       return svg
     end)
@@ -431,27 +451,29 @@ function CodeBlock(el)
   local svg = read(path)
   local cached = svg ~= nil
   if not cached then
-    local problem
-    svg, problem = render(el.text)
-    if not svg then fail(where, problem) end
+    local error, fix
+    svg, error, fix = render(el.text)
+    if not svg then fail(where, error, fix) end
   end
   if #svg > MAX_SVG then
-    fail(where, string.format("its SVG is larger than %d MB (%d KB), the limit for one "
-      .. "diagram: draw it with fewer elements, or split it into several diagrams.",
-      MAX_SVG // (1024 * 1024), #svg // 1024))
+    fail(where, string.format("its SVG is larger than %d MB (%d KB), the limit for "
+      .. "one diagram.", MAX_SVG // (1024 * 1024), #svg // 1024),
+      "draw it with fewer elements, or split it into several diagrams.")
   end
   local problem = check_svg(svg)
   if problem then
-    fail(where, "the SVG drawn from this diagram is not allowed: " .. problem .. ".\n"
-      .. "Diagrams may only draw with TikZ; raw SVG (\\special) is not allowed.")
+    fail(where, "the SVG drawn from this diagram is not allowed: " .. problem .. ".",
+      "draw only with TikZ commands: raw SVG (\\special) is not allowed in "
+        .. "diagrams.")
   end
-  problem = check_colors(svg, el.text)
-  if problem then fail(where, problem .. ".") end
+  local error, fix = check_colors(svg, el.text)
+  if error then fail(where, error, fix) end
   if not cached then
     local written, err = write(path, svg)
     if not written then
       fail(where, "could not save the drawing in the diagram cache, " .. cache
-        .. ": " .. err .. ".\nCheck that the folder can be written, or delete it.")
+        .. ": " .. err .. ".", "check that the folder can be written, or delete it, "
+        .. "then build again.")
     end
   end
   local attrs = 'class="tikz-diagram"'

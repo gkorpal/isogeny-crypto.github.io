@@ -128,7 +128,7 @@ Each page's credits and its *Modified* date come from git history. What each fil
 
 Three workflows in `.github/workflows/`, each running in the pinned Debian container. Each file opens by saying what it does.
 
-- `build.yml`: on every push and pull request, `make test`, with the result on the run's Summary page; publishes `main` to the live site, and every push in a fork to that fork's Pages site, its preview.
+- `build.yml`: on every push and pull request, `make test`, with the result on the run's Summary page (what to fix first, each problem also an annotation: `site/tools/github_summary.py`); publishes `main` to the live site, and every push in a fork to that fork's Pages site, its preview.
 - `authorship.yml`: every change has one human author.
 - `links.yml`: once a month, opens an issue if a link that leaves the wiki is dead.
 

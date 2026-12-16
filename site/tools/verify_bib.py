@@ -280,8 +280,17 @@ def main() -> int:
     if args.changed and differ:
         verb = "differs" if len(differ) == 1 else "differ"
         print(
-            f"verify_bib: warning: {', '.join(differ)} {verb} from Crossref; the "
-            f"reviewer decides (see {wiki.DOCS['bibliography']})."
+            wiki.message(
+                "references.bib",
+                wiki.Problem(
+                    f"{', '.join(differ)} {verb} from Crossref's record, as shown "
+                    "above.",
+                    "nothing, unless the reviewer asks: the reviewer compares the "
+                    "entries with the papers and decides. " + wiki.see("bibliography"),
+                ),
+                warn=True,
+            )
+            + "\n"
         )
         return 0
     return 1 if counts["diff"] else 0
@@ -294,8 +303,16 @@ if __name__ == "__main__":
         # With --changed (CI, make test) the check is advice: an outage isn't a failure.
         advice = "--changed" in sys.argv
         print(
-            f"verify_bib: {'warning: ' if advice else ''}network error ({e}); "
-            "try again later.",
+            wiki.message(
+                "verify_bib",
+                wiki.Problem(
+                    f"Crossref or IACR ePrint could not be reached ({e}), so the "
+                    "entries were not checked.",
+                    "run the check again later.",
+                ),
+                warn=advice,
+            )
+            + "\n",
             file=sys.stderr,
         )
         sys.exit(0 if advice else 1)

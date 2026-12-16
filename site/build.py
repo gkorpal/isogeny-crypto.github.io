@@ -35,6 +35,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NoReturn
 
 SITE = Path(__file__).resolve().parent  # <root>/site
 ROOT = SITE.parent
@@ -43,10 +44,14 @@ from wiki import (  # noqa: E402
     GIT,
     REPO_URL,
     SITE_URL,
+    Problem,
     frontmatter,
+    message,
     normalize,
     parse_frontmatter,
     parse_schemes,
+    read_messages,
+    show,
 )
 
 SITE_TITLE = "Isogeny-based Cryptography Wiki"
@@ -109,6 +114,11 @@ def reported_version(cmd: str, pattern: str) -> str | None:
     return m.group(1) if m else None
 
 
+def fail(where: str, error: str, fix: str) -> NoReturn:
+    """Stop the build with one message."""
+    sys.exit(message(where, Problem(error, fix)))
+
+
 def check_tools() -> None:
     """Exit with a plain explanation if a tool is missing or too old."""
     found_need = {
@@ -117,43 +127,56 @@ def check_tools() -> None:
     }
     need = {k: v for k, v in found_need.items() if v}
     if len(need) != len(found_need):
-        sys.exit(
-            "build.py: run the build with `make build`: the Makefile says which tool "
-            "versions it needs."
+        fail(
+            "build",
+            "build.py was run on its own, so it doesn't know which tool versions the "
+            "wiki needs.",
+            "run the build with `make build`: the Makefile holds them.",
         )
-    problems: list[str] = []
+    problems: list[Problem] = []
     notes: list[str] = []
     try:
         time_limit()
     except ValueError:
         problems.append(
-            f"PAGE_TIME_LIMIT is '{need['PAGE_TIME_LIMIT']}': it must be a number of "
-            "seconds above 0, such as 60."
+            Problem(
+                f"PAGE_TIME_LIMIT is '{need['PAGE_TIME_LIMIT']}', not a number of "
+                "seconds above 0.",
+                "set it to a number, such as 60: make PAGE_TIME_LIMIT=60 build.",
+            )
         )
 
     python = ".".join(map(str, sys.version_info[:3]))
     if sys.version_info[:2] < as_version(need["MIN_PYTHON"]):
         problems.append(
-            f"Python {python} is too old: the wiki needs Python {need['MIN_PYTHON']} "
-            f"or later ({DOWNLOADS['Python']})."
+            Problem(
+                f"Python {python} is too old: the wiki needs Python "
+                f"{need['MIN_PYTHON']} or later.",
+                f"install a newer Python ({DOWNLOADS['Python']}).",
+            )
         )
 
     for var, default, name, source in TOOLS:
         cmd = os.environ.get(var, default)
         if not shutil.which(cmd):
-            where = f"Install {source}" if source == name else f"It comes with {source}"
+            get = f"install {source}" if source == name else f"it comes with {source}"
             problems.append(
-                f"{name} was not found (looked for '{cmd}'). {where} "
-                f"({DOWNLOADS[source]}). If it is installed somewhere else, "
-                f"tell make where: make {var}=/path/to/{default} build"
+                Problem(
+                    f"{name} was not found (looked for '{cmd}').",
+                    f"{get} ({DOWNLOADS[source]}). If it is installed somewhere "
+                    f"else, tell make where: make {var}=/path/to/{default} build.",
+                )
             )
             continue
         if var == "PANDOC":
             found = reported_version(cmd, r"pandoc(?:\.exe)? (\d+(?:\.\d+)*)")
             if found and as_version(found) < as_version(need["MIN_PANDOC"]):
                 problems.append(
-                    f"Pandoc {found} is too old: the wiki needs Pandoc "
-                    f"{need['MIN_PANDOC']} or later ({DOWNLOADS['Pandoc']})."
+                    Problem(
+                        f"Pandoc {found} is too old: the wiki needs Pandoc "
+                        f"{need['MIN_PANDOC']} or later.",
+                        f"install a newer Pandoc ({DOWNLOADS['Pandoc']}).",
+                    )
                 )
             elif not found:
                 notes.append(
@@ -166,25 +189,28 @@ def check_tools() -> None:
             found = reported_version(cmd, r"TeX Live (\d{4})")
             if found and int(found) < int(need["MIN_TEXLIVE"]):
                 problems.append(
-                    f"TeX Live {found} is too old: the wiki needs TeX Live "
-                    f"{need['MIN_TEXLIVE']} or later ({DOWNLOADS['TeX Live']})."
+                    Problem(
+                        f"TeX Live {found} is too old: the wiki needs TeX Live "
+                        f"{need['MIN_TEXLIVE']} or later.",
+                        f"install a newer TeX Live ({DOWNLOADS['TeX Live']}).",
+                    )
                 )
             elif not found:
                 first = (reported_version(cmd, r"([^\n]+)") or "nothing").strip()
                 problems.append(
-                    f"'{cmd}' is not TeX Live's LaTeX (it reports: {first}). The wiki "
-                    f"needs TeX Live {need['MIN_TEXLIVE']} or later "
-                    f"({DOWNLOADS['TeX Live']}); MiKTeX and other TeX distributions "
-                    "are not supported."
+                    Problem(
+                        f"'{cmd}' is not TeX Live's LaTeX (it reports: {first}); "
+                        "MiKTeX and other TeX distributions are not supported.",
+                        f"install TeX Live {need['MIN_TEXLIVE']} or later "
+                        f"({DOWNLOADS['TeX Live']}), and tell make where its latex "
+                        "is if needed: make LATEX=/path/to/latex build.",
+                    )
                 )
 
     for note in notes:
         print(f"build: note: {note}", file=sys.stderr)
     if problems:
-        sys.exit(
-            "The build needs tools that are missing or too old:\n"
-            + "\n".join(f"  - {p}" for p in problems)
-        )
+        sys.exit(show([message("build", p) for p in problems]))
 
 
 def time_limit() -> float:
@@ -257,15 +283,20 @@ def stop(proc: "subprocess.Popen[str]", posix: bool) -> None:
 
 def too_slow(where: str, limit: float, diagrams: bool) -> str:
     """The message for a page whose Pandoc run was stopped."""
-    cause = (
-        "The usual cause is a diagram that never finishes, such as a loop in its "
-        "TeX: check the page's diagrams."
+    fix = (
+        "check the page's diagrams: the usual cause is one that never finishes, "
+        "such as a loop in its TeX. Try each one on its own, in Overleaf."
         if diagrams
-        else "Pandoc itself took that long on the page's text."
+        else "Pandoc itself took that long on the page's text: look for what you "
+        "changed last, such as a very long formula or table."
     )
-    return (
-        f"{where}: building this page was stopped after {limit:g} seconds, the time "
-        f"limit (PAGE_TIME_LIMIT in the Makefile). {cause}"
+    return message(
+        where,
+        Problem(
+            f"building this page was stopped after {limit:g} seconds, the time "
+            "limit (PAGE_TIME_LIMIT in the Makefile).",
+            fix,
+        ),
     )
 
 
@@ -279,14 +310,18 @@ MARKER = ".wiki-build"
 def check_output(out: Path) -> None:
     """Refuse an output folder whose contents emptying it would lose."""
     if out == ROOT or out in ROOT.parents:
-        sys.exit(
-            f"build.py: {out} holds the wiki's sources; choose another output folder."
+        fail(
+            str(out),
+            "the folder holds the wiki's sources, which the build would delete.",
+            "choose another output folder.",
         )
     ours = (out / MARKER).exists()
     if out.is_dir() and any(out.iterdir()) and not ours:
-        sys.exit(
-            f"build.py: {out} is not empty and is not an earlier build; "
-            "choose an empty or new folder."
+        fail(
+            str(out),
+            "the folder is not empty and is not an earlier build, so emptying it "
+            "could lose files.",
+            "choose an empty or new folder.",
         )
 
 
@@ -321,10 +356,11 @@ def git(*args: str) -> str:
         check=False,
     )
     if result.returncode:
-        sys.exit(
-            f"build: git {args[0]} failed: {result.stderr.strip()}\n"
-            "The page credits and dates come from the git history: build in a clone "
-            "of the repository."
+        fail(
+            "build",
+            f"git {args[0]} failed: {result.stderr.strip()}",
+            "build in a clone of the repository (git clone), which has its history: "
+            "the page credits and dates come from it.",
         )
     return result.stdout.strip()
 
@@ -368,14 +404,21 @@ def titles_html(all_pages: list[Path]) -> dict[Path, str]:
         input=source,
     )
     if result is None:
-        sys.exit(
-            f"build: converting the page titles for the sidebar was stopped after "
-            f"{limit:g} seconds (PAGE_TIME_LIMIT in the Makefile)."
+        fail(
+            "build",
+            "converting the page titles for the sidebar was stopped after "
+            f"{limit:g} seconds (PAGE_TIME_LIMIT in the Makefile).",
+            "look at the maths in the titles you changed: a formula Pandoc takes "
+            "this long on can be written more simply.",
         )
     items = re.findall(r"<li>(.*?)</li>", result.stdout, re.S)
     if result.returncode or result.stderr.strip() or len(items) != len(all_pages):
-        sys.exit(
-            f"build: could not convert the page titles for the sidebar\n{result.stderr}"
+        fail(
+            "build",
+            "Pandoc could not convert the page titles for the sidebar:\n"
+            + result.stderr,
+            "look at the titles you changed: each one's maths must be TeX that "
+            "Pandoc reads, such as $k$-SIDH.",
         )
     return dict(zip(all_pages, map(tex_as_written, items)))
 
@@ -430,9 +473,10 @@ def profiles(path: Path = PROFILES) -> dict[str, str]:
         ):
             raise ValueError("not a list of emails and usernames")
     except (OSError, ValueError) as e:
-        sys.exit(
-            f"build: {path.name} can't be read ({e}): delete it, or write it again "
-            "with `make profiles`."
+        fail(
+            path.name,
+            f"{path.name} can't be read ({e}).",
+            "delete it, or write it again with `make profiles`.",
         )
     return {str(email).lower(): login for email, login in found.items()}
 
@@ -456,11 +500,16 @@ def credits(source: str, logins: dict[str, str]) -> str:
 
 
 def source_problems(pages: list[tuple[str, str]], schemes: str) -> list[str]:
-    """Frontmatter ([(name, text)]) and schemes.yml lines that aren't plain."""
+    """Frontmatter ([(name, text)]) and schemes.yml lines that aren't plain, as
+    messages."""
     problems = [
-        f"{name}: {p}" for name, text in pages for p in parse_frontmatter(text)[2]
+        message(f"{name}:{n}", p)
+        for name, text in pages
+        for n, p in parse_frontmatter(text)[2]
     ]
-    return problems + [f"schemes.yml:{n}: {p}" for n, p in parse_schemes(schemes)[1]]
+    return problems + [
+        message(f"schemes.yml:{n}", p) for n, p in parse_schemes(schemes)[1]
+    ]
 
 
 def check_sources(all_pages: list[Path]) -> None:
@@ -474,8 +523,8 @@ def check_sources(all_pages: list[Path]) -> None:
     )
     if problems:
         sys.exit(
-            "The build stopped before reading the pages: fix these first (`make lint` "
-            "says more):\n" + "\n".join(f"  {p}" for p in problems)
+            "The build stopped before reading the pages: fix these first.\n\n"
+            + show(problems)
         )
 
 
@@ -591,7 +640,15 @@ def build_page(
         diagrams = "{.tikz" in page.read_text(encoding="utf-8")
         sys.exit(too_slow(where, limit, diagrams))
     if result.returncode:
-        sys.exit(f"{where}: pandoc failed\n{result.stderr}")
+        if read_messages(result.stderr):  # a filter's own message (tikz.lua)
+            sys.exit(result.stderr.rstrip())
+        fail(
+            where,
+            f"Pandoc could not build the page:\n{result.stderr.strip()}",
+            "the lines above are Pandoc's own words, and usually name the line it "
+            "stopped at: correct that line. If they don't help, ask in the pull "
+            "request.",
+        )
     built = (out / rel).read_text(encoding="utf-8")
     fixed = tex_as_written(built)
     if fixed != built:
@@ -678,14 +735,22 @@ def stop_on_warnings(warnings: dict[str, list[str]]) -> None:
     """Exit with every page's Pandoc warnings, if there are any."""
     if not warnings:
         return
-    lines = [
-        f"The build stopped: Pandoc warned about {len(warnings)} page(s). "
-        "Fix each problem below."
-    ]
-    for page, w in warnings.items():
-        lines.append(f"  {page}:")
-        lines += [f"    {line}" for line in as_written(w)]
-    sys.exit("\n".join(lines))
+    sys.exit(
+        show(
+            [
+                message(
+                    page,
+                    Problem(
+                        "Pandoc warned about the page:\n" + "\n".join(as_written(w)),
+                        "correct what the warning names. A formula Pandoc can't "
+                        "convert would show as TeX on the page: correct its TeX, "
+                        "and try it on its own in a TeX editor such as Overleaf.",
+                    ),
+                )
+                for page, w in warnings.items()
+            ]
+        )
+    )
 
 
 @dataclass

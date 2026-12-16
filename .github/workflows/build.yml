@@ -2,8 +2,8 @@
 #
 # Every push (any branch, in this repository or a fork) and every pull request
 # runs `make test` on Debian 13, the reference platform, in a container pinned
-# by digest. The run's Summary page shows the result, any warnings, and the
-# full output.
+# by digest. The run's Summary page shows the result, what to fix, any
+# warnings, and the full output; each problem is also an annotation.
 #
 # Publishing: in isogeny-crypto/isogeny-crypto.github.io, only `main` goes to
 # the live site. In a fork, every push goes to that fork's own Pages site: the
@@ -74,58 +74,27 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      # The log quotes contributors' text, so GitHub's workflow commands (a
+      # line starting "::") are off while the checks run: a page can't send
+      # one. The token that turns them back on is random for each run.
       - name: Check and build
         id: test
         shell: bash
-        run: make test lint-code 2>&1 | tee test.log
+        run: |
+          token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          echo "::stop-commands::$token"
+          status=0
+          make test lint-code 2>&1 | tee test.log || status=$?
+          echo "::$token::"
+          exit "$status"
 
+      # The Summary page leads with what to fix, and each problem also becomes
+      # an annotation (site/tools/github_summary.py).
       - name: Write the Summary page
         if: always()
-        shell: bash
         env:
           OUTCOME: ${{ steps.test.outcome }}
-        run: |
-          # The log quotes contributors' text: a fence longer than any run of
-          # backticks in it keeps the text inside the code blocks.
-          fence='```'
-          while [ -f test.log ] && grep -qF -- "$fence" test.log; do
-            fence="$fence\`"
-          done
-          {
-            if [ "$OUTCOME" = success ]; then
-              echo "## All checks passed"
-            elif [ -f test.log ]; then
-              target=$(grep -o 'make: \*\*\* \[[^]]*\]' test.log | tail -n 1 \
-                | sed 's/.*: \(.*\)\]$/\1/')
-              echo "## Failed: ${target:-see the full output}"
-              echo
-              echo "The messages at the end of the full output say what to fix."
-            else
-              echo "## Failed before the checks ran"
-              echo
-              echo "See the run's log."
-            fi
-            if [ -f test.log ] && grep -qE '(^|: )warning:' test.log; then
-              echo
-              echo "### Warnings"
-              echo
-              echo "For the reviewer: these never fail the checks."
-              echo
-              echo "${fence}text"
-              grep -E '(^|: )warning:' test.log
-              echo "$fence"
-            fi
-            if [ -f test.log ]; then
-              echo
-              echo "<details><summary>Full output</summary>"
-              echo
-              echo "${fence}text"
-              cat test.log
-              echo "$fence"
-              echo
-              echo "</details>"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: python3 site/tools/github_summary.py test.log "$OUTCOME"
 
       - name: Prepare the site for GitHub Pages
         if: >-
@@ -169,8 +138,8 @@ jobs:
           {
             echo "## Publishing your preview failed"
             echo
-            echo "In your fork, open **Settings → Pages** and check that"
-            echo "**Source** is **GitHub Actions**, as"
+            echo "In your fork, click **Settings**, then **Pages** in the list on"
+            echo "the left, and check that **Source** is **GitHub Actions**, as"
             echo "[One-time setup]($guide#one-time-setup) says. Then click"
-            echo "**Re-run jobs** on this page."
+            echo "**Re-run all jobs** on this page."
           } >> "$GITHUB_STEP_SUMMARY"

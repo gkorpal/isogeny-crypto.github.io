@@ -195,13 +195,13 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
 
 - **Full launch:** corrections, *Progress* entries, new pages, new schemes, and any other improvement.
   - *Why:* there is plenty of open work. 50 listed schemes have no page, and every *Progress* section is `TODO`.
-- **Two routes, framed by task.** The browser (GitHub's web editor) suits small changes, though it can do anything. A local setup is recommended for writing pages and diagrams.
+- **Two routes, offered as options** (changed 2026-12-16, in step 10b: a local setup was recommended for pages and diagrams). The guides list what each gives, without saying which is better: the browser needs nothing installed but each preview takes minutes; a local setup takes an install, then previews in seconds.
   - *Why:* the browser needs no installation but gives slow feedback. Once installed, the local setup is faster for long pages and diagrams. Neither is easier for everything.
 - **Everyone works from a fork.** A first-time contributor's first CI run waits for a maintainer's approval (repository setting `first_time_contributors`).
   - *Why:* no write access to manage. The approval guards CI minutes against throwaway accounts.
 - **Previews** are the contributor's own fork Pages site, which needs one-time setup: enable Actions and Pages in the fork. The PR template asks for its link. There is no zip artifact.
   - *Why:* a link opens in any browser and can be pasted into the PR; a zip won't be opened.
-- **No claims.** Bigger changes are discussed first in a blank issue; small ones go straight to a PR. The *Work on a page* form and the `claimed` label are removed.
+- **No claims.** Opening an issue before a bigger change is suggested, not required (changed 2026-12-16, in step 10b), so that two people don't write the same page; small ones go straight to a PR. The *Work on a page* form and the `claimed` label are removed.
   - *Why:* claims add a step and need stale ones chased up. Projects like SageMath discuss bigger changes in an issue instead.
 - **Bookkeeping** (`schemes.yml`, `references.bib`, creating a page file) is done by the contributor, or by a maintainer on request. Lint prints a badly formatted bibliography entry exactly as it should be written.
   - *Why:* willing contributors aren't blocked, and others needn't learn it. The printed entry makes layout errors fixable from the browser.
@@ -234,7 +234,7 @@ Agreed on 2026-12-14. Change one only by agreement, and record the change here.
   - Diagrams: tikz.dev, Mathcha, quiver (tikz-cd).
   - Bibliography: doi2bib, and the BibTeX link on ePrint pages.
   - Git, for the local route: Software Carpentry's *git-novice*, GitHub Git Guides, GitHub cheat sheets.
-- **Home page:** *Getting Started* becomes *Background*, tightened prose without "you". *Contributing* is framed by task.
+- **Home page:** *Getting Started* keeps its name (changed in step 10b: it was to become *Background*), with prose about the reader, without "you" or repetition. *Contributing* is framed by task.
   - *Why:* this was the original request. The text was repetitive, said "you" throughout, and read like contributing instructions.
 - **`CITATION.cff`:** the sole author is "Isogeny-based Cryptography Wiki contributors".
   - *Why:* cite the wiki, not individuals; contributors are already credited on each page.
@@ -836,7 +836,10 @@ The maintainer, as these audits assume: someone with experience, who knows the p
 **Status for the next session** (2026-12-16; update it as work goes on):
 - **Step 10a is done:** parts 0 and 1 (`d9b4352`, `0762fc6`, `d2609ff`), part 2 (`5023727`), parts 3 and 4 (`8fbd61c`); CI green on each; the lint-extra tools deleted; ticked in *Progress*.
 - **Step 10b**, part 1 done (2026-12-16), waiting for commit: CONTRIBUTING.md's *In the browser* (setup order, the preview's address, the four words explained, *If something goes wrong*) and the *Deploy* job's Summary step in `build.yml`, as decided below.
-- Next, part 2: the maintainer pushes part 1, then follows the trial card below, from a fresh fork, and reports each point. Still to do after the trial: quote GitHub's message for a branch that may not deploy in *If something goes wrong* (trial card, step 1), and fix the points reported, CONTRIBUTING.md's once the trial's pull request is merged.
+- Part 1 pushed (`f9a92f3`). Part 2, the trial, from a fresh fork (2026-12-16 and 17), screen by screen with the maintainer:
+  - Done: *One-time setup* (rewritten, all six steps); *Make a change* steps 1 to 4 (step 3 rewritten: the button and the branch name `YOUR-USERNAME-patch-1`); the deploy test of trial card step 1 (*If something goes wrong* quotes GitHub's message); the home-page change, in three commits on `gkorpal-patch-1` (the text is in the trial card); the failing build of trial card step 4.
+  - The failing build showed that a newcomer could neither find the message nor act on it, so every message is being rewritten (*Messages say Error and Fix*, below). Part A of that is written, waiting for commit; `make test` and `make lint-code` pass.
+  - Next: the maintainer commits and pushes part A, then on the fork's branch runs the failing build again (a line `<!-- trial -->` in `index.md`) and says whether the run's page says what to fix. Then trial card steps 5 to 8: *Check your preview* (with the second recipe list still to write: *Add a Progress entry*, *Write a new page*), *Open a pull request*, *Review and merge*. Then part B of the messages.
 
 **10b. Browser trial** (maintainer)
 
@@ -890,20 +893,40 @@ The maintainer also runs the *Accessibility checklist (manual)* below. For scree
 - **The trial provokes a branch that may not deploy, once,** to record GitHub's message for the guide (trial card, step 1).
 - **Fixes to CONTRIBUTING.md during the trial wait until the trial's pull request is merged,** which changes CONTRIBUTING.md too, so the two don't conflict.
 
+**Found in the trial, and decided** (2026-12-16):
+- **Options, not requirements.** The guides suggest ways of working, each with what it gives and what it costs, and contributors choose. Only what is necessary is enforced, by the three merge blockers: *Build*, *Authorship*, and a maintainer's approval. In the pull request form, *Change* and *Source* are asked for, and *Preview link* is optional. Its boxes are reminders, which nothing checks: the preview (if there is one), responsibility for every statement, and diagrams' `fig-alt`; the box for the fork's build is dropped, since the pull request's own *Build* check shows it. *Why:* the aim is that knowledgeable people can share what they know with as little friction as possible.
+- **The trial card was mistaken for the guide.** Its step 1 changed a setting that exists only after setup steps 4 and 5, and didn't say so; *One-time setup* itself was clear. *Why it matters:* a trial must test the guide, so the card says only what to test beyond it, after the guide step it follows.
+- **No horizontal arrows in what contributors read** (CONTRIBUTING.md, the `.github` templates, CI and tool messages): a click path is written in words, such as "click **Settings**, then **Pages** in the list on the left". *Why:* the arrow can't be typed, and only readers of software manuals know it means "then". The external-link marker ↗ on the site stays. The *No emoji* decision's "arrows such as → are kept" now holds for maintainers' files only.
+- ***In the browser* is organized by task** (approved): *One-time setup*, then one recipe each for *Fix something on a page*, *Add a Progress entry* and *Write a new page*, start to finish; *Check your preview* and *Open a pull request* are written once and linked from each recipe. *Why:* contributors know the field and should only have to follow their own task; every task matters, from a one-line fix to a page.
+- **Previews are optional** (changed during the trial, 2026-12-16; at first: for every task). *One-time setup* says what it gives (the contributor's own preview) and what doing without it means, and that it can be skipped: *Edit this page* makes the fork, and the pull request's *Build* check still builds the change. *Why:* seeing the change helps contributors trust it, but six setup steps shouldn't stand in the way of a one-line fix.
+  - Not yet seen, left for a colleague's trial (someone without write access): what *Edit this page* shows someone with no fork. GitHub's documentation says it offers to fork the repository; the guide says to click **Fork this repository**, to be checked against what GitHub shows.
+- **Steps say what to do, not what the page looks like:** what to click, with where it is only in a word or two, such as "(top right)". A page is described only when the reader must check something on it before going on. *Why:* enough to finish the task, nothing that distracts from it (corrected in the trial: a draft that explained the layout was too much).
+- **The guide is written screen by screen with the maintainer:** from a fresh fork, the maintainer sends a screenshot of each page, and the session writes that step from it. *Why:* the session can't open GitHub, and descriptions must match what GitHub shows.
+- **Messages say Error and Fix** (approved 2026-12-16, after the failing build of trial card step 4: the maintainer found lint's message only by unfolding *Full output*, and couldn't tell from "remove the <!-- comment -->: pages are built without raw HTML" what to do). *Why:* contributors meet these messages more than any other text, and maintainers read them too.
+  - **The form:** three lines, where (a file, or `file:line`), `Error:` what causes the failure, `Fix:` how to make it go away (the maintainer's choice, over one line); `Warning:` for advice. One function writes them (`wiki.message`), and the tests read every message back (`wiki.read_messages`) to check the form. MAINTAINING.md, *Writing code*, has the rule.
+  - **Where contributors see them:** both ways the maintainer chose. The run's Summary page leads with the failed check in plain words, then *What to fix*, then *Warnings*, then the full output, folded; and each problem is a GitHub annotation, at the top of the run's page and on its line in a pull request (`site/tools/github_summary.py`, in place of the Summary step's shell script). Found while writing it: the log quotes contributors' text, so GitHub's workflow commands are off while the checks run (a token random for each run); the annotations escape their text. Both are tested (`test_workflows.py`) and in SECURITY.md.
+  - **Every message, in two parts, each a commit.** Part A, what contributors meet: lint and the helpers it shares (`wiki.py`, the bibliography entries' lines), the text check, the build and the diagram filter, the authorship check and its GitHub layer, the link check of the built site, and the warnings of the spelling advice and `verify_bib`. Part B: the other checks of the built site (HTML, accessibility, layout, maths, colors), the maintainer tools (`add-scheme`, `new-page`, the bibliography tools, the external-link check, the GitHub tools), `schemes.lua`'s warnings, and the test suites' own output when a code test fails. Other programs' output (LaTeX, Pandoc, flake8 and the like) is quoted after our message, not rewritten.
+
 *Trial card.* Follow CONTRIBUTING.md's *In the browser* word for word, on `main` as pushed. Note every point where it was unclear or wrong, and how long each part took.
 
-1. *One-time setup*, from a fresh fork. Then, once: in **Settings → Environments → github-pages**, set *Deployment branches and tags* back to **Selected branches and tags** with `main` only, make any change on a new branch, and copy *Deploy*'s message from the run's page; delete that branch and set **No restriction** again.
+1. *One-time setup*, from a fresh fork. (Done 2026-12-16: with GitHub's default `main` rule, a branch's *Deploy* failed although the fork's owner is its administrator, so setup step 6 is needed; the message, under *Annotations* on the run's page, is quoted in *If something goes wrong*. With *Selected branches and tags* and no rule at all, every branch deployed.) Then, once: in **Settings → Environments → github-pages**, set *Deployment branches and tags* back to **Selected branches and tags** with `main` only, make any change on a new branch, and copy *Deploy*'s message from the run's page; delete that branch and set **No restriction** again.
 2. *Make a change*, in your fork (you have write access), on a new branch: in `index.md`,
    - the opening paragraph becomes:
-     > Welcome to the **Isogeny-based Cryptography Wiki**. For each post-quantum cryptographic scheme built on the hardness of finding isogenies between elliptic curves, it describes how the scheme works, as its paper presents it, and what later work found.
-   - `## Getting Started` becomes `## Background`, and its three paragraphs become the approved wording in step 11's brief (*Approved wording for Background*);
+     > Welcome to the **Isogeny-based Cryptography Wiki**. This site serves as a repository of knowledge detailing post-quantum cryptographic schemes built on the hardness of finding isogenies between elliptic curves.
+
+     (The maintainer's wording, 2026-12-16, in place of a draft that read too unlike their style.)
+   - under `## Getting Started` (the heading stays), its three paragraphs become the approved wording in step 11's brief (*Approved wording for Getting Started*);
    - the legend becomes:
      > **Legend:** each disc shows a scheme's share of each technique: []{.disc-legend}. A name without a link has no page yet; a year range such as (2011–2022) gives the year a scheme was published and the year it was broken.
-   - in *Contributing*, the first paragraph stays and the two bullets become:
-     > - **Spotted an error?** Use the *Report an issue* link on any page, or fix it directly with *Edit this page*. Both links are in the right-hand column, or at the end of the page on a narrow screen.
-     > - **Want to write up a scheme?** Any scheme listed above without a link is waiting for a page. First open an issue saying which one you plan to write, so that work isn't duplicated. The [contributing guide](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md#in-the-browser) walks you through it step by step, in the browser or on your own computer.
-3. A second file on the same branch (*Make a change*, step 4): in CONTRIBUTING.md, *Other home-page links*, "*Getting Started*" becomes "*Background*".
-4. A failing build, once: add a line `<!-- trial -->` to `index.md`. The build must fail, and its Summary must say why in words you understand. Remove the line.
+   - in *Contributing*, the first paragraph stays and the two bullets become (approved 2026-12-16, in the trial: the guide is linked for every kind of change, not only for writing a page):
+     > - **Spotted an error?** Use the *Report an issue* link on any page, or fix it yourself with *Edit this page*. Both links are in the right-hand column, or at the end of the page on a narrow screen.
+     > - **Want to write up a scheme?** Any scheme listed above without a link is waiting for a page. It helps to open an issue first saying which one you plan to write, so no one else starts the same page.
+     >
+     > The [contributing guide](https://github.com/isogeny-crypto/isogeny-crypto.github.io/blob/main/CONTRIBUTING.md) walks through every kind of change step by step, from a one-line fix to a new page, in the browser or on your own computer.
+
+     The link is a full address: CONTRIBUTING.md isn't part of the built site, so a relative link would be broken there.
+3. (Done in one commit with step 2 in the trial; the second commit is step 4.)
+4. A second commit on the same branch, and a failing build, once (*Make a change*, step 4): from your branch, add a line `<!-- trial -->` to `index.md`. The build must fail, and its Summary must say why in words you understand. Remove the line.
 5. *Check your preview*, in light and dark mode, and on a phone. Check search there by hand, as *Known issues* lists (search, Enter, Escape, offline).
 6. *Open a pull request*. Then edit its description to add a line "Generated with a tool": *Authorship* must fail. Remove the line: it must pass again.
 7. *Review and merge*: comment on the pull request as a reviewer would, make the change on the same branch, and check the pull request and the preview update. Then **Squash and merge**, check the live site within a few minutes, delete the branch, and *Sync fork*.
@@ -935,11 +958,11 @@ Record here: the links of the runs (the fork's build, the pull request's *Build*
 
 Problems found in the current text, to fix:
 
-- **`index.md`, the opening paragraph** (kept as it is in step 9): it says what the site claims to be, not what a reader will find, and "open-source" is an odd word for writing under CC BY. Revisit it with the maintainer.
+- ~~**`index.md`, the opening paragraph**~~ (settled in step 10b's trial: the maintainer's wording, in the trial card) (kept as it is in step 9): it says what the site claims to be, not what a reader will find, and "open-source" is an odd word for writing under CC BY. Revisit it with the maintainer.
 - **`index.md`, *Cryptographic Schemes*:** nothing explains how to read the lists: that an unlinked name has no page yet, and that a range such as "(2011–2022)" means published, then broken. Add one line under the legend.
 - **`index.md`, *Getting Started*:**
   - The same pattern repeats ("If you are not familiar … we recommend", "You may also benefit", "You may also find", "consider joining"), with "you" used throughout.
-  - The heading reads like "how to start contributing".
+  - ~~The heading reads like "how to start contributing".~~ (The maintainer keeps *Getting Started*, step 10b.)
 - **`index.md`, *Contributing*:** (its first sentence, written in step 9, stays as its first point)
   - It doesn't say where *Report an issue* and *Edit this page* are on a page: the right-hand column on wide screens, the end of the page on narrow ones.
   - Its only link goes to a guide that starts with command-line setup.
@@ -950,20 +973,20 @@ Problems found in the current text, to fix:
   - "Download the site-preview artifact from the Checks tab" is unclear, and the artifact is being dropped.
   - Spelling is British.
 
-Approved wording for *Background*, which replaces the *Getting Started* text. Keep the links and their order, adding any community or school entries made since:
+Approved wording for *Getting Started* (2026-12-16, in step 10b's trial; it replaces a terser draft headed *Background*, which the maintainer found off). Keep the links and their order, adding any community or school entries made since:
 
-> For cryptographic schemes, see [Mike Rosulek's book](https://joyofcryptography.com/); for the underlying mathematics, [Steven Galbraith's book](https://www.math.auckland.ac.nz/~sgal018/crypto-book/crypto-book.html). PhD theses also serve as introductions, for instance those in [this list](https://github.com/GiacomoPope/maths-theses) curated by Giacomo Pope.
+> Readers new to cryptographic schemes can start with [Mike Rosulek's book](https://joyofcryptography.com/), and with [Steven Galbraith's book](https://www.math.auckland.ac.nz/~sgal018/crypto-book/crypto-book.html) for the underlying mathematics. PhD theses in this area, such as those in [this list](https://github.com/GiacomoPope/maths-theses) curated by Giacomo Pope, are another way in.
 >
-> Past schools have recordings and notes: [Bristol 2020](https://isogenyschool2020.co.uk/schedule/), [ANTS 2020](https://www.youtube.com/@ANTSSummerSchool/videos), [PCMI 2022](https://www.youtube.com/playlist?list=PLldN_DpkXL3amFV76Dmimhbrm0MYa4d32), [IPAM 2022](https://www.youtube.com/playlist?list=PLHyI3Fbmv0SdibCMJcJFBZPARwec6fPnQ), [VaNTAGe 2022](https://www.youtube.com/playlist?list=PLo3uxbU5v05z8XnaEeNYI_xbn_IrvgLvJ), [CIMPA 2024](https://www.youtube.com/playlist?list=PLLxG_np9o-2fSsZcOq0woYWBxbiSFy1qI), [SLMath 2024](https://www.slmath.org/summer-schools/1068#schedule_notes), [PQCSA 2025](https://www.youtube.com/playlist?list=PLiHaXFHjrqYcvzIxFEo118XCzxI-KSctT) and [AWS 2026](https://swc-math.github.io/aws/2026/index.html).
+> For lectures, past schools have recordings and notes: [Bristol 2020](https://isogenyschool2020.co.uk/schedule/), [ANTS 2020](https://www.youtube.com/@ANTSSummerSchool/videos), [PCMI 2022](https://www.youtube.com/playlist?list=PLldN_DpkXL3amFV76Dmimhbrm0MYa4d32), [IPAM 2022](https://www.youtube.com/playlist?list=PLHyI3Fbmv0SdibCMJcJFBZPARwec6fPnQ), [VaNTAGe 2022](https://www.youtube.com/playlist?list=PLo3uxbU5v05z8XnaEeNYI_xbn_IrvgLvJ), [CIMPA 2024](https://www.youtube.com/playlist?list=PLLxG_np9o-2fSsZcOq0woYWBxbiSFy1qI), [SLMath 2024](https://www.slmath.org/summer-schools/1068#schedule_notes), [PQCSA 2025](https://www.youtube.com/playlist?list=PLiHaXFHjrqYcvzIxFEo118XCzxI-KSctT), and [AWS 2026](https://swc-math.github.io/aws/2026/index.html).
 >
-> Community activities include the [Isogeny Club](https://isogeny.club/), [Leuven Isogeny Days](https://www.esat.kuleuven.be/cosic/projects/isocrypt/workshops/), [BIRS workshops](https://www.birs.ca/events/2025/5-day-workshops/25w5500), [BRISONS](https://brisons.github.io/) and [Swissogeny Day](https://swissogeny.github.io/).
+> To meet the community, readers can join activities such as the [Isogeny Club](https://isogeny.club/), [Leuven Isogeny Days](https://www.esat.kuleuven.be/cosic/projects/isocrypt/workshops/), [BIRS workshops](https://www.birs.ca/events/2025/5-day-workshops/25w5500), [BRISONS](https://brisons.github.io/) and [Swissogeny Day](https://swissogeny.github.io/).
 
 Outline for the home page's *Contributing* section, framed by task:
 
 - **Who and what:** the wiki is maintained by the isogeny-crypto organization and written by its contributors. Each change is checked against the cited papers by the person who submits it, who takes responsibility for it. A free GitHub account is needed.
 - **Small changes need only a browser:** report an error (*Report an issue*), or correct or improve a page and add *Progress* entries (*Edit this page*). Say where those links sit in the final layout.
-- **Writing a page or adding a scheme:** a local setup is recommended; the browser also works.
-- **For anything bigger than a fix:** open an issue first saying what you plan.
+- **Writing a page or adding a scheme:** the browser or a local setup, with what each gives.
+- **For anything bigger than a fix:** it helps to open an issue first saying what you plan.
 - **Links:** CONTRIBUTING.md (the steps) and STYLE.md (what a page contains).
 
 Outline for CONTRIBUTING.md:
@@ -1117,6 +1140,7 @@ Rules for the code in `site/`, the Makefile and the workflows. Checked by `make 
 
 - **Plain and short.** Code explains itself; a comment gives only a reason the code can't show. Each file opens by saying what it does (checked). No history and no plan steps in the code (checked): Git keeps the history.
 - **Fail plainly.** Every failure ends with a message saying what to fix, never a traceback, a hang or half a result.
+- **One form for every message.** Each problem a tool reports is three lines: where (a file, or `file:line`), then `Error:` (what causes it) and `Fix:` (how to make it go away), each a sentence a newcomer can act on; `Warning:` in place of `Error:` for advice. `wiki.message` writes them, and each test checks its tool's messages with `wiki.read_messages`, which the run's Summary page and annotations read too (`github_summary.py`). Other programs' output (LaTeX, Pandoc, flake8) is quoted after our own message, not rewritten.
 - **Contributors' input is untrusted.** Patterns that read it run in linear time; files have size limits; programs run with a time limit (`run_limited` in `build.py`); Pandoc reads no YAML from pages.
 - **Tested.** Each fix comes with a test that fails without it, or a control that shows the test can fail.
 - **Portable.** Text is read and written as UTF-8, with the encoding said (checked). Anything specific to one system is in one named place.
@@ -1129,7 +1153,7 @@ Rules for the code in `site/`, the Makefile and the workflows. Checked by `make 
 3. Accuracy: against the paper, spot-check the parameters, one step per algorithm, and each assumption (including new or borrowed). Ask for section references where you can't verify something.
 4. Style: [CONTRIBUTING.md §6](CONTRIBUTING.md#6-rules).
 5. `schemes.yml` line: list, name and disc follow [§6.7](CONTRIBUTING.md#67-home-page-lists), and the bib `year` is right. You decide disputed discs.
-6. The preview link in the description: check the page in light and dark mode, and that the diagram matches the paper.
+6. The preview link in the description, if there is one: check the page in light and dark mode, and that the diagram matches the paper.
 7. **Squash and merge** with an imperative title.
 
 ## Common tasks

@@ -5,7 +5,8 @@
 
 The check must pass on the built site. Then each case copies the site to a
 temporary folder, breaks one thing, and the check must fail with that case's
-message, which shows it can catch the problem:
+message, written as where, Error and Fix (wiki.message), which shows it can
+catch the problem:
 
   missing page      a link to a page that doesn't exist
   missing anchor    a link to a heading a page doesn't have
@@ -35,7 +36,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "tools"))
 from check_links import check  # noqa: E402
-from wiki import ROOT  # noqa: E402
+from wiki import ROOT, read_messages  # noqa: E402
 
 SITE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs"
 # A change made to a copy of the built site.
@@ -82,26 +83,30 @@ CASES: list[tuple[str, Change, str]] = [
     (
         "missing page",
         add_to_home('<a href="schemes/key-establishment/nothere.html">x</a>'),
-        "missing page schemes/key-establishment/nothere.html",
+        "the link schemes/key-establishment/nothere.html points at a page that",
     ),
     (
         "missing anchor",
         add_to_home('<a href="schemes/key-establishment/sidh.html#nothere">x</a>'),
-        "missing anchor schemes/key-establishment/sidh.html#nothere",
+        "the link schemes/key-establishment/sidh.html#nothere points at a heading",
     ),
     (
         "source link",
         add_to_home('<a href="schemes/key-establishment/sidh.md">x</a>'),
-        "link to a source file schemes/key-establishment/sidh.md",
+        "the link schemes/key-establishment/sidh.md points at a page's source",
     ),
     (
         "old .qmd link",
         add_to_home('<a href="/schemes/key-establishment/sidh.qmd">x</a>'),
-        "missing file /schemes/key-establishment/sidh.qmd",
+        "the link /schemes/key-establishment/sidh.qmd points at a file that",
     ),
-    ("stylesheet", delete("css/style.css"), "missing file css/style.css"),
-    ("script", delete("js/site.js"), "missing file js/site.js"),
-    ("font", delete("fonts/*.otf"), "missing file ../fonts/"),
+    (
+        "stylesheet",
+        delete("css/style.css"),
+        "the link css/style.css points at a file that",
+    ),
+    ("script", delete("js/site.js"), "the link js/site.js points at a file that"),
+    ("font", delete("fonts/*.otf"), "the stylesheet loads ../fonts/"),
     ("search index", delete("search.json"), "search.json is missing"),
     (
         "url reference",
@@ -116,12 +121,12 @@ CASES: list[tuple[str, Change, str]] = [
     (
         "link elsewhere",
         add_to_home('<a href="https://blog.example.org/attack">x</a>'),
-        "index.md: links to https://blog.example.org/attack, a site the wiki",
+        "index.md:\nError: the page links to https://blog.example.org/attack, a site",
     ),
     (
         "wrong page",
         add_to_home('<a href="https://sike.org/">x</a>'),
-        "index.md: links to https://sike.org/",
+        "index.md:\nError: the page links to https://sike.org/",
     ),
     (
         "reference elsewhere",
@@ -130,12 +135,14 @@ CASES: list[tuple[str, Change, str]] = [
             '<div id="refs"',
             '<div id="refs"><a href="https://blog.example.org/x">x</a></div><div',
         ),
-        "schemes/key-establishment/sidh.md: links to https://blog.example.org/x",
+        "schemes/key-establishment/sidh.md:\n"
+        "Error: the page links to https://blog.example.org/x",
     ),
     (
         "unused exception",
         replace_in(SIDH, 'href="https://sike.org/"', 'href="#"'),
-        "no built page has https://sike.org/ from schemes/key-establishment/sidh.md",
+        "no built page has the link https://sike.org/ from "
+        "schemes/key-establishment/sidh.md",
     ),
 ]
 
@@ -156,7 +163,9 @@ def main() -> None:
             shutil.copytree(SITE, copy)
             change(copy)
             _, problems = check(copy)
-        ok = any(expected in p for p in problems)
+        ok = all(len(read_messages(p)) == 1 for p in problems) and any(
+            expected in p for p in problems
+        )
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         if not ok:

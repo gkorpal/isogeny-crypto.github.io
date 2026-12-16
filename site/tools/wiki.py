@@ -1,5 +1,8 @@
 """Shared helpers for the wiki's Python scripts (standard library only).
 
+Messages    Problem, message(), show(), read_messages(): every problem the
+            tools report, as where, Error (what causes it) and Fix (how to
+            make it go away)
 Places      ROOT, SITE_URL, REPO, REPO_URL, GIT: where the wiki and its tools are
 Names       normalize(), lua_slug(): scheme name -> bib key / page filename
 Pages       frontmatter(): a page's title, subtitle, date
@@ -26,7 +29,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 # A Crossref record, as its API returns it (JSON).
 Work = dict[str, Any]
@@ -65,6 +68,74 @@ DOCS = {
     "authorship": 'CONTRIBUTING.md, "Authorship and AI"',
 }
 
+
+def see(doc: str) -> str:
+    """A pointer to the guide's section, to end a Fix with."""
+    return f"{DOCS[doc]} says more."
+
+
+# --- messages ----------------------------------------------------------------
+
+
+class Problem(NamedTuple):
+    """What causes a failure, and how to make it go away: each a sentence or two
+    a newcomer can act on (MAINTAINING.md, "Writing code")."""
+
+    error: str
+    fix: str
+
+
+def message(where: str, problem: Problem, warn: bool = False) -> str:
+    """The problem as everyone reads it: where (file, or file:line), then
+    "Error:" or "Warning:", then "Fix:", each on its own line; more lines may
+    follow either (such as an entry to copy, kept exactly), and a blank line
+    ends the message:
+
+        index.md:47:
+        Error: the page has a comment, <!-- trial -->, which would show as text.
+        Fix: delete that line.
+
+    The run's Summary page and GitHub's annotations read messages in this form
+    (site/tools/github_summary.py)."""
+    kind = "Warning" if warn else "Error"
+
+    def block(label: str, text: str) -> str:
+        first, *rest = text.strip("\n").split("\n")
+        # No blank line inside: a blank line ends the message.
+        return "\n".join([f"{label}: {first}"] + [r for r in rest if r.strip()])
+
+    return f"{where}:\n{block(kind, problem.error)}\n{block('Fix', problem.fix)}"
+
+
+def show(messages: list[str]) -> str:
+    """Messages to print, a blank line between them."""
+    return "\n\n".join(messages)
+
+
+class Message(NamedTuple):
+    """A message read back from a tool's output."""
+
+    where: str
+    kind: str  # "Error" or "Warning"
+    error: str
+    fix: str
+
+
+# A line ending in ":", then "Error:" or "Warning:", then "Fix:", up to a blank
+# line. Each attempt starts at a line and fails at its first line unless the
+# next one is "Error:" or "Warning:", so reading a long log stays linear.
+MESSAGE = re.compile(
+    r"^(\S[^\n]*):\n(Error|Warning): ([^\n]*(?:\n(?!Fix: )[^\n]+)*)"
+    r"\nFix: ([^\n]*(?:\n[^\n]+)*)",
+    re.M,
+)
+
+
+def read_messages(text: str) -> list[Message]:
+    """The messages in a tool's output, as message() writes them."""
+    return [Message(*m.groups()) for m in MESSAGE.finditer(text)]
+
+
 # --- size limits -------------------------------------------------------------
 # About 8 times the largest of each on 2026-12-16 (a page 13 KB, references.bib
 # 26 KB, schemes.yml 5.6 KB, the font 601 KB). A diagram's limit is in tikz.lua.
@@ -76,14 +147,16 @@ MAX_SCHEMES = 100 * KB  # schemes.yml
 MAX_FILE = 1024 * KB  # any file Git would commit
 
 
-def size_problem(path: Path, limit: int) -> str | None:
+def size_problem(path: Path, limit: int) -> Problem | None:
     """Why path is too large, or None."""
     size = path.stat().st_size
     if size <= limit:
         return None
-    return (
+    return Problem(
         f"the file is {size // KB} KB, over its size limit of {limit // KB} KB, "
-        "so nothing else in it was checked"
+        "so nothing else in it was checked.",
+        f"make it smaller than {limit // KB} KB. A page this long can be split "
+        "into two pages; if the file must be this large, ask a maintainer.",
     )
 
 
@@ -127,48 +200,100 @@ def lua_slug(name: str) -> str:
 FRONTMATTER_FIELDS = ("title", "subtitle", "date")
 
 
-def frontmatter_value(raw: str) -> tuple[str | None, str | None]:
+def frontmatter_value(raw: str) -> tuple[str | None, Problem | None]:
     """(value, None), or (None, why not): plain, or in one pair of quotes."""
     if len(raw) >= 2 and raw[0] == raw[-1] == '"':
         inner = raw[1:-1]
         if '"' in inner or "\\" in inner:
-            return None, 'inside double quotes, write no " or \\ (use single quotes)'
+            return None, Problem(
+                'the value is in double quotes and has a " or \\ inside them.',
+                "put the value in single quotes instead, or remove the " '" or \\.',
+            )
         return inner, None
     if len(raw) >= 2 and raw[0] == raw[-1] == "'":
         inner = raw[1:-1]
         if "'" in inner:
-            return None, "inside single quotes, write no '"
+            return None, Problem(
+                "the value is in single quotes and has a ' inside them.",
+                "put the value in double quotes instead.",
+            )
         return inner, None
     if raw and (raw[0] in "-?:,[]{}#&*!|>'\"%@`" or ": " in raw or " #" in raw):
-        return None, "put the value in double quotes"
+        return None, Problem(
+            "the value starts with a sign, or holds ': ' or ' #', that the "
+            "frontmatter reads as something other than text.",
+            "put the value in double quotes.",
+        )
     return raw, None
 
 
-def parse_frontmatter(text: str) -> tuple[dict[str, str], int, list[str]]:
-    """(fields, where the body starts, problems): "---", one "name: value"
-    line per field of FRONTMATTER_FIELDS, "---"."""
+def parse_frontmatter(
+    text: str,
+) -> tuple[dict[str, str], int, list[tuple[int, Problem]]]:
+    """(fields, where the body starts, problems as (line, Problem)): "---", one
+    "name: value" line per field of FRONTMATTER_FIELDS, "---"."""
+    names = ", ".join(FRONTMATTER_FIELDS)
     if not text.startswith("---\n"):
-        return {}, 0, ["the page must start with its frontmatter, between --- lines"]
+        return (
+            {},
+            0,
+            [
+                (
+                    1,
+                    Problem(
+                        "the page doesn't start with its frontmatter: a line ---, its "
+                        f"{names} lines, and another line ---.",
+                        "make the page start with those lines, as the other pages do. "
+                        + see("page structure"),
+                    ),
+                )
+            ],
+        )
     end = text.find("\n---\n", 3)
     if end < 0:
-        return {}, 0, ["the frontmatter is never closed: end it with a --- line"]
+        return (
+            {},
+            0,
+            [
+                (
+                    1,
+                    Problem(
+                        "the frontmatter is never closed.",
+                        "add a line --- after its last field.",
+                    ),
+                )
+            ],
+        )
     meta: dict[str, str] = {}
-    problems = []
+    problems: list[tuple[int, Problem]] = []
     for n, line in enumerate(text[4:end].split("\n"), 2):
         if not line.strip():
             continue
         field = re.fullmatch(r"([a-z]+): ?(.*)", line)
         if not field or field[1] not in FRONTMATTER_FIELDS:
-            names = ", ".join(FRONTMATTER_FIELDS)
             problems.append(
-                f"frontmatter line {n}: only {names} may be set, as 'name: value'"
+                (
+                    n,
+                    Problem(
+                        f"the frontmatter can hold only {names}, each as "
+                        f"'name: value'; this line is '{line.strip()[:40]}'.",
+                        f"delete the line, or write it as one of {names}.",
+                    ),
+                )
             )
             continue
         if field[1] in meta:
-            problems.append(f"frontmatter line {n}: {field[1]} is set twice")
+            problems.append(
+                (
+                    n,
+                    Problem(
+                        f"{field[1]} is set twice.", "delete one of the two lines."
+                    ),
+                )
+            )
         value, why = frontmatter_value(field[2].strip())
         if why:
-            problems.append(f"frontmatter line {n}: {field[1]}: {why}")
+            problems.append((n, Problem(f"{field[1]}: {why.error}", why.fix)))
         meta[field[1]] = value or ""
     return meta, end + 5, problems
 
@@ -187,11 +312,11 @@ HOST = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 
 @dataclass
 class LinkPolicy:
-    """Allowed sites; exceptions as {(url, page): line}; problems as (line, text)."""
+    """Allowed sites; exceptions as {(url, page): line}; problems as (line, Problem)."""
 
     sites: list[str] = field(default_factory=list)
     exceptions: dict[tuple[str, str], int] = field(default_factory=dict)
-    problems: list[tuple[int, str]] = field(default_factory=list)
+    problems: list[tuple[int, Problem]] = field(default_factory=list)
 
 
 def link_policy(text: str) -> LinkPolicy:
@@ -205,15 +330,48 @@ def link_policy(text: str) -> LinkPolicy:
         elif words[0] == "link" and len(words) >= 4:
             url, page = words[1], words[2]
             if not re.match(r"https?://", url):
-                policy.problems.append((n, f"'{url}' is not an http(s) link"))
+                policy.problems.append(
+                    (
+                        n,
+                        Problem(
+                            f"'{url}' is not an http or https link.",
+                            "write the link in full, starting with https://.",
+                        ),
+                    )
+                )
             elif (url, page) in policy.exceptions:
-                policy.problems.append((n, f"{url} on {page} is listed twice"))
+                policy.problems.append(
+                    (
+                        n,
+                        Problem(
+                            f"{url} on {page} is listed twice.",
+                            "delete one of the two lines.",
+                        ),
+                    )
+                )
             policy.exceptions[(url, page)] = n
         else:
-            policy.problems.append((n, "write 'site HOST' or 'link URL PAGE REASON'"))
+            policy.problems.append(
+                (
+                    n,
+                    Problem(
+                        "the line is neither 'site HOST' nor 'link URL PAGE REASON'.",
+                        "write it in one of those forms, as the file's first lines "
+                        "explain, or delete it.",
+                    ),
+                )
+            )
     for (url, page), n in policy.exceptions.items():
         if own_link(url) or on_site(policy, url):
-            policy.problems.append((n, f"{url} needs no exception: remove the line"))
+            policy.problems.append(
+                (
+                    n,
+                    Problem(
+                        f"{url} needs no exception: the wiki may link to it anyway.",
+                        "delete the line.",
+                    ),
+                )
+            )
     return policy
 
 
@@ -233,9 +391,11 @@ def link_allowed(policy: LinkPolicy, url: str, page: str) -> bool:
     return own_link(url) or on_site(policy, url) or (url, page) in policy.exceptions
 
 
+# How to fix a link to a site the wiki doesn't link to.
 LINK_ADVICE = (
-    "Link the paper's ePrint, HAL, arXiv or DOI page instead, or ask the reviewer "
-    "to list it in site/external-links.txt"
+    "link the paper's ePrint, HAL, arXiv or DOI page instead. If this link is "
+    "needed, say so in the pull request: a maintainer can allow it in "
+    "site/external-links.txt."
 )
 
 
@@ -248,12 +408,16 @@ SCHEME_FIELDS = ["name", "bib", "disc", "broken"]
 REQUIRED_FIELDS = ["name", "bib", "disc"]
 
 
-def value_problem(value: str) -> str | None:
+def value_problem(value: str) -> Problem | None:
     """Why value can't be a plain YAML flow value, or None."""
     if not value:
-        return "empty value"
+        return Problem("a field has no value.", "write its value after the ': '.")
     if re.search(r"[{}\[\],]|: | #", value) or value[0] in "-?:!&*|>'\"%@`":
-        return f"'{value}': values can't be quoted or contain {{ }} [ ] , ': ' or ' #'"
+        return Problem(
+            f"the value '{value}' is quoted, or holds {{ }} [ ] , ': ' or ' #', "
+            "which this file can't hold.",
+            "write it without quotes and without those characters.",
+        )
     return None
 
 
@@ -272,7 +436,7 @@ def technique_keys() -> list[str]:
     return keys
 
 
-def disc_problem(disc: str) -> str | None:
+def disc_problem(disc: str) -> Problem | None:
     """Why disc is invalid ('torsion=50 quaternion=50': technique percentages
     summing to 100, each technique once), or None."""
     keys = technique_keys()
@@ -284,18 +448,19 @@ def disc_problem(disc: str) -> str | None:
         or len({m[1] for m in pct}) != len(pct)
         or sum(int(m[2]) for m in pct) != 100
     ):
-        return (
-            f"disc '{disc}' must be technique percentages summing to 100, "
-            f"e.g. 'torsion=50 quaternion=50'; the techniques are {', '.join(keys)}"
+        return Problem(
+            f"the disc '{disc}' is not technique percentages that sum to 100.",
+            "write it like 'torsion=50 quaternion=50', with each of "
+            f"{', '.join(keys)} at most once. " + see("lists"),
         )
     return None
 
 
-def parse_schemes(text: str) -> tuple[list[Entry], list[tuple[int, str]]]:
+def parse_schemes(text: str) -> tuple[list[Entry], list[tuple[int, Problem]]]:
     """Return (entries, problems). Each entry: {"list", "line", and its fields};
-    each problem: (line number, message)."""
+    each problem: (line number, Problem)."""
     entries: list[Entry] = []
-    problems: list[tuple[int, str]] = []
+    problems: list[tuple[int, Problem]] = []
     current: str | None = None
     for lineno, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -306,14 +471,28 @@ def parse_schemes(text: str) -> tuple[list[Entry], list[tuple[int, str]]]:
             if current not in LISTS:
                 expected = ", ".join(LISTS)
                 problems.append(
-                    (lineno, f"unknown list '{current}' (expected one of: {expected})")
+                    (
+                        lineno,
+                        Problem(
+                            f"there is no list '{current}'.",
+                            f"use one of: {expected}.",
+                        ),
+                    )
                 )
                 current = None
             continue
         entry = re.fullmatch(r"  - \{(.*)\}\s*", line)
         if not entry or current is None:
             problems.append(
-                (lineno, "expected '  - {name: ..., bib: ..., disc: ...}' under a list")
+                (
+                    lineno,
+                    Problem(
+                        "the line is not a scheme, written as "
+                        "'  - {name: ..., bib: ..., disc: ...}' under a list's name.",
+                        "write it in that form, like the lines around it. "
+                        + see("lists"),
+                    ),
+                )
             )
             continue
         fields: Entry = {"list": current, "line": str(lineno)}
@@ -323,8 +502,11 @@ def parse_schemes(text: str) -> tuple[list[Entry], list[tuple[int, str]]]:
                 problems.append(
                     (
                         lineno,
-                        f"can't read '{part.strip()}': write 'field: value', "
-                        "separated by ', '",
+                        Problem(
+                            f"'{part.strip()}' is not a field.",
+                            "write each field as 'field: value', with ', ' between "
+                            "fields.",
+                        ),
                     )
                 )
                 continue
@@ -332,17 +514,38 @@ def parse_schemes(text: str) -> tuple[list[Entry], list[tuple[int, str]]]:
             if name not in SCHEME_FIELDS:
                 expected = ", ".join(SCHEME_FIELDS)
                 problems.append(
-                    (lineno, f"unknown field '{name}' (expected: {expected})")
+                    (
+                        lineno,
+                        Problem(
+                            f"there is no field '{name}'.", f"use only {expected}."
+                        ),
+                    )
                 )
             elif name in fields:
-                problems.append((lineno, f"field '{name}' given twice"))
+                problems.append(
+                    (
+                        lineno,
+                        Problem(
+                            f"the field '{name}' is given twice.",
+                            "delete one of them.",
+                        ),
+                    )
+                )
             problem = value_problem(value)
             if problem:
                 problems.append((lineno, problem))
             fields[name] = value
         for name in REQUIRED_FIELDS:
             if name not in fields:
-                problems.append((lineno, f"missing field '{name}'"))
+                problems.append(
+                    (
+                        lineno,
+                        Problem(
+                            f"the field '{name}' is missing.",
+                            f"add '{name}: ...' to the line. " + see("lists"),
+                        ),
+                    )
+                )
         if "name" in fields and "bib" in fields:
             entries.append(fields)
     return entries, problems

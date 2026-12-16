@@ -21,6 +21,9 @@ as references.bib's (lint.py checks those urls too). The template's own
 links (Edit this page, the credits, the footer) are not the content. And each
 exception listed must still be on its page.
 
+Each problem is a message saying where, the Error and its Fix (wiki.message);
+a page's problems name its source, such as schemes/key-establishment/sidh.md.
+
 Python standard library only. Written for the wiki.
 """
 
@@ -31,6 +34,7 @@ from pathlib import Path
 from urllib.parse import SplitResult, unquote, urlsplit
 
 import wiki
+from wiki import Problem, message, show
 
 SOURCE_SUFFIXES = (".md",)
 URL_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)")
@@ -112,13 +116,28 @@ def check_outside(pages: dict[str, Page], policy: wiki.LinkPolicy) -> list[str]:
             used.add((url, where))
             if not wiki.link_allowed(policy, url, where):
                 problems.append(
-                    f"{source}: links to {url}, a site the wiki doesn't link to. "
-                    + wiki.LINK_ADVICE
+                    message(
+                        source,
+                        Problem(
+                            f"the page links to {url}, a site the wiki doesn't link "
+                            "to.",
+                            wiki.LINK_ADVICE,
+                        ),
+                    )
                 )
     links = wiki.EXTERNAL_LINKS.relative_to(wiki.ROOT).as_posix()
     for (url, where), n in policy.exceptions.items():
         if (url, where) not in used:
-            problems.append(f"{links}:{n}: no built page has {url} from {where}")
+            problems.append(
+                message(
+                    f"{links}:{n}",
+                    Problem(
+                        f"no built page has the link {url} from {where}, so the "
+                        "exception is not needed.",
+                        "delete the line.",
+                    ),
+                )
+            )
     return problems
 
 
@@ -139,49 +158,91 @@ def check(folder: str | Path) -> tuple[int, list[str]]:
         parser.feed(path.read_text(encoding="utf-8"))
         pages[path.resolve()] = parser
     if not pages:
-        return 0, [f"no pages found in {site}; run `make build` first"]
+        return 0, [
+            message(
+                "check_links",
+                Problem(f"no pages were found in {site}.", "run `make build` first."),
+            )
+        ]
     policy = wiki.link_policy(wiki.EXTERNAL_LINKS.read_text(encoding="utf-8"))
     problems += check_outside(
         {path.relative_to(site).as_posix(): page for path, page in pages.items()},
         policy,
     )
     if not (site / "search.json").exists():
-        problems.append("search.json is missing: the search box loads it")
+        problems.append(
+            message(
+                "search.json",
+                Problem(
+                    "search.json is missing, but the search box loads it.",
+                    "build the site again; if it is still missing, ask a maintainer: "
+                    "the build writes it.",
+                ),
+            )
+        )
 
     for path, page in pages.items():
-        rel = path.relative_to(site).as_posix()
+        source = source_of(path.relative_to(site).as_posix())
         for ref in page.refs:
             if ref not in page.ids:
                 problems.append(
-                    f"{rel}: url(#{ref}) points at an id the page doesn't have"
+                    message(
+                        source,
+                        Problem(
+                            f"url(#{ref}) points at an id the page doesn't have.",
+                            "this comes from the build, not from the page: say so in "
+                            "the pull request, so that a maintainer looks at it.",
+                        ),
+                    )
                 )
         for href in page.links:
             problem = link_problem(site, path, href, pages)
             if problem:
-                problems.append(f"{rel}: {problem}")
+                problems.append(message(source, problem))
     return len(pages), problems + check_css(site)
 
 
-def link_problem(site: Path, path: Path, href: str, pages: dict[Path, Page]) -> str:
-    """What is wrong with a link inside the site, or ""."""
+PAGE_LINK = "such as /schemes/key-establishment/sidh.md"
+
+
+def link_problem(
+    site: Path, path: Path, href: str, pages: dict[Path, Page]
+) -> Problem | None:
+    """What is wrong with a link inside the site, or None."""
     url = urlsplit(href)
     if url.scheme or url.netloc:
-        return ""  # external, or mailto:
+        return None  # external, or mailto:
     target = resolve(site, path, url) if url.path else path
     if not target.is_relative_to(site):
-        return f"link {href} points outside the site"
+        return Problem(
+            f"the link {href} points outside the site.",
+            f"link to a page of the wiki from the repository root, {PAGE_LINK}.",
+        )
     if target.suffix in SOURCE_SUFFIXES:
-        return (
-            f"link to a source file {href}; link to the page from the repository "
-            "root, as in /schemes/key-establishment/sidh.md"
+        return Problem(
+            f"the link {href} points at a page's source file.",
+            f"write the link from the repository root, {PAGE_LINK}: the build "
+            "turns that into a link to the page.",
         )
     if target.suffix == ".html":
         if target not in pages:
-            return f"missing page {href}"
+            return Problem(
+                f"the link {href} points at a page that doesn't exist.",
+                f"correct the link: write it from the repository root, {PAGE_LINK}.",
+            )
         if url.fragment and unquote(url.fragment) not in pages[target].ids:
-            return f"missing anchor {href}"
-        return ""
-    return "" if target.is_file() else f"missing file {href}"
+            return Problem(
+                f"the link {href} points at a heading the page doesn't have.",
+                "correct the part after #: it is the heading in lowercase, with "
+                "hyphens for spaces, such as #scheme-design.",
+            )
+        return None
+    if target.is_file():
+        return None
+    return Problem(
+        f"the link {href} points at a file that doesn't exist.",
+        "correct the link, or add the file.",
+    )
 
 
 def check_css(site: Path) -> list[str]:
@@ -194,7 +255,13 @@ def check_css(site: Path) -> list[str]:
                 continue
             if not resolve(site, css, url).is_file():
                 problems.append(
-                    f"{css.relative_to(site).as_posix()}: missing file {ref}"
+                    message(
+                        "site/" + css.relative_to(site).as_posix(),
+                        Problem(
+                            f"the stylesheet loads {ref}, a file that doesn't exist.",
+                            "add the file, or correct its name in the stylesheet.",
+                        ),
+                    )
                 )
     return problems
 
@@ -202,8 +269,8 @@ def check_css(site: Path) -> list[str]:
 def main() -> None:
     site = Path(sys.argv[1]) if len(sys.argv) > 1 else wiki.ROOT / "docs"
     count, problems = check(site)
-    for p in problems:
-        print(p)
+    if problems:
+        print(show(problems) + "\n")
     print(f"check_links: {count} pages, {len(problems)} broken internal link(s).")
     sys.exit(1 if problems else 0)
 

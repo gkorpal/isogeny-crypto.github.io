@@ -2,9 +2,8 @@
 
 **Source:** 
 
-**Preview link:** https://YOUR-USERNAME.github.io/isogeny-crypto.github.io/
+**Preview link** (if you have one): 
 
-- [ ] My fork's last build passed (its *Actions* tab).
-- [ ] I checked my change on the preview link.
+- [ ] I checked my change on my preview (if I have one).
 - [ ] I verified every statement against the cited papers, and I take responsibility for it.
 - [ ] Every diagram I added or changed has a meaningful `fig-alt` and matches the paper.

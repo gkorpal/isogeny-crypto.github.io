@@ -4,7 +4,8 @@
   make test-text     (runs: python3 site/tests/test_text.py; part of make test)
 
 Each case is a line of text, or a whole file, given to the check. A broken
-case must be caught with its message; a control must pass, which shows the
+case must be caught with its message, written as where, Error and Fix
+(wiki.message); a control must pass, which shows the
 check doesn't reject text the wiki really uses (accents, arrows, "ΔE", maths
 symbols, tabs in the Makefile). Then the check runs on a copy of a small git
 repository holding a hidden character, which must fail, and on the wiki itself,
@@ -28,7 +29,7 @@ from check_text import (  # noqa: E402
     check_layout,
     tracked,
 )
-from wiki import GIT  # noqa: E402
+from wiki import GIT, read_messages  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -67,12 +68,12 @@ LAYOUT: list[tuple[str, str, str, str | None]] = [
         "plan reference",
         "x.py",
         '"""A file."""\n# st' "ep 10a\n",
-        "refers to the launch plan",
+        "refers to a step of the launch plan",
     ),
-    ("trailing spaces", "x.py", "x = 1  \n", "trailing spaces"),
+    ("trailing spaces", "x.py", "x = 1  \n", "the line ends with spaces"),
     ("no final newline", "x.py", "x = 1", "doesn't end with a newline"),
     ("CR line endings", "x.py", "x = 1\r\n", "CR (Windows) line endings"),
-    ("tab", "x.lua", "\tlocal x = 1\n", "a tab"),
+    ("tab", "x.lua", "\tlocal x = 1\n", "the line holds a tab"),
     ("control: Makefile tab", "Makefile", "# Build.\nbuild:\n\tpython3 x\n", None),
     (
         "control: clean file",
@@ -84,7 +85,11 @@ LAYOUT: list[tuple[str, str, str, str | None]] = [
 
 
 def report(label: str, problems: list[str], expected: str | None) -> bool:
-    if expected is None:
+    malformed = [p for p in problems if len(read_messages(p)) != 1]
+    if malformed:
+        ok = False
+        detail = f"expected each problem as where, Error and Fix, got {malformed[0]!r}"
+    elif expected is None:
         ok = not problems
         detail = f"expected no problem, got {problems}"
     else:
@@ -143,7 +148,7 @@ def main() -> None:
     failed += not report(
         f"many hidden characters: the first {MAX_REPORTED} shown",
         many if len(many) == MAX_REPORTED + 1 else [],
-        "page.md: and 90 more like these",
+        "page.md:\nError: the file has 90 more problems like these.",
     )
     found = name_not_utf8()
     if found is None:

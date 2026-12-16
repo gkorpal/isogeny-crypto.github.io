@@ -25,6 +25,7 @@ GitHub, github_authorship.py adds the pull request's title and description,
 and checks with GitHub's API that every commit is by the person who opened
 the pull request.
 
+Each problem is a message saying where, the Error and its Fix (wiki.message).
 If the start of the range doesn't exist here (a clone without origin/main),
 this says so and checks nothing. Python standard library only. Written from
 scratch for the wiki.
@@ -35,12 +36,13 @@ import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NoReturn
 
 from check_text import describe, hidden
-from wiki import GIT, ROOT
+from wiki import GIT, ROOT, Problem, message, see, show
 
 DEFAULT_RANGE = "origin/main..HEAD"
-SEE = '(see CONTRIBUTING.md, "Authorship and AI")'
+SEE = see("authorship")
 EXEMPT_BOT = "dependabot[bot]"
 EXEMPT_PATHS = (".github/",)
 
@@ -49,6 +51,23 @@ GENERATED = re.compile(r"^[^A-Za-z]*generated with\b", re.I)
 
 # A commit: its sha, author name and email, and message.
 Commit = dict[str, str]
+
+
+def rewrite(where: str, what: str) -> str:
+    """How to change `where` (a commit, or the pull request's title or
+    description) so that `what` goes."""
+    if where.startswith("commit "):
+        return (
+            f"{what}. A commit's message can't be changed in the browser: make "
+            "the change again on a new branch and open a new pull request. On "
+            "your computer, `git commit --amend` changes the last commit's "
+            "message (`git rebase -i` an older one); then push with "
+            "`git push --force-with-lease`."
+        )
+    return (
+        f"{what}: click Edit next to the pull request's title, or on its "
+        "description, and save. The check runs again by itself."
+    )
 
 
 def text_problems(where: str, text: str) -> list[str]:
@@ -64,20 +83,38 @@ def text_problems(where: str, text: str) -> list[str]:
         n, ch = invisible[0]
         more = f", and {len(invisible) - 1} more" if len(invisible) > 1 else ""
         problems.append(
-            f"{where}: line {n} has an invisible character, {describe(ch)}{more}. "
-            "It can make the text read differently from what it says: delete it."
+            message(
+                where,
+                Problem(
+                    f"line {n} has an invisible character, {describe(ch)}{more}, "
+                    "which can make the text read differently from what it says.",
+                    rewrite(where, "type the line again, without it"),
+                ),
+            )
         )
     for line in text.splitlines():
         quoted = repr(line.strip()[:70])
         if CO_AUTHOR.match(line):
             problems.append(
-                f"{where}: it names a co-author ({quoted}). Every change has one "
-                f"human author: remove the line {SEE}."
+                message(
+                    where,
+                    Problem(
+                        f"it names a co-author ({quoted}), but every change has one "
+                        "human author.",
+                        rewrite(where, "delete the line") + " " + SEE,
+                    ),
+                )
             )
         elif GENERATED.match(line):
             problems.append(
-                f"{where}: it says it was generated ({quoted}). A person writes and "
-                f"answers for every change: remove the line {SEE}."
+                message(
+                    where,
+                    Problem(
+                        f"it says it was generated ({quoted}), but a person writes "
+                        "and answers for every change.",
+                        rewrite(where, "delete the line") + " " + SEE,
+                    ),
+                )
             )
     return problems
 
@@ -114,8 +151,15 @@ def check(
             is_exempt_bot(c["name"], c["email"]) and only_github
         ):
             problems.append(
-                f"{where}: its author, {c['name']} <{c['email']}>, is a bot. Only "
-                f"people author changes {SEE}."
+                message(
+                    where,
+                    Problem(
+                        f"its author, {c['name']} <{c['email']}>, is a bot, but only "
+                        "people author changes.",
+                        "make the change again yourself, as a commit of your own. "
+                        + SEE,
+                    ),
+                )
             )
     return problems
 
@@ -151,7 +195,11 @@ def commits_in(revision_range: str, cwd: Path = ROOT) -> tuple[list[Commit], set
     return commits, files
 
 
-USAGE = "usage: check_authorship.py [RANGE] [--text LABEL FILE] ..."
+USAGE = "check_authorship.py [RANGE] [--text LABEL FILE] ..."
+
+
+def fail(error: str, fix: str) -> NoReturn:
+    sys.exit(message("check_authorship", Problem(error, fix)))
 
 
 def main() -> None:
@@ -160,15 +208,15 @@ def main() -> None:
     while "--text" in args:
         i = args.index("--text")
         if i + 2 >= len(args):
-            sys.exit(f"check_authorship: --text needs a label and a file. {USAGE}")
+            fail("--text needs a label and a file.", f"run it as: {USAGE}")
         label, path = args[i + 1], args[i + 2]
         try:
             texts.append((label, Path(path).read_text(encoding="utf-8")))
         except (OSError, UnicodeDecodeError) as e:
-            sys.exit(f"check_authorship: can't read {path}: {e}")
+            fail(f"{path} can't be read: {e}", "check the file's name.")
         del args[i : i + 3]
     if len(args) > 1:
-        sys.exit(f"check_authorship: one range at most. {USAGE}")
+        fail("it was given more than one range of commits.", f"run it as: {USAGE}")
     revision_range = args[0] if args else DEFAULT_RANGE
     base = revision_range.split("..")[0] if ".." in revision_range else None
     if (
@@ -189,13 +237,15 @@ def main() -> None:
         try:
             commits, files = commits_in(revision_range)
         except subprocess.CalledProcessError as e:
-            sys.exit(
-                f"check_authorship: git can't read the commits {revision_range}: "
-                f"{(e.stderr or '').strip()}"
+            fail(
+                f"git can't read the commits {revision_range}: "
+                f"{(e.stderr or '').strip()}",
+                "run it in a clone of the repository, with a range such as "
+                "origin/main..HEAD.",
             )
     problems = check(commits, texts, files)
-    for p in problems:
-        print(p)
+    if problems:
+        print(show(problems) + "\n")
     print(
         f"check_authorship: {len(commits)} commit(s), {len(texts)} text(s), "
         f"{len(problems)} problem(s)."

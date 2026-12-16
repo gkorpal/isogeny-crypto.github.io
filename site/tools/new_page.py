@@ -56,9 +56,16 @@ def main() -> None:
     text = page_text(scheme, datetime.date.today().isoformat())
     problems = wiki.parse_frontmatter(text)[2]
     if problems:
-        fail(
-            f"can't write the title '{scheme['name']}' in the frontmatter: "
-            + problems[0]
+        problem = problems[0][1]
+        sys.exit(
+            wiki.message(
+                "new_page",
+                wiki.Problem(
+                    f"the title '{scheme['name']}' can't go into the frontmatter "
+                    f"as it is: {problem.error}",
+                    "write the page's frontmatter by hand: " + problem.fix,
+                ),
+            )
         )
     path.write_text(text, encoding="utf-8")
     rel = path.relative_to(wiki.ROOT).as_posix()

@@ -6,7 +6,9 @@
 Each case copies the wiki's sources (references.bib, schemes.yml, index.md,
 schemes/) to a temporary folder, changes one thing, and runs
 site/tools/lint.py on the copy. A broken case must fail with its rule's
-message; a control must pass, which shows the rule doesn't catch good pages:
+message, written as where, Error and Fix (wiki.message), with no line saying
+Error:, Warning: or Fix: outside such a message; a control must pass, which
+shows the rule doesn't catch good pages:
 
   control           the copy unchanged passes
   draft             a page with `draft:` in its frontmatter fails
@@ -249,19 +251,19 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
         lambda r: edit(
             r, PAGE, lambda t: t.replace("\n---\n", "\ndraft: true\n---\n", 1)
         ),
-        ["remove `draft:`"],
+        ["the frontmatter has draft:"],
     ),
     (
         "empty section",
         lambda r: edit(r, PAGE, section("Security Assumptions", "")),
-        ["section 'Security Assumptions' is empty"],
+        ["the section 'Security Assumptions' is empty"],
     ),
     (
         "TODO and text",
         lambda r: edit(
             r, PAGE, section("Scheme Design", "TODO\n\nThe public parameters are ...")
         ),
-        ["section 'Scheme Design' is not yet written"],
+        ["the section 'Scheme Design' starts with TODO"],
     ),
     (
         "TODO hints",
@@ -278,19 +280,19 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
     (
         "Overview TODO",
         lambda r: edit(r, PAGE, section("Overview", "TODO")),
-        ["the Overview is required"],
+        ["the Overview is still TODO"],
     ),
     (
         "Overview cite",
         lambda r: edit(r, PAGE, section("Overview", "An overview that cites nothing.")),
-        ["the Overview must cite the paper"],
+        ["the Overview doesn't cite the paper"],
     ),
     (
         "Progress prose",
         lambda r: edit(
             r, PAGE, section("Progress", "- **2022**: an attack.\n\nSome prose.")
         ),
-        ["Progress holds bullets only"],
+        ["Progress holds only bullets"],
     ),
     (
         "Progress bullets",
@@ -306,39 +308,52 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
         ),
         [],
     ),
-    ("bib layout", lambda r: ["Write it exactly as", misformat_first_entry(r)], None),
-    ("new page", lambda r: new_page(r), ["the Overview is required", "Expanded Name"]),
+    (
+        "bib layout",
+        lambda r: [
+            "replace the whole entry with this, exactly:\n" + misformat_first_entry(r)
+        ],
+        None,
+    ),
+    (
+        "new page",
+        lambda r: new_page(r),
+        ["the Overview is still TODO", "Expanded Name"],
+    ),
     ("new page written", lambda r: new_page(r, written=True), []),
     (
         "no fig-alt",
         lambda r: edit(r, PAGE, drop_alt),
-        ["diagram 1 has no fig-alt text"],
+        ["diagram 1 has no fig-alt"],
     ),
     (
         "fig-alt TODO",
         lambda r: edit(r, PAGE, todo_alt),
-        ["diagram 1: its fig-alt text is still TODO"],
+        ["the fig-alt of diagram 1 is still TODO"],
     ),
     (
         "indented diagram",
         lambda r: edit(r, PAGE, indented_diagram(None)),
-        ["has no fig-alt text"],
+        ["has no fig-alt"],
     ),
     ("indented alt", lambda r: edit(r, PAGE, indented_diagram("A line.")), []),
     (
         "page comment",
         lambda r: edit(r, PAGE, lambda t: t + "\n<!-- a note -->\n"),
-        ["would show as text"],
+        [
+            "Error: the page has a comment, <!-- a note -->, which would show as "
+            "text on the page.\nFix: delete that line."
+        ],
     ),
     (
         "home comment",
         lambda r: edit(r, "index.md", lambda t: t + "\n<!-- a note -->\n"),
-        ["would show as text"],
+        ["index.md:", "the page has a comment, <!-- a note -->"],
     ),
     (
         ".qmd file",
         lambda r: shutil.copy(r / PAGE, r / "schemes/key-establishment/pike.qmd"),
-        ["rename it to .md"],
+        ["rename it to pike.md"],
     ),
     (
         "old disc key",
@@ -348,8 +363,8 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
             lambda t: t.replace("disc: torsion=100,", "disc: r=100,", 1),
         ),
         [
-            "must be technique percentages",
-            "the techniques are torsion, quaternion, group-action",
+            "the disc 'r=100' is not technique percentages",
+            "with each of torsion, quaternion, group-action",
         ],
     ),
     (
@@ -360,24 +375,24 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
     (
         "bib too large",
         append("references.bib", "\n% " + "x" * wiki.MAX_BIB + "\n"),
-        ["references.bib: the file is", "over its size limit of 500 KB"],
+        ["references.bib:\nError: the file is", "over its size limit of 500 KB"],
     ),
     (
         "file too large",
         big_file,
-        ["big.txt: the file is 1024 KB, over its size limit of 1024 KB"],
+        ["big.txt:\nError: the file is 1024 KB, over its size limit of 1024 KB"],
     ),
     (
         "unusual name",
         unusual_name,
-        ["schemes/key-establishment/pok\u00e9.qmd: rename it"],
+        ["schemes/key-establishment/pok\u00e9.qmd:\nError: the page is a .qmd file"],
     ),
     (
         "frontmatter field",
         lambda r: edit(
             r, PAGE, lambda t: t.replace("\n---\n", "\ncontributors: Someone\n---\n", 1)
         ),
-        ["frontmatter line 5: only title, subtitle, date may be set"],
+        [f"{PAGE}:5:\nError: the frontmatter can hold only title, subtitle, date"],
     ),
     (
         "frontmatter alias",
@@ -386,12 +401,15 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
             PAGE,
             lambda t: re.sub(r"^subtitle: .*$", "subtitle: *a", t, count=1, flags=re.M),
         ),
-        ["subtitle: put the value in double quotes"],
+        [
+            "subtitle: the value starts with a sign",
+            "Fix: put the value in double quotes.",
+        ],
     ),
     (
         "bib url elsewhere",
         bib_url_elsewhere,
-        [f"url {OTHER_URL} leaves the wiki", "site/external-links.txt"],
+        [f"{OTHER_URL}, leaves the wiki", "site/external-links.txt"],
     ),
     (
         "bib url listed",
@@ -401,12 +419,12 @@ CASES: list[tuple[str, Change, list[str] | None]] = [
     (
         "stale exception",
         lambda r: edit(r, LINKS, lambda t: t + f"link {OTHER_URL} index.md A test.\n"),
-        [f"index.md doesn't link to {OTHER_URL}: remove the line"],
+        [f"index.md doesn't link to {OTHER_URL}, so the exception is not needed"],
     ),
     (
         "exception line",
         lambda r: edit(r, LINKS, lambda t: t + f"link {OTHER_URL} index.md\n"),
-        ["write 'site HOST' or 'link URL PAGE REASON'"],
+        ["the line is neither 'site HOST' nor 'link URL PAGE REASON'"],
     ),
 ]
 
@@ -447,6 +465,19 @@ SLOW_CODE: list[tuple[str, str]] = [
     ("wiki.clean, many <", "import wiki; wiki.clean('<' * 200000)"),
     ("wiki.apply_case, many <", "import wiki; wiki.apply_case('a', '<' * 200000)"),
 ]
+
+
+def stray_lines(out: str) -> list[str]:
+    """Lines saying Error:, Warning: or Fix: outside a message in the form
+    wiki.message writes (where, Error or Warning, Fix)."""
+    inside = {
+        line for m in wiki.MESSAGE.finditer(out) for line in m.group(0).splitlines()
+    }
+    return [
+        line
+        for line in out.splitlines()
+        if line.startswith(("Error:", "Warning:", "Fix:")) and line not in inside
+    ]
 
 
 def failure(run: Callable[[], object]) -> str:
@@ -561,14 +592,21 @@ def main() -> None:
             expected = (returned if wanted is None else wanted) or []
             code, out = lint(root)
         missing = [m for m in expected if m not in out]
-        ok = (code == 0) if not expected else (code == 1 and not missing)
+        stray = stray_lines(out)
+        ok = not stray and (
+            (code == 0) if not expected else (code == 1 and not missing)
+        )
         failures += not ok
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
         if not ok:
             want = (
-                "to pass"
-                if not expected
-                else "to fail with: " + "; ".join(missing or expected)
+                "to write each problem as where, Error and Fix, not: " + stray[0]
+                if stray
+                else (
+                    "to pass"
+                    if not expected
+                    else "to fail with: " + "; ".join(missing or expected)
+                )
             )
             print(
                 f"        expected lint {want}; it said:\n"

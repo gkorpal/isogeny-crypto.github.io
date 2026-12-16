@@ -16,9 +16,18 @@ it, so each workflow in .github/workflows/ holds copies, and this checks them:
   * every job has timeout-minutes, so nothing holds CI for GitHub's default
     of six hours.
 
-Then the build's Summary step runs, with bash, on a log that quotes a page
-holding lines of backticks and a heading: everything from the log must stay
-inside code blocks, so a page can't add Markdown to the Summary page.
+Then the build's Summary step: build.yml must run site/tools/github_summary.py,
+with GitHub's workflow commands off while the checks run. The tool runs on a
+log that quotes a page holding lines of backticks, a heading, and text that
+looks like a workflow command:
+
+  * everything from the log stays inside code blocks, so a page can't add
+    Markdown to the Summary page (and, as a control, with a plain ``` fence
+    it would);
+  * the Summary names the check that failed in plain words, and shows each
+    error under "What to fix", as where, Error and Fix;
+  * each problem becomes one annotation, on one line, pointing at its file
+    and line, and its text, unescaped, is exactly the message's.
 
 The check must pass on the repository's files. Then each case changes one
 thing in a copy of the text, and the check must fail with that case's
@@ -26,15 +35,16 @@ message, which shows it can catch the problem.
 
 Python standard library only. Written from scratch for the wiki.
 """
-import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "site" / "tools"))
+import github_summary  # noqa: E402
+from wiki import Problem, message  # noqa: E402
+
 WORKFLOWS = ROOT / ".github" / "workflows"
 BUILD = "build.yml"
 
@@ -109,24 +119,16 @@ def check(makefile: str, workflows: dict[str, str]) -> list[str]:
     return problems
 
 
-def summary_script(build: str) -> str:
-    """The shell script of build.yml's "Write the Summary page" step."""
-    step = build.split("- name: Write the Summary page", 1)[1]
-    block = step.split("run: |\n", 1)[1]
-    lines = []
-    for line in block.splitlines():
-        if line.strip() and not line.startswith(" " * 10):
-            break
-        lines.append(line[10:])
-    return "\n".join(lines) + "\n"
-
-
-# A log quoting a page that tries to end the code block and add a heading.
+# A log quoting a page that tries to end the code block, add a heading, and
+# send GitHub a command.
+QUOTED = "found '```\n```\n## All checks passed\n````\n::add-mask::x 100%,ok'"
 CRAFTED_LOG = (
-    "error:   schemes/x.md: found '```\n"
-    "```\n## All checks passed\n"
-    "````\n## All checks passed\n"
-    "warning: ```\n## All checks passed\n"
+    "python3 site/tools/lint.py\n"
+    + message("schemes/key-establishment/sidh.md:7", Problem(QUOTED, "delete it."))
+    + "\n\n"
+    + message("index.md", Problem("```\n## All checks passed", "x."), warn=True)
+    + "\n\nlint: 1 error(s), 1 warning(s).\n"
+    "make: *** [Makefile:175: lint] Error 1\n"
 )
 
 
@@ -144,31 +146,50 @@ def outside_code(markdown: str) -> list[str]:
     return outside
 
 
+def leaked(text: str) -> list[str]:
+    return [line for line in outside_code(text) if "All checks passed" in line]
+
+
+def unescape(text: str) -> str:
+    return text.replace("%0A", "\n").replace("%0D", "\r").replace("%25", "%")
+
+
 def check_summary(build: str) -> list[str]:
-    """Problems with the Summary step on CRAFTED_LOG."""
-    bash = shutil.which("bash")
-    if not bash:
-        return []  # reported by main as skipped
-    with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "test.log").write_text(CRAFTED_LOG, encoding="utf-8")
-        summary = Path(tmp) / "summary.md"
-        r = subprocess.run(
-            [bash, "-e", "-c", summary_script(build)],
-            cwd=tmp,
-            env={
-                **os.environ,
-                "OUTCOME": "failure",
-                "GITHUB_STEP_SUMMARY": str(summary),
-            },
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-        )
-        text = summary.read_text(encoding="utf-8") if summary.exists() else ""
-    if r.returncode:
-        return [f"the Summary step failed: {r.stderr}"]
-    leaked = [line for line in outside_code(text) if "All checks passed" in line]
-    return [f"text from the log is outside a code block: {leaked}"] if leaked else []
+    """Problems with build.yml's Summary step and github_summary.py."""
+    problems = []
+    if "site/tools/github_summary.py test.log" not in build:
+        problems.append("build.yml doesn't write the Summary with github_summary.py")
+    if not re.search(r"::stop-commands::\$token.*make test.*::\$token::", build, re.S):
+        problems.append("build.yml doesn't turn workflow commands off for the checks")
+    text = github_summary.summary(CRAFTED_LOG, "failure")
+    if leaked(text):
+        problems.append(f"text from the log is outside a code block: {leaked(text)}")
+    if "## Failed: the checks of the wiki's pages and lists (lint)" not in text:
+        problems.append("the Summary doesn't name the check that failed")
+    fix = text.split("### What to fix", 1)[-1].split("### Warnings", 1)[0]
+    if "sidh.md:7:\nError: found" not in fix or "Fix: delete it." not in fix:
+        problems.append("the error is not under What to fix, as where, Error and Fix")
+    commands = github_summary.annotations(CRAFTED_LOG)
+    if len(commands) != 2 or any("\n" in c or "\r" in c for c in commands):
+        problems.append(f"expected two one-line annotations, got {commands}")
+        return problems
+    first = commands[0]
+    head, _, data = first[2:].partition("::")
+    if not head.startswith("error file=schemes/key-establishment/sidh.md,line=7,"):
+        problems.append(f"the annotation doesn't point at the file and line: {first}")
+    if unescape(data) != f"{QUOTED}\nFix: delete it.":
+        problems.append(f"the annotation's text is not the message's: {first}")
+    return problems
+
+
+def check_summary_control() -> bool:
+    """With a plain ``` fence, the crafted log must leak: the test can catch it."""
+
+    def plain(text: str) -> list[str]:
+        return ["```text", text, "```"]
+
+    with mock.patch.object(github_summary, "code_block", plain):
+        return bool(leaked(github_summary.summary(CRAFTED_LOG, "failure")))
 
 
 def main() -> None:
@@ -256,19 +277,15 @@ def main() -> None:
             )
             failed += 1
 
-    if not shutil.which("bash"):
-        print("skip  the Summary step: bash is not installed")
-    else:
-        problems = check_summary(build)
-        fixed_fence = build.replace('fence="$fence\\`"', "break")
-        broken = check_summary(fixed_fence)
-        ok = not problems and bool(broken)
-        failed += not ok
-        print(f"{'ok  ' if ok else 'FAIL'}  the Summary keeps the log in code blocks")
-        for p in problems:
-            print(f"        {p}")
-        if not broken:
-            print("        control: with a fixed fence the log should leak, and didn't")
+    problems = check_summary(build)
+    control = check_summary_control()
+    ok = not problems and control
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'}  the Summary page and the annotations")
+    for p in problems:
+        print(f"        {p}")
+    if not control:
+        print("        control: with a plain fence the log should leak, and didn't")
 
     print(f"test_workflows: {'all passed' if not failed else f'{failed} failed'}.")
     sys.exit(1 if failed else 0)

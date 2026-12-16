@@ -38,6 +38,10 @@ def fail(msg: str) -> NoReturn:
     sys.exit(f"add_scheme: {msg}")
 
 
+def stop(problem: wiki.Problem) -> NoReturn:
+    sys.exit(wiki.message("add_scheme", problem))
+
+
 def year_arg(text: str) -> str:
     """argparse type: a four-digit year."""
     if not re.fullmatch(r"(?:19|20)\d\d", text):
@@ -119,7 +123,12 @@ def check_names(names: list[str], listed: list[wiki.Entry]) -> None:
     for name in names:
         problem = wiki.value_problem(name)
         if problem:
-            fail(f"name {problem}")
+            stop(
+                wiki.Problem(
+                    f"the name '{name}' can't go into schemes.yml: {problem.error}",
+                    problem.fix,
+                )
+            )
         if wiki.lua_slug(name) != wiki.normalize(name):
             fail(
                 f"'{name}' has a letter site/filters/schemes.lua can't fold; add it "
@@ -222,7 +231,7 @@ def main() -> None:
 
     problem = wiki.disc_problem(args.disc)
     if problem:
-        fail(problem)
+        stop(problem)
     yml_text = wiki.SCHEMES_YML.read_text(encoding="utf-8")
     listed, _ = wiki.parse_schemes(yml_text)
     check_names(args.names, listed)
